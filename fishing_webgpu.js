@@ -432,7 +432,7 @@
             rawBed = mixNum(rawBed, Math.min(rawBed, -0.35), vistaCorr);
             var houseBench = sStep(18.5, 12.5, Math.abs(wx5)) * sStep(34.2, 36.8, wz5) * sStep(46.5, 43.0, wz5);
             rawBed = mixNum(rawBed, 1.15 + n1 * 0.08, houseBench * 0.92);
-            var q16 = clampNum(Math.round(((rawBed + 3.0) / 60.0) * 65535.0), 0, 65535);
+            var q16 = clampNum(Math.round(((rawBed + 3.0) / 120.0) * 65535.0), 0, 65535);
             idx = (by * BAKE_SIZE + bx) * 4;
             bytes[idx] = (q16 >> 8) & 255;
             bytes[idx + 1] = q16 & 255;
@@ -2718,13 +2718,13 @@
     'return textureSampleLevel(u_bakeTex, u_linSamp, vec2<f32>(bu, bv), 0.0);}fn pondShoreZ(x: f32) -> f32 {let bu = clamp((x + 60.0) / 120.0, 0.0, 1.0) * 0.998046875 + 0.0009765625;' +
     'return textureSampleLevel(u_bakeTex, u_linSamp, vec2<f32>(bu, 0.01), 0.0).b * 8.0 + 4.0;}fn pondFarBankZ(x: f32) -> f32 {let bu = clamp((x + 60.0) / 120.0, 0.0, 1.0) * 0.998046875 + 0.0009765625;' +
     'return textureSampleLevel(u_bakeTex, u_linSamp, vec2<f32>(bu, 0.01), 0.0).a * 50.0 + 10.0;}fn getPondBedY(xz: vec2<f32>) -> f32 {let b = sampleBrookBake(xz);' +
-    'let hNorm = b.r * 0.99610895 + b.g * 0.00389105;return hNorm * 60.0 - 3.0;}fn voronoiRockBlock(uv: vec2<f32>) -> vec3<f32> {let n = floor(uv - vec2<f32>(0.5)); let f = uv - n;' +
+    'let hNorm = b.r * 0.99610895 + b.g * 0.00389105;return hNorm * 120.0 - 3.0;}fn voronoiRockBlock(uv: vec2<f32>) -> vec3<f32> {let n = floor(uv - vec2<f32>(0.5)); let f = uv - n;' +
     ' var d1 = 8.0; var d2 = 8.0; var cellId = 0.0;for (var j: i32 = 0; j <= 1; j = j + 1) {for (var i: i32 = 0; i <= 1; i = i + 1) {let g = vec2<f32>(f32(i), f32(j));' +
     ' let c = n + g; let rnd = hash21(c + vec2<f32>(4.1, 8.7));let o = vec2<f32>(hash21(c + vec2<f32>(1.7, 5.3)), hash21(c + vec2<f32>(7.9, 2.1))) * 0.72 + 0.14;' +
     'let r = g + o - f; let d = dot(r, r);if (d < d1) { d2 = d1; d1 = d; cellId = rnd; } else if (d < d2) { d2 = d; }}}return vec3<f32>(cellId, sqrt(max(0.0, d2)) - sqrt(max(0.0, d1)), sqrt(max(0.0, d1)));' +
-    '}fn mapBrookPondScene(p: vec3<f32>, matId: ptr<function, f32>) -> f32 {*matId = 1.0;let gY = getPondBedY(p.xz);var dBest = (p.y - gY) * 0.48;let sz = pondShoreZ(p.x);' +
+    '}fn mapBrookPondScene(p: vec3<f32>, matId: ptr<function, f32>) -> f32 {*matId = 1.0;let gY = getPondBedY(p.xz);var dBest = (p.y - gY) * 0.48;if (dBest < 0.12) {let sz = pondShoreZ(p.x);' +
     'let fz = pondFarBankZ(p.x);if (p.z < sz - 0.32 && p.z > sz - 2.8 && p.y > 0.04) { *matId = 2.0; }else if (abs(p.z - sz) <= 0.52 && p.y > -0.10) { *matId = 3.0;' +
-    ' }else if (p.z >= fz - 1.6 && p.y > 0.02) { *matId = 4.0; }if (p.z > 30.0 && p.z < 52.0 && p.y > -0.2 && p.y < 11.5) {let qRaw1 = p - vec3<f32>(-8.2, 1.25, 37.5);' +
+    ' }else if (p.z >= fz - 1.6 && p.y > 0.02) { *matId = 4.0; }}if (p.z > 30.0 && p.z < 52.0 && p.y > -0.2 && p.y < 11.5) {let qRaw1 = p - vec3<f32>(-8.2, 1.25, 37.5);' +
     'let cy1 = cos(-0.24); let sy1 = sin(-0.24);let q1 = vec3<f32>(qRaw1.x * cy1 - qRaw1.z * sy1, qRaw1.y, qRaw1.x * sy1 + qRaw1.z * cy1);if (abs(q1.x) < 5.2 && abs(q1.z) < 4.4 && q1.y > -1.4 && q1.y < 5.4) {' +
     'let sBatter1 = max(0.0, -q1.y) * 0.24;let dBase1 = sdRoundBox3(q1 - vec3<f32>(0.0, -0.58, 0.0), vec3<f32>(3.75 + sBatter1, 0.68, 2.85 + sBatter1), 0.04);' +
     'if (dBase1 < dBest) { dBest = dBase1; *matId = 2.0; }let dVeranda1 = sdBox3(q1 - vec3<f32>(0.0, 0.16, -2.88), vec3<f32>(3.42, 0.08, 0.42));let dStep1 = sdBox3(q1 - vec3<f32>(0.0, -0.06, -3.18), vec3<f32>(1.15, 0.16, 0.24));' +
@@ -2861,11 +2861,13 @@
     ' sunCol = vec3<f32>(3.45, 2.42, 1.52); }horSky = getUnifiedSky(vec3<f32>(dir.x, 0.002, dir.z), sunDir, u.u_timeMode, badSky, u.u_time, u.u_weatherB.y);' +
     'col = horSky;var tWaterB = 999.0;let hitWaterB = raymarchBrookWater(ori, dir, u.u_time, &tWaterB);' +
     'let maxMarchTB = select(580.0, min(580.0, tWaterB + 0.03), hitWaterB);var prevTB = 1.1; var matIdB = 1.0;for (var bi: i32 = 0; bi < 80; bi = bi + 1) {' +
-    'let pB = ori + dir * tHitB;if (pB.z > 575.0 || tHitB > maxMarchTB || pB.y < -0.04) { break; }let dB = mapBrookPondScene(pB, &matIdB);if (dB < 0.004 + tHitB * 0.00015) {' +
+    'let pB = ori + dir * tHitB;if (pB.z > 575.0 || tHitB > maxMarchTB || pB.y < -0.04) { break; }' +
+    'if (pB.z > 9.5 && pB.z < 28.8 && abs(pB.x) < 17.0 && pB.y > 0.0) {var tJ = (29.0 - ori.z) / max(dir.z, 0.05);if (abs(dir.x) > 0.00001) { tJ = min(tJ, (select(-17.5, 17.5, dir.x > 0.0) - ori.x) / dir.x); }' +
+    'if (tJ > tHitB) { prevTB = tHitB; tHitB = min(tJ, maxMarchTB + 0.01); continue; }}let dB = mapBrookPondScene(pB, &matIdB);if (dB < 0.004 + tHitB * 0.00015) {' +
     'hitTerrainB = true;for (var bj: i32 = 0; bj < 6; bj = bj + 1) {let tMidB = (prevTB + tHitB) * 0.5;if (mapBrookPondScene(ori + dir * tMidB, &matIdB) < 0.0) {' +
     ' tHitB = tMidB; } else { prevTB = tMidB; }}break;}prevTB = tHitB;let qH1 = max(abs(pB.x + 8.2) - 5.6, max(abs(pB.z - 37.5) - 5.0, pB.y - 6.2));let qH2 = max(abs(pB.x - 8.2) - 7.8, max(abs(pB.z - 40.5) - 6.0, pB.y - 7.2));let qH = min(qH1, qH2);' +
     'var stB = max(0.05 + tHitB * 0.008, dB * 2.0833333 * select(0.8, 1.1, tHitB > 70.0));if (qH <= 0.0) { stB = max(0.02, dB * 0.85); } else if (stB > qH + 0.05) { stB = max(qH + 0.05, 0.05 + tHitB * 0.004); }tHitB = tHitB + stB;' +
-    '}if (!hitTerrainB && !hitWaterB && dir.y < 0.16) {hitTerrainB = true;tHitB = clamp(max(tHitB, 460.0), 60.0, 575.0);matIdB = 4.0;}if (!hitTerrainB && !hitWaterB) { col = getUnifiedSky(dir, sunDir, u.u_timeMode, badSky, u.u_time, u.u_weatherB.y); }let lScaleB = select(1.0, 0.24 * nightMoonMul, u.u_timeMode > 2.5) * (1.0 - badSky * 0.35);' +
+    '}if (!hitTerrainB && !hitWaterB && dir.y < 0.16) {hitTerrainB = true;if (tHitB >= 400.0) { tHitB = clamp(max(tHitB, 460.0), 60.0, 575.0); }matIdB = 4.0;}if (!hitTerrainB && !hitWaterB) { col = getUnifiedSky(dir, sunDir, u.u_timeMode, badSky, u.u_time, u.u_weatherB.y); }let lScaleB = select(1.0, 0.24 * nightMoonMul, u.u_timeMode > 2.5) * (1.0 - badSky * 0.35);' +
     'if (hitTerrainB && (!hitWaterB || tHitB <= tWaterB)) {let hp = ori + dir * tHitB; solidHitDist = tHitB;var n = calcBrookPondNormal(hp);let gLow = fbm(hp.xz * 0.45 + hp.y * 0.3);' +
     'let gMed = ridgedFbm(hp.xz * 1.4 - hp.y * 0.8);let gFine = noise(hp.xz * 28.0 + hp.y * 24.0);let gMicro = noise(hp.xz * 76.0 - hp.y * 68.0);var alb = vec3<f32>(0.18, 0.32, 0.09);' +
     'var roughSpec = 0.06;if (matIdB > 15.5) {let kawaraWave = sin(hp.x * 26.0 + hp.z * 8.0);let kawaraRib = 0.72 + 0.28 * kawaraWave;let kawaraTier = 0.78 + 0.22 * smoothstep(0.0, 0.3, fract(hp.y * 8.5));' +
@@ -2925,7 +2927,7 @@
     'if (riseRnd > riseThreshB) {let riseAge = fract(u.u_time * 0.28 + riseRnd * 13.0);let riseOff = (vec2<f32>(hash21(riseId + 1.2), hash21(riseId + 4.8)) - 0.5) * 0.55;' +
     'let rDist = length(fract(riseGrid) - 0.5 - riseOff);let rRad = riseAge * 0.42;let rRing = cos((rDist - rRad) * 75.0) * smoothstep(0.055, 0.0, abs(rDist - rRad)) * smoothstep(0.0, 0.12, riseAge) * (1.0 - riseAge);' +
     'stemWave = stemWave + normalize(fract(riseGrid) - 0.5 - riseOff + vec2<f32>(1e-4)) * rRing * 0.022;}let wn = normalize(wnBase + vec3<f32>(stemWave.x, 0.0, stemWave.y));' +
-    'let refrRay = refract(dir, wn, 0.75);var bedAlbedo = vec3<f32>(0.20, 0.22, 0.16) * lScaleB;if (tWaterB < 38.0) {let bedP = pw.xz + refrRay.xz * (waterDepth / max(0.25, -refrRay.y));' +
+    'let refrRay = refract(dir, wn, 0.75);var bedAlbedo = vec3<f32>(0.20, 0.22, 0.16) * lScaleB;if (tWaterB < 38.0 && waterDepth < 1.5) {let bedP = pw.xz + refrRay.xz * (waterDepth / max(0.25, -refrRay.y));' +
     'let bedNoise = fbm(bedP * 1.8) * 0.6 + noise(bedP * 8.5) * 0.4;let pebCell = bedP * 7.5; let pebId = floor(pebCell); let pebRnd = hash21(pebId);let pebOff = fract(pebCell) - 0.5 - (vec2<f32>(hash21(pebId + 1.9), hash21(pebId + 5.3)) - 0.5) * 0.45;' +
     'let pebbleDot = smoothstep(0.32, 0.12, length(pebOff * vec2<f32>(1.15, 0.95))) * step(0.62, pebRnd);bedAlbedo = mix(vec3<f32>(0.18, 0.22, 0.16), vec3<f32>(0.34, 0.32, 0.24), bedNoise);' +
     'bedAlbedo = mix(bedAlbedo, mix(vec3<f32>(0.24, 0.26, 0.28), vec3<f32>(0.48, 0.46, 0.42), fract(pebRnd * 13.7)), pebbleDot * 0.78);let caustDistortB = 3.2 + bWindSpd * 3.8;' +
@@ -4161,8 +4163,17 @@
         var tCanvas = document.createElement('canvas');
         tCanvas.width = 16;
         tCanvas.height = 16;
-        var renderer = new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: !this.isLiteMobile });
+        var renderer = new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: !this.isLiteMobile || gpu.activeSpotKey === 5 });
         await renderer.init();
+        var layerSelf = this;
+        var baseLost = renderer.onDeviceLost;
+        renderer.onDeviceLost = function(info) {
+          if (typeof baseLost === 'function') baseLost.call(renderer, info);
+          if (layerSelf.renderer !== renderer) return;
+          layerSelf.ready = false;
+          layerSelf.failed = true;
+          gpu.threeHasValidTex = false;
+        };
         renderer.setPixelRatio(1);
         renderer.setClearColor(0x000000, 0.0);
         var scene = new THREE.Scene();
@@ -4724,7 +4735,8 @@
     prepareSpot5Templates: async function() {
       if (this.spot5PrepStarted) return;
       this.spot5PrepStarted = true;
-      var rest = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
+      var gapMs = gpu.isApple ? 80 : 0;
+      var rest = function(ms) { return new Promise(function(res) { setTimeout(res, ms + gapMs); }); };
       try {
         var tpl = {};
         tpl.broadPbr = this.createSpot5LeafPbrSet(false); await rest(0);
@@ -4753,8 +4765,9 @@
       var THREE = this.THREE;
       var px = this.isLiteMobile ? 128 : 256;
       var views = 4;
+      // WebGPU仕様: MSAA(samples)とミップマップは併用不可。samplesは指定しないこと
       var rt = new THREE.RenderTarget(px * types.length, px * views, {
-        generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, samples: 4
+        generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter
       });
       rt.texture.colorSpace = THREE.SRGBColorSpace;
       var bScene = new THREE.Scene();
@@ -5213,6 +5226,7 @@
 
       var rPosA = new Array(); var rNrmA = new Array(); var rUvsA = new Array(); var rColsA = new Array(); var rIdxA = new Array();
       var rbI = 0; var rsI = 0;
+      var rSeg5 = lite5 ? 4 : 7;
       for (rbI = 0; rbI < 22; rbI++) {
         var angR = (rbI / 22) * Math.PI * 2.0 + (rbI % 5) * 0.41;
         var oxR = Math.cos(angR) * (0.02 + (rbI % 4) * 0.022); var ozR = Math.sin(angR) * (0.02 + (rbI % 4) * 0.022);
@@ -5220,15 +5234,15 @@
         var wBaseR = 0.0085 + (rbI % 3) * 0.0025; var isDryR = (rbI % 5 === 0);
         var sideXR = -Math.sin(angR); var sideZR = Math.cos(angR); var dirXR = Math.cos(angR); var dirZR = Math.sin(angR);
         var baseVR = rPosA.length / 3;
-        for (rsI = 0; rsI <= 7; rsI++) {
-          var tR = rsI / 7; var bendR = Math.pow(tR, 2.05) * archR;
+        for (rsI = 0; rsI <= rSeg5; rsI++) {
+          var tR = rsI / rSeg5; var bendR = Math.pow(tR, 2.05) * archR;
           var cxR = oxR + dirXR * bendR; var cyR = -0.14 + tR * hR * (1.0 - tR * 0.14); var czR = ozR + dirZR * bendR;
           var wR = wBaseR * (1.0 - Math.pow(tR, 1.4) * 0.95); var shR = 0.32 + tR * 0.72;
           rPosA.push(cxR - sideXR * wR, cyR, czR - sideZR * wR, cxR + sideXR * wR, cyR, czR + sideZR * wR);
           rNrmA.push(dirXR * 0.35 - sideXR * 0.55, 0.72, dirZR * 0.35 - sideZR * 0.55, dirXR * 0.35 + sideXR * 0.55, 0.72, dirZR * 0.35 + sideZR * 0.55);
           rUvsA.push(0.0, tR, 1.0, tR);
           rColsA.push(isDryR ? shR * 1.15 : shR * 0.88, isDryR ? shR * 0.92 : shR * 1.04, isDryR ? shR * 0.48 : shR * 0.78, isDryR ? shR * 1.15 : shR * 0.88, isDryR ? shR * 0.92 : shR * 1.04, isDryR ? shR * 0.48 : shR * 0.78);
-          if (rsI < 7) { var r0 = baseVR + rsI * 2; rIdxA.push(r0, r0 + 1, r0 + 2, r0 + 1, r0 + 3, r0 + 2); }
+          if (rsI < rSeg5) { var r0 = baseVR + rsI * 2; rIdxA.push(r0, r0 + 1, r0 + 2, r0 + 1, r0 + 3, r0 + 2); }
         }
       }
       var reedGeo = new THREE.BufferGeometry();
@@ -5250,7 +5264,7 @@
 
       var reedClumps = new Array(); var reedHeads = new Array();
       var rxA = -14.5; var dzA = 0.45;
-      var rxStep5 = lite5 ? 0.32 : 0.22; var dzStep5 = lite5 ? 0.34 : 0.24;
+      var rxStep5 = 0.22; var dzStep5 = 0.24;
       for (rxA = -14.5; rxA <= 14.5; rxA += rxStep5) {
         var szR = shoreZ5(rxA);
         for (dzA = 0.45; dzA <= 7.8; dzA += dzStep5) {
@@ -5378,6 +5392,14 @@
         lilyPadInst: lilyPadInst, lilyPads3D: lilyPads3D, lilyFlwInst: lilyFlwInst, lilyFlowers3D: lilyFlowers3D,
         bugInst: bugInst, bugMat: bugMat, bugs: bugs, driftInst: driftInst, driftMat: driftMat, drifts: drifts
       };
+      // 画像化に使った元の樹木データ(約60万〜105万ポリゴン)を解放する
+      for (i = 3; i < 7; i++) atlas5.types.at(i).geo.dispose();
+      if (ezBroad) { trunkGeo.dispose(); broadClusterGeo.dispose(); }
+      if (ezConif) conifClusterGeo.dispose();
+      conifPbr.map.dispose();
+      if (conifPbr.normalMap) conifPbr.normalMap.dispose();
+      for (i = 0; i < 7; i++) { atlas5.types.at(i).geo = null; atlas5.types.at(i).map = null; }
+      this.spot5Tpl = null;
       this.vegGroup.add(root);
     },
 
@@ -5670,7 +5692,11 @@
 
       c.lilyPadInst.visible = (s !== 3);
       if (s !== 3) {
-        for (i = 0; i < c.lilyPads3D.length; i++) {
+        // モバイルは睡蓮を半数ずつ交互に更新 (初回のみ全数)
+        var lpStep = (this.isLiteMobile && c.lilyInit) ? 2 : 1;
+        c.lilyPhase = lpStep === 2 ? (1 - (c.lilyPhase || 0)) : 0;
+        c.lilyInit = true;
+        for (i = c.lilyPhase; i < c.lilyPads3D.length; i += lpStep) {
           var lp = c.lilyPads3D.at(i);
           var wyP = Math.sin(lp.z * 0.65 - timeSec * 1.15) * 0.008 * Math.min(1.5, 0.25 + wNorm * 0.5);
           var bobX = Math.sin(timeSec * (1.2 + wNorm * 1.4) + lp.seed * 19.0) * (0.015 + wNorm * 0.045);
@@ -6035,6 +6061,19 @@
     rtH: 0,
     bgW: 0,
     bgH: 0,
+    thW: 0,
+    thH: 0,
+    bgCamKey: '',
+    bgLastTime: 0,
+    inFlight: 0,
+    isMobile: false,
+    isApple: false,
+    safeMode: false,
+    disabled: false,
+    lostTimes: new Array(),
+    paintedFrames: 0,
+    firstPaintTime: 0,
+    bootWatching: false,
     firstFramePainted: false,
     warmupTimer: null,
     threeFrameCounter: 0,
@@ -6043,6 +6082,63 @@
     threeCamKey: '',
     spot5WaitStart: 0
   };
+
+  /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
+  var bootGuard = {
+    KEY: 'nogaminFishingGpuBoot_v5',
+    SAFE_MS: 24 * 60 * 60 * 1000,
+    STABLE_MS: 120000,
+    read: function() {
+      try { return JSON.parse(window.localStorage.getItem(this.KEY) || 'null') || {}; } catch (e) { return {}; }
+    },
+    write: function(o) {
+      try { window.localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) {}
+    },
+    begin: function() {
+      if (gpu.bootWatching) return;
+      var rec = this.read();
+      var now = Date.now();
+      var safeUntil = Number(rec.safeUntil) || 0;
+      if (rec.booting && now - Number(rec.t || 0) < 10 * 60 * 1000) safeUntil = now + this.SAFE_MS;
+      if (safeUntil > now) gpu.safeMode = true;
+      gpu.bootWatching = true;
+      this.write({ booting: true, t: now, safeUntil: safeUntil });
+    },
+    // 正常終了・画面切替・安定稼働時は監視を解除する (クラッシュ時は呼ばれない)
+    end: function() {
+      if (!gpu.bootWatching) return;
+      gpu.bootWatching = false;
+      this.write({ booting: false, t: Date.now(), safeUntil: Number(this.read().safeUntil) || 0 });
+    }
+  };
+  window.addEventListener('pagehide', function() { bootGuard.end(); });
+  document.addEventListener('visibilitychange', function() { if (document.hidden) bootGuard.end(); });
+  window.resetNogaminFishingSafeMode = function() {
+    bootGuard.write({});
+    gpu.safeMode = false;
+    gpu.disabled = false;
+    gpu.lostTimes = new Array();
+  };
+
+  // GPU停止時: 1回目は木なしで復帰、60秒以内に2回目が起きたら再初期化を止めて繰り返しクラッシュを防ぐ
+  function handleDeviceLost(device, info) {
+    if (gpu.device && gpu.device !== device) return;
+    var planned = Boolean(info && info.reason === 'destroyed');
+    resetGpuState();
+    if (planned) return;
+    console.warn('WebGPU device lost:', info && info.message);
+    var now = performance.now();
+    gpu.lostTimes = gpu.lostTimes.filter(function(t) { return now - t < 60000; });
+    gpu.lostTimes.push(now);
+    if (gpu.isMobile) {
+      gpu.safeMode = true;
+      threeLayer.dispose();
+    }
+    if (gpu.lostTimes.length >= 2) {
+      gpu.disabled = true;
+      if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(true, 'GPUが停止しました。ページを再読み込みしてください');
+    }
+  }
 
   function resetGpuState() {
     if (gpu.warmupTimer) { clearTimeout(gpu.warmupTimer); gpu.warmupTimer = null; }
@@ -6065,6 +6161,12 @@
     gpu.rtH = 0;
     gpu.bgW = 0;
     gpu.bgH = 0;
+    gpu.thW = 0;
+    gpu.thH = 0;
+    gpu.bgCamKey = '';
+    gpu.inFlight = 0;
+    gpu.paintedFrames = 0;
+    gpu.firstPaintTime = 0;
     gpu.bakeSpotLoaded = -1;
     gpu.firstFramePainted = false;
     gpu.threeFrameCounter = 0;
@@ -6086,8 +6188,8 @@
     gpu.bakeSpotLoaded = spotKey;
   }
 
-  function ensureRenderTargets(outW, outH, bgW, bgH) {
-    if (gpu.rtW === outW && gpu.rtH === outH && gpu.bgW === bgW && gpu.bgH === bgH) return;
+  function ensureRenderTargets(outW, outH, bgW, bgH, thW, thH) {
+    if (gpu.rtW === outW && gpu.rtH === outH && gpu.bgW === bgW && gpu.bgH === bgH && gpu.thW === thW && gpu.thH === thH) return;
     if (gpu.hdrBgTex) gpu.hdrBgTex.destroy();
     if (gpu.hdrMergedTex) gpu.hdrMergedTex.destroy();
     if (gpu.bloomTexA) gpu.bloomTexA.destroy();
@@ -6098,6 +6200,11 @@
     gpu.rtH = outH;
     gpu.bgW = bgW;
     gpu.bgH = bgH;
+    gpu.thW = thW;
+    gpu.thH = thH;
+    gpu.bgCamKey = '';
+    gpu.threeCamKey = '';
+    gpu.threeHasValidTex = false;
     var bw = Math.max(1, bgW >> 1);
     var bh = Math.max(1, bgH >> 1);
     var dev = gpu.device;
@@ -6108,7 +6215,7 @@
     gpu.hdrMergedTex = dev.createTexture({ size: new Array(outW, outH, 1), format: 'rgba16float', usage: rtUsage });
     gpu.bloomTexA = dev.createTexture({ size: new Array(bw, bh, 1), format: 'rgba16float', usage: rtUsage });
     gpu.bloomTexB = dev.createTexture({ size: new Array(bw, bh, 1), format: 'rgba16float', usage: rtUsage });
-    gpu.threeTex = dev.createTexture({ size: new Array(bgW, bgH, 1), format: 'rgba8unorm-srgb', usage: extUsage });
+    gpu.threeTex = dev.createTexture({ size: new Array(thW, thH, 1), format: 'rgba8unorm-srgb', usage: extUsage });
 
     gpu.hdrBgView = gpu.hdrBgTex.createView();
     gpu.hdrMergedView = gpu.hdrMergedTex.createView();
@@ -6170,6 +6277,8 @@
   function scheduleNextIdleWarmup(delayMs) {
     if (gpu.warmupTimer) { clearTimeout(gpu.warmupTimer); gpu.warmupTimer = null; }
     if (!gpu.ready || !gpu.device || !gpu.mainLayout) return;
+    // モバイルは未使用マップの先行コンパイルを行わない (起動直後のメモリ圧迫・クラッシュ防止)
+    if (gpu.isMobile) return;
     gpu.warmupTimer = setTimeout(function() {
       gpu.warmupTimer = null;
       if (!gpu.ready || !gpu.device || document.hidden) return;
@@ -6209,7 +6318,7 @@
     }).then(function(pipe) {
       gpu.pendingSpots.delete(spotKey);
       if (!gpu.device) return;
-      if (gpu.pipelineCache.size >= 12) {
+      if (gpu.pipelineCache.size >= (gpu.isMobile ? 3 : 12)) {
         var oldestKey = gpu.pipelineCache.keys().next().value;
         gpu.pipelineCache.delete(oldestKey);
       }
@@ -6236,7 +6345,7 @@
     var adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) { hideLoad(); return; }
     var device = await adapter.requestDevice();
-    device.lost.then(resetGpuState);
+    device.lost.then(function(info) { handleDeviceLost(device, info); });
     var ctx = canvas.getContext('webgpu');
     if (!ctx) { hideLoad(); return; }
     var format = navigator.gpu.getPreferredCanvasFormat();
@@ -6245,8 +6354,12 @@
     var initSpotKey = clampNum(Math.round(Number(initialSpotIdx) || 0), 0, 10);
     var uaInit = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
     var isMobInit = /Android|iPhone|iPad|iPod|Mobile/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1) || (window.innerWidth < 820);
+    gpu.isMobile = isMobInit;
+    gpu.isApple = /iPhone|iPad|iPod/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1);
+    if (isMobInit) bootGuard.begin();
     // Three.js は PC=WebGPURenderer / モバイル=軽量WebGLRenderer で有効マップのみ遅延ロード
-    if (getPreset(initSpotKey).useThreeLayer) {
+    // iPad/iPhone は背景が安定してから読み込む (render側で開始)
+    if (getPreset(initSpotKey).useThreeLayer && !gpu.isApple && !gpu.safeMode) {
       threeLayer.loadDeps(isMobInit);
     }
     var mainMod = device.createShaderModule({ label: 'main_' + initSpotKey, code: buildSpotWgsl(initSpotKey) });
@@ -6407,7 +6520,7 @@
    * 10. 公開エントリポイント
    * ========================================================================== */
   window.warmupNogaminFishingWebGPU = function(canvas, spotIdx) {
-    if (!canvas || gpu.initStarted) return;
+    if (!canvas || gpu.initStarted || gpu.disabled) return;
     gpu.initStarted = true;
     initWebGpuCore(canvas, spotIdx).catch(function(err) {
       console.error('WebGPU unified warmup failed:', err);
@@ -6416,6 +6529,7 @@
   };
 
   window.disposeNogaminFishingWebGPU = function() {
+    bootGuard.end();
     resetGpuState();
     threeLayer.dispose();
   };
@@ -6425,6 +6539,7 @@
     var spotKey = clampNum(Math.round(Number(params.spotIdx) || 0), 0, 10);
     gpu.activeSpotKey = spotKey;
 
+    if (gpu.disabled) return;
     if (!gpu.initStarted) {
       gpu.initStarted = true;
       if (typeof window.setFishingGpuLoading === 'function') {
@@ -6484,6 +6599,8 @@
       canvas.height = outH;
     }
     if (document.hidden) return;
+    // SPOT 5 モバイル: GPU処理が2フレーム分たまったら描画を見送り、操作への遅延蓄積を防ぐ
+    if (spotKey === 5 && isMobileOrTabletGpu && gpu.inFlight >= 2) return;
 
     var swapView = null;
     try {
@@ -6493,7 +6610,11 @@
       return;
     }
 
-    ensureRenderTargets(outW, outH, bgW, bgH);
+    // SPOT 5 モバイル: 重い背景WGSLは低解像度のまま、軽い植生層だけ出力解像度で描きドット感を抑える
+    var isLite5 = spotKey === 5 && isMobileOrTabletGpu;
+    var thW = isLite5 ? outW : bgW;
+    var thH = isLite5 ? outH : bgH;
+    ensureRenderTargets(outW, outH, bgW, bgH, thW, thH);
     ensureBakeUploaded(spotKey);
 
     params.isMobile = isMobileOrTabletGpu;
@@ -6501,10 +6622,11 @@
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
     // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード (PC:30fps / モバイル:WebGLRenderer 15fps間引き)
-    var useThree = Boolean(env.preset && env.preset.useThreeLayer);
+    var useThree = Boolean(env.preset && env.preset.useThreeLayer) && !gpu.safeMode;
+    var threeStartOk = !gpu.isApple || (gpu.paintedFrames >= 12 && performance.now() - gpu.firstPaintTime > 900);
     var threeRendered = false;
     if (useThree) {
-      if (!threeLayer.started && !threeLayer.failed) {
+      if (!threeLayer.started && !threeLayer.failed && threeStartOk) {
         threeLayer.loadDeps(isMobileOrTabletGpu);
       }
       var threeInterval = isMobileOrTabletGpu ? (spotKey === 5 ? 3 : 4) : 2;
@@ -6514,12 +6636,12 @@
       var needThreeUpdate = threeTick || (spotKey === 5 && gpu.threeCamKey !== camKey5);
       env.threeTick = threeTick;
       gpu.threeFrameCounter = gpu.threeFrameCounter + 1;
-      if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, bgW, bgH)) {
+      if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, thW, thH)) {
         try {
           gpu.device.queue.copyExternalImageToTexture(
             { source: threeLayer.canvas },
             { texture: gpu.threeTex },
-            new Array(bgW, bgH)
+            new Array(thW, thH)
           );
           gpu.threeLastSpot = spotKey;
           gpu.threeCamKey = camKey5;
@@ -6540,17 +6662,25 @@
     // Stage ① → ③ → ④a → ④b → ④c
     var enc = gpu.device.createCommandEncoder();
 
-    var p1 = enc.beginRenderPass({
-      colorAttachments: new Array({
-        view: gpu.hdrBgView,
-        clearValue: { r: 0.02, g: 0.14, b: 0.28, a: 1550.0 },
-        loadOp: 'clear', storeOp: 'store'
-      })
-    });
-    p1.setPipeline(activePipe);
-    p1.setBindGroup(0, gpu.mainBindGroup);
-    p1.draw(6);
-    p1.end();
+    // SPOT 5 モバイル: 視点静止中の背景は約30fpsで更新し、前回結果を再利用 (竿・ウキ・雨は毎フレーム)
+    var camKeyBg = env.camX.toFixed(4) + '_' + env.camY.toFixed(4) + '_' + env.camPanYaw.toFixed(5) + '_' + env.basePitch.toFixed(5);
+    var nowBg = performance.now();
+    var needBg = !isLite5 || gpu.bgCamKey !== camKeyBg || (nowBg - gpu.bgLastTime) >= 30;
+    if (needBg) {
+      gpu.bgCamKey = isLite5 ? camKeyBg : '';
+      gpu.bgLastTime = nowBg;
+      var p1 = enc.beginRenderPass({
+        colorAttachments: new Array({
+          view: gpu.hdrBgView,
+          clearValue: { r: 0.02, g: 0.14, b: 0.28, a: 1550.0 },
+          loadOp: 'clear', storeOp: 'store'
+        })
+      });
+      p1.setPipeline(activePipe);
+      p1.setBindGroup(0, gpu.mainBindGroup);
+      p1.draw(6);
+      p1.end();
+    }
 
     var p2 = enc.beginRenderPass({
       colorAttachments: new Array({
@@ -6601,6 +6731,16 @@
     p5.end();
 
     gpu.device.queue.submit(new Array(enc.finish()));
+    if (isLite5) {
+      var flightDev = gpu.device;
+      var landed = function() { if (gpu.device === flightDev) gpu.inFlight = Math.max(0, gpu.inFlight - 1); };
+      gpu.inFlight = gpu.inFlight + 1;
+      flightDev.queue.onSubmittedWorkDone().then(landed, landed);
+    }
+
+    if (gpu.paintedFrames === 0) gpu.firstPaintTime = performance.now();
+    gpu.paintedFrames = gpu.paintedFrames + 1;
+    if (gpu.bootWatching && performance.now() - gpu.firstPaintTime > bootGuard.STABLE_MS) bootGuard.end();
 
     // SPOT 5: 植生の生成はロード画面中に済ませる (失敗時・12秒超過時は背景のみで開始)
     if (spotKey === 5 && gpu.spot5WaitStart === 0) gpu.spot5WaitStart = performance.now();
