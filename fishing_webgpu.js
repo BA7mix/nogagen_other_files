@@ -15,6 +15,7 @@
  *      window.renderNogaminFishingWebGPU(canvas, params)
  *      window.warmupNogaminFishingWebGPU(canvas, spotIdx)
  *      window.checkNogaminWebGPULandHit(spotIdx, x, z)
+ *      window.checkNogaminWebGPUScreenHit(spotIdx, uvX, uvY)
  *      window.disposeNogaminFishingWebGPU()
  *
  * 特別保護:
@@ -672,6 +673,8 @@
       var season = Number(params.season) || 0.0;
       var timeSec = Number(params.time) || 0.0;
       var waveAmp = Number(params.waveAmp) || 0.3;
+      // fishing.txt は台風で最大4.2を渡すが、原本 SPOT 0 / 4 の波は約2.1まで。超えた分を滑らかに収めて、視点が波に沈むのを防ぐ
+      if ((sk === 0 || sk === 4) && waveAmp > 1.2) waveAmp = 1.2 + 0.90 * (1.0 - Math.exp(-(waveAmp - 1.2) / 1.4));
       var moonPhase = Number(params.moonPhase) || 0.5;
       var wA = params.weatherA || new Array(0.0, 0.0, 0.0, 0.0);
       var wB = params.weatherB || new Array(0.0, 0.0, 0.0, 0.0);
@@ -803,6 +806,7 @@
 
       // ヘッドライト (母艦パラメータ優先 + 夜間補助)
       var hlPower = Math.max(0.0, Number(lA.at(2)) || 0.0);
+      if ((sk === 0 || sk === 4) && tMode <= 0.5) hlPower = 0.0;
       var syPan = Math.sin(camPanYaw);
       var cyPan = Math.cos(camPanYaw);
       var hlAim = normalizeVec3(syPan, basePitch - 0.03, cyPan);
@@ -1862,7 +1866,7 @@
           'let foamCol = select(vec3<f32>(0.96, 0.99, 1.0), vec3<f32>(0.24, 0.32, 0.42) * nightMoonMul, u.u_timeMode > 2.5);' +
           'let totalFoamM = clamp(max(whitecap, shoreFoam * 0.92), 0.0, 0.96);' +
           'sea = mix(sea, foamCol, totalFoamM);' +
-          'let seaCondM = select(0.0, round(u.u_weatherA.z), u.u_weatherA.z > 1.5);' +
+          'let seaCondM = u.u_skyTwilight.w;' +
           'if (abs(seaCondM - 2.0) < 0.2) { sea = mix(sea, vec3<f32>(0.16, 0.22, 0.11) * select(1.0, 0.22 * nightMoonMul, u.u_timeMode > 2.5), 0.58 * exp(-dist * 0.006)); }' +
           'else if (abs(seaCondM - 3.0) < 0.2) { let rtBandM = smoothstep(0.38, 0.82, fbm(p.xz * 0.08 + vec2<f32>(u.u_time * 0.04, 0.0))); sea = mix(sea, vec3<f32>(0.36, 0.10, 0.06) * select(1.0, 0.15, u.u_timeMode > 2.5), rtBandM * 0.62 * exp(-dist * 0.005)); if (u.u_timeMode > 1.5) { sea = sea + vec3<f32>(0.08, 0.52, 1.0) * clamp(totalFoamM * 1.4 + rtBandM * 0.28, 0.0, 1.0) * 1.45 * exp(-dist * 0.015); } }' +
           'else if (abs(seaCondM - 4.0) < 0.2) { let kearashiM = smoothstep(0.28, 0.82, fbm(p.xz * 0.18 - vec2<f32>(u.u_time * 0.22, u.u_time * 0.14))) * exp(-dist * 0.012); sea = mix(sea, horSky * 0.92 + vec3<f32>(0.18), kearashiM * 0.56); }' +
@@ -2397,7 +2401,7 @@
     'let vDotH = max(dot(v, h), 0.0);let a = rough * rough;let a2 = a * a;let denom = nDotH * nDotH * (a2 - 1.0) + 1.0;let dTerm = a2 / (3.14159265 * denom * denom + 1e-6);let k = (rough + 1.0) * (rough + 1.0) * 0.125;' +
     'let gTerm = (nDotV / (nDotV * (1.0 - k) + k)) * (nDotL / (nDotL * (1.0 - k) + k));let fTerm = f0 + (1.0 - f0) * pow(max(0.0, 1.0 - vDotH), 5.0);return (dTerm * gTerm * fTerm) / (4.0 * nDotV * nDotL + 1e-4) * nDotL;}' +
     '@fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {let uv = clamp(in.v_uv, vec2<f32>(0.001), vec2<f32>(0.999));var sp = uv * 2.0 - 1.0;sp.x = sp.x * (u.u_res.x / max(u.u_res.y, 1.0));' +
-    'let pureFog0 = select(u.u_weatherA.z, 0.0, u.u_weatherA.z > 1.5);let seaCond0 = select(0.0, round(u.u_weatherA.z), u.u_weatherA.z > 1.5);' +
+    'let pureFog0 = select(u.u_weatherA.z, 0.0, u.u_weatherA.z > 1.5);let seaCond0 = u.u_skyTwilight.w;' +
     'let badSky = clamp(u.u_weatherA.x * 0.55 + u.u_weatherA.y * 0.78 + pureFog0 * 0.72 + u.u_weatherA.w * 0.88 + u.u_weatherB.x * 0.76, 0.0, 1.0);let isSpringS = (abs(u.u_season - 0.0) < 0.2);' +
     'let isSummerS = (abs(u.u_season - 1.0) < 0.2);let isAutumnS = (abs(u.u_season - 2.0) < 0.2);let isWinterS = (abs(u.u_season - 3.0) < 0.2);' +
     'let seasonSunY = select(select(select(0.30, 0.25, isAutumnS), 0.21, isWinterS), 0.36, isSummerS);let seasonSunX = select(select(0.32, 0.28, isSummerS), 0.36, isWinterS);' +
@@ -8356,7 +8360,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第18弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第19弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -8861,6 +8865,85 @@
     }
   };
 
+  // SPOT 4 の磯の高さ (背景シェーダー getReefIsoSurfaceYCore と同式)
+  function reefHeight4(xi, zi) {
+    var x = xi + 1.15; var y = zi + 16.4; if (y > 76.0 || x < -14.0) return -4.5;
+    var n = iosReal.n2k; var ss = iosReal.ss; var L = Math.hypot; var fr = function(v) { return v - Math.floor(v); };
+    var fb = function(a, b) { var c = 1.6 * a - 1.2 * b; var d = 1.2 * a + 1.6 * b; return 0.5 * n(a, b) + 0.25 * n(c, d) + 0.125 * n(a, b, 1) + 0.0625 * n(1.6 * c - 1.2 * d, 1.2 * c + 1.6 * d); };
+    var vor = function(a, b) {
+      var nx = Math.floor(a); var ny = Math.floor(b); var fx = a - nx; var fy = b - ny; var d1 = 8.0; var d2 = 8.0; var id = 0.0; var i = 0; var j = 0; var H = iosReal.hash;
+      for (j = -1; j <= 1; j++) for (i = -1; i <= 1; i++) { var cx = nx + i; var cy = ny + j; var rx = i + H(cx + 1.7, cy + 5.3) * 0.72 + 0.14 - fx; var ry = j + H(cx + 7.9, cy + 2.1) * 0.72 + 0.14 - fy; var d = rx * rx + ry * ry; if (d < d1) { d2 = d1; d1 = d; id = H(cx + 4.1, cy + 8.7); } else if (d < d2) d2 = d; }
+      return new Array(id, Math.sqrt(d2) - Math.sqrt(d1), Math.sqrt(d1));
+    };
+    var wx = x + (fb(x * 0.16 + 1.4, y * 0.16 + 3.2) - 0.5) * 1.25; var wy = y + (fb(x * 0.16 + 5.1, y * 0.16 + 2.7) - 0.5) * 1.25; var e = (fb(wx * 0.34 + 2.3, wy * 0.34 + 4.1) - 0.5) * 1.65;
+    var mx = (wx - 5.2) * 0.115; var my = (wy - 14.5) * 0.095; var ma = Math.atan2(my, mx); var mj = 1.02 + 0.15 * Math.cos(ma * 3.0 - 0.4) + 0.10 * Math.sin(ma * 4.0 + 1.1) + e * 0.15; var ml = L(mx, my);
+    var main = ss(mj + 0.24, mj - 0.12, ml); var chaka = ss(1.12 + e * 0.15, 0.42, L((wx + 0.9) * 0.24, (wy - 18.2) * 0.28)); var nl = L((xi + 0.25) * 0.16, (zi - 18.2) * 0.22); var foot = ss(1.22 + e * 0.12, 0.45, nl);
+    var wc = (wx * 0.72 + (wy - 25.5) * 0.68) * 1.20; var ax = (wx - 10.2) * 0.21; var ay = (wy - 35.8) * 0.30; var aa = Math.atan2(ay, ax); var pj = 0.80 + 0.18 * Math.cos(aa * 3.0 + 0.7) + 0.12 * Math.sin(aa * 4.0 - 1.2) + e * 0.14; var al = L(ax, ay);
+    var right = Math.max(ss(pj + 0.28, pj - 0.14, al), ss(0.95 + e * 0.14, 0.38, L((wx - 6.4) * 0.32, (wy - 33.4) * 0.42)) * 0.82);
+    var shelf = Math.max(ss(mj + 0.78, mj + 0.08, ml), ss(pj + 0.80, pj + 0.10, al), ss(1.55, 0.95, nl)); var above = clampNum(Math.max(main, chaka * 0.74, foot * 0.86, right) - Math.exp(-wc * wc) * 0.94, 0.0, 1.0);
+    if (above <= 0.001 && shelf <= 0.001) return -4.5;
+    var v1 = vor(wx * 0.52 + wy * 0.22, wy * 0.48 - wx * 0.24); var v2 = vor(wx * 1.15 - wy * 0.52, wy * 1.08 + wx * 0.48);
+    var tilt = (v1.at(0) - 0.5) * 0.24 + (v1.at(2) - 0.38) * 0.16 + (v2.at(0) - 0.5) * 0.07; var seam = ss(0.09, 0.0, v1.at(1)) * 0.20 + ss(0.06, 0.0, v2.at(1)) * 0.09;
+    var f1 = fb(wx * 0.72 - wy * 0.38, wy * 0.76 + wx * 0.34); var f2 = fb((1.6 * wx - 1.2 * wy) * 1.15 + 2.4, (1.2 * wx + 1.6 * wy) * 1.15 + 5.1); var dp = (wx * 0.14 - wy * 0.12 + (v1.at(0) - 0.5) * 0.10) * 1.35; var bench = (Math.floor(dp) + ss(0.52, 1.0, fr(dp))) / 1.35;
+    var crack = Math.pow(1.0 - Math.abs(n(wx * 1.25 + wy * 0.72, wy * 1.35 - wx * 0.62) * 2.0 - 1.0), 8.0) * 0.12; var flat = ss(3.4, 1.0, L((xi + 0.25) * 0.48, (zi - 18.8) * 0.56));
+    var top = 2.82 + bench * 0.38 + tilt + (f1 - 0.45) * 0.24 + (f2 - 0.45) * 0.12 + right * (clampNum(1.0 - al / Math.max(0.2, pj), 0.0, 1.0) * 0.90 + (f1 - 0.4) * 0.22) - seam - crack - flat * 0.58;
+    var low = 1.62 + tilt * 0.22 + (f1 - 0.45) * 0.16 - seam * 0.20; var bl = clampNum(Math.max(chaka * (1.0 - main * 0.80), foot * 0.65), 0.0, 1.0);
+    return mixNum(mixNum(-4.5, -0.78 + (f1 - 0.5) * 0.18, shelf), mixNum(top, low, ss(0.28, 0.82, bl)), ss(0.02, 0.32, above));
+  }
+
+  // SPOT 0 のテトラ・防波堤の内側かどうか (原本 isPointInsideTetra と同じ考え方)
+  var pierUnits = null;
+  function insidePier0(px, py, pz) {
+    var H = iosReal.hash; var fr = iosReal.fr; var i = 0; var r = 0; var id = 0; var j = 0;
+    if (!pierUnits) {
+      pierUnits = new Array();
+      var R = new Array(new Array(0.5, 8.9, 12.1, 15.7, 0.34, 0.28, 0.36, 1.34, 4.58, 0.18, 0.96, 0.34, 0.65), new Array(0.0, 1.7, 4.3, 6.9, 0.36, 0.26, 0.38, 0.32, 6.02, 0.22, 1.04, 0.36, 0.70), new Array(0.25, 19.3, 23.7, 29.1, 0.38, 0.24, 0.40, -0.66, 7.48, 0.16, 1.08, 0.36, 0.68));
+      for (r = 0; r < 3; r++) for (id = -11; id <= 11; id++) {
+        var q = R.at(r); var a = H(id, q.at(1)); var b = H(id, q.at(2)); var c = H(id, q.at(3)); var ay = a * 6.283185 + id * 2.094; var ax = (fr((r === 1 ? id + 1 : id) * 0.5) > 0.25 ? q.at(10) : q.at(9)) + (b - 0.5) * q.at(11); var az = (c - 0.5) * q.at(12);
+        var c1 = Math.cos(ay); var s1 = Math.sin(ay); var c2 = Math.cos(ax); var s2 = -Math.sin(ax); var c3 = Math.cos(az); var s3 = -Math.sin(az);
+        pierUnits.push({ x: (id + q.at(0)) * 2.08 + (a - 0.5) * q.at(4), y: q.at(7) + (b - 0.5) * q.at(5), z: q.at(8) + (c - 0.5) * q.at(6), m: new Array(c1 * c3 + s1 * s2 * s3, -c1 * s3 + s1 * s2 * c3, -s1 * c2, c2 * s3, c2 * c3, s2, s1 * c3 - c1 * s2 * s3, -s1 * s3 - c1 * s2 * c3, c1 * c2) });
+      }
+    }
+    if (pz <= 3.12 && py <= 2.02) return true;
+    for (i = 0; i < pierUnits.length; i++) {
+      var u = pierUnits.at(i); var dx = px - u.x; var dy = py - u.y; var dz = pz - u.z; if (dx * dx + dy * dy + dz * dz > 2.75) continue;
+      var m = u.m; var lx = (m[0] * dx + m[1] * dy + m[2] * dz) / 1.34; var ly = (m[3] * dx + m[4] * dy + m[5] * dz) / 1.34; var lz = (m[6] * dx + m[7] * dy + m[8] * dz) / 1.34; var r2 = lx * lx + ly * ly + lz * lz; if (r2 > 1.65) continue; if (r2 < 0.28) return true;
+      for (j = 0; j < 4; j++) { var h = j === 0 ? ly : (j === 1 ? -0.33333334 * ly - 0.94280904 * lz : (j === 2 ? 0.81649658 : -0.81649658) * lx - 0.33333334 * ly + 0.47140452 * lz); if (h > -0.05 && h < 1.22) { var rad = 0.545 - 0.1966 * clampNum(h, 0.0, 1.18); if (r2 - h * h < rad * rad) return true; } }
+    }
+    return false;
+  }
+
+  // fishing.txt から呼ぶ着水判定。画面上の位置 (左下が0,0・右上が1,1) が、いま見えている地形なら true、水面なら false。
+  // 判定できないマップや描画前は null を返すので、呼び出し側は従来の判定を使う
+  window.checkNogaminWebGPUScreenHit = function(spotIdx, uvX, uvY) {
+    var sk = clampNum(Math.round(Number(spotIdx) || 0), 0, 10); var c = gpu.lastView;
+    if ((sk !== 0 && sk !== 4) || !c || c.spot !== sk || !gpu.ready) return null;
+    var asp = gpu.rtW / Math.max(1, gpu.rtH); var sx = (Number(uvX) * 2.0 - 1.0) * asp; var sy = Number(uvY) * 2.0 - 1.0; if (!isFinite(sx) || !isFinite(sy)) return null;
+    var k = (1.0 - 0.042 * (sx * sx + sy * sy)) * c.fov; var rx = sx * k; var ry = sy * k + c.pitch; var cy = Math.cos(c.yaw); var syw = Math.sin(c.yaw); var dx = rx * cy + syw; var dz = cy - rx * syw;
+    if (ry > -0.01) return null; // 水平線より上
+    var wl = sk === 4 ? -0.15 : -0.18; var end = (c.y - wl) / -ry; var t = 0.4;
+    if (sk === 0) {
+      for (t = 1.1; t < end && c.z + dz * t < 9.8; t += 0.11) if (insidePier0(c.x + dx * t, c.y + ry * t, c.z + dz * t)) return true;
+      return c.z + dz * end < 9.8 && insidePier0(c.x + dx * end, wl, c.z + dz * end);
+    }
+    var ground = function(x, z) { return Math.max(z < 27.0 ? reefHeight4(x, z) : -4.5, z > 19.0 && x < 14.0 ? iosReal.groundY4(x, z) : -4.5); };
+    var i = 0;
+    for (i = 0; i < 90 && t < end; i++) {
+      var gap = c.y + ry * t - ground(c.x + dx * t, c.z + dz * t); if (gap <= 0.0) return true;
+      t += Math.max(0.10 + t * 0.006, gap * 0.45);
+    }
+    return ground(c.x + dx * end, c.z + dz * end) > wl - 0.10;
+  };
+
+  // fishing.txt から呼ぶ、ウキを置ける水面の範囲 (画面の下端0〜上端1)。最短の投げが near、最長が far。
+  // 地形より手前や水平線より上にウキが出ないよう、各マップの視点に合わせてある。null なら従来の値を使う
+  window.getNogaminWebGPUWaterRange = function(spotIdx) {
+    var sk = clampNum(Math.round(Number(spotIdx) || 0), 0, 10);
+    if (sk === 0) return { near: 0.400, far: 0.700 };
+    if (sk === 4) return { near: 0.290, far: 0.592 };
+    return null;
+  };
+
   /* ==========================================================================
    * 9-A. 機種別の構成 (1ファイル内で PC / iOS系 / Android を分ける)
    *      pc     : Three.js + EZTree (原本の木)              目標60fps
@@ -8967,7 +9050,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第18弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第19弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -9063,6 +9146,7 @@
     isApple: false,
     isAndroid: false,
     adapterName: '',
+    lastView: null, // 着水判定に使う、直前に描いた視点
     profile: 'pc', // 'pc' / 'ios' / 'android'
     ownVeg: false, // 植物・魚を同じGPU接続の専用レンダラーで描く端末 (iOS系・Android)
     safeMode: false,
@@ -9083,7 +9167,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v19',
+    KEY: 'nogaminFishingGpuBoot_v20',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -9688,6 +9772,7 @@
     params.isMobile = isMobileOrTabletGpu;
     var env = bakeMgr.computeEnvState(params, outW, outH);
     if (tuned) pace.hold(env);
+    gpu.lastView = { spot: spotKey, x: env.camX, y: env.camY, z: env.camZ, yaw: env.camPanYaw, pitch: env.basePitch, fov: env.fovScale };
     var native8 = woods && iosReal.nativeOn(spotKey);
     bakeMgr.uData[115] = native8 ? (spotKey === 4 ? 2.0 : 1.0) : 0.0;
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
