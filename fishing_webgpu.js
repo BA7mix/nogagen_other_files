@@ -870,7 +870,7 @@
       f[109] = preset.isOcean ? 1.0 : 0.0;
       f[110] = preset.isOffshore ? 1.0 : 0.0;
       f[111] = preset.hasGulls ? 1.0 : 0.0;
-      f[112] = 0.0; f[113] = 0.0; f[114] = 0.0; f[115] = 0.0;
+      f[112] = 0.0; f[113] = 0.0; f[114] = params.isMobile ? 1.0 : 0.0; f[115] = 0.0;
 
       f.set(this.getShoreLut(sk), 116);
       f.set(this.getRidgeLut(sk), 244);
@@ -2281,8 +2281,8 @@
     ' return mapSeaCore(p, time, amp, false); }fn mapHigh(p: vec3<f32>, time: f32, amp: f32) -> f32 { return mapSeaCore(p, time, amp, true); }fn getSeaNormal(p: vec3<f32>, eps: f32, time: f32, amp: f32) -> vec3<f32> {' +
     'let h0 = mapHigh(p, time, amp);let dx = (mapHigh(vec3<f32>(p.x + eps, p.y, p.z), time, amp) - h0) * 1.28;let dz = (mapHigh(vec3<f32>(p.x, p.y, p.z + eps), time, amp) - h0) * 1.28;' +
     'return normalize(vec3<f32>(dx, eps, dz));}fn raymarchSea(ori: vec3<f32>, dir: vec3<f32>, time: f32, amp: f32, pOut: ptr<function, vec3<f32>>) -> f32 {' +
-    'let hOri = mapLow(ori, time, amp);let mOri = select(ori, vec3<f32>(ori.x, ori.y + (0.65 - hOri), ori.z), hOri < 0.65);var t = 0.5; var prevT = 0.5;var hitSea = false;' +
-    ' var tLo = 0.5; var tHi = 1550.0;for (var i: i32 = 0; i < 72; i = i + 1) {let stepLen = max(0.28, t * 0.048);t = t + stepLen;if (t > 1550.0) { break; }' +
+    'let isMobSea = (u.u_spotParams[2].z > 0.5);let hOri = mapLow(ori, time, amp);let mOri = select(ori, vec3<f32>(ori.x, ori.y + (0.65 - hOri), ori.z), hOri < 0.65);var t = 0.5; var prevT = 0.5;var hitSea = false;' +
+    ' var tLo = 0.5; var tHi = 1550.0;let seaSteps = select(72, 40, isMobSea);for (var i: i32 = 0; i < seaSteps; i = i + 1) {let stepLen = max(select(0.28, 0.44, isMobSea), t * select(0.048, 0.072, isMobSea));t = t + stepLen;if (t > 1550.0) { break; }' +
     'let h = mapLow(mOri + dir * t, time, amp);if (h <= 0.0) { hitSea = true; tLo = prevT; tHi = t; break; }prevT = t;}if (!hitSea) {' +
     ' if (dir.y < -0.0005) { let tPlane = clamp((mOri.y + 0.18) / (-dir.y), prevT, 1550.0); *pOut = mOri + dir * tPlane; return tPlane; }' +
     ' *pOut = mOri + dir * 1550.0; return 1550.0; }for (var j: i32 = 0; j < 6; j = j + 1) {let tMid = (tLo + tHi) * 0.5;if (mapLow(mOri + dir * tMid, time, amp) <= 0.0) { tHi = tMid; }' +
@@ -2328,8 +2328,8 @@
     'var m = 0.0; let e = select(0.0060, 0.0025, exactTetra);let k1 = vec3<f32>(1.0, -1.0, -1.0); let k2 = vec3<f32>(-1.0, -1.0, 1.0);let k3 = vec3<f32>(-1.0, 1.0, -1.0);' +
     ' let k4 = vec3<f32>(1.0, 1.0, 1.0);return normalize(k1 * mapBreakwaterSceneX(p + k1 * e, &m, exactTetra) + k2 * mapBreakwaterSceneX(p + k2 * e, &m, exactTetra) + k3 * mapBreakwaterSceneX(p + k3 * e, &m, exactTetra) + k4 * mapBreakwaterSceneX(p + k4 * e, &m, exactTetra));' +
     '}fn calcBreakwaterAO(p: vec3<f32>, n: vec3<f32>, matId: f32) -> f32 {let crotchCrevice = select(0.0, fract(matId), matId >= 2.0);var occ = crotchCrevice * 0.55;' +
-    ' var sca = 1.0; var m = 0.0;for (var i: i32 = 1; i <= 2; i = i + 1) {let hr = 0.14 + 0.22 * f32(i - 1);occ = occ + max(0.0, hr - mapBreakwaterScene(p + n * hr, &m)) * sca * 0.98;' +
-    'sca = sca * 0.65;}return clamp(1.0 - occ, 0.08, 1.0);}fn calcBreakwaterShadow(ro: vec3<f32>, rd: vec3<f32>, badSky: f32) -> f32 {if (badSky > 0.70 || u.u_timeMode > 2.5) {' +
+    ' var sca = 1.0; var m = 0.0;let aoSteps = select(2, 1, u.u_spotParams[2].z > 0.5);for (var i: i32 = 1; i <= aoSteps; i = i + 1) {let hr = 0.14 + 0.22 * f32(i - 1);occ = occ + max(0.0, hr - mapBreakwaterScene(p + n * hr, &m)) * sca * 0.98;' +
+    'sca = sca * 0.65;}return clamp(1.0 - occ, 0.08, 1.0);}fn calcBreakwaterShadow(ro: vec3<f32>, rd: vec3<f32>, badSky: f32) -> f32 {if (u.u_spotParams[2].z > 0.5 || badSky > 0.70 || u.u_timeMode > 2.5) {' +
     ' return 1.0; }var res = 1.0; var t = 0.22; var m = 0.0;for (var i: i32 = 0; i < 7; i = i + 1) {let h = mapBreakwaterScene(ro + rd * t, &m);res = min(res, 2.8 * h / t);' +
     't = t + clamp(h, 0.22, 0.90);if (res < 0.10 || t > 5.2) { break; }}return clamp(0.42 + 0.58 * res, 0.42, 1.0);}fn ggxSpecBw(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, rough: f32, f0: f32) -> f32 {' +
     'let h = normalize(l + v);let nDotH = max(dot(n, h), 0.0); let nDotL = max(dot(n, l), 0.0);let nDotV = max(dot(n, v), 0.001); let vDotH = max(dot(v, h), 0.0);' +
@@ -2544,7 +2544,7 @@
     'let crestBand = smoothstep(effAmpSea * 0.34 - 0.16, effAmpSea * 0.86 - 0.14, waveH);let warpUv = p.xz + texN1.rg * 1.85 + texN2.gb * 0.95;' +
     'var foamTex = 0.45; var laceCell = 0.35; var microBubble = 0.5; var plumeZone = 0.0; var sarashi = 0.0; var spindrift = 0.0;' +
     'let swashPulse = 0.56 + 0.44 * (sin(u.u_time * 1.32 + p.x * 0.34) * 0.65 + cos(u.u_time * 0.88 - p.x * 0.21) * 0.35);' +
-    'if (dist < 85.0) {' +
+    'if (dist < select(85.0, 36.0, u.u_spotParams[2].z > 0.5)) {' +
     'foamTex = ridgedFbm(vec2<f32>(warpUv.x * 1.65 - u.u_time * rawWindSea * 0.08, warpUv.y * 2.05 + u.u_time * (1.15 + windNormSea * 0.75)));' +
     'let laceWeb1 = 1.0 - smoothstep(0.14, 0.56, ridgedFbm(warpUv * 4.6 - vec2<f32>(u.u_time * rawWindSea * 0.04, u.u_time * 0.62)));let laceWeb2 = 1.0 - smoothstep(0.18, 0.64, ridgedFbm(OCT_ROT * warpUv * 9.8 + vec2<f32>(u.u_time * 0.42, -u.u_time * 0.55)));' +
     'laceCell = laceWeb1 * 0.64 + laceWeb2 * 0.36;microBubble = smoothstep(0.30, 0.88, noise(p.xz * 26.0 + texN1.rb * 8.0) * 0.6 + noise(p.xz * 62.0) * 0.4);' +
@@ -2598,8 +2598,8 @@
     'let wetReachY = max(permReachY + 0.03, localWaveH + splashRunup + poreWick);var splashWetBand = smoothstep(wetReachY + 0.08, wetReachY - 0.03, hp.y);let rainWet = smoothstep(0.10, 0.85, max(u.u_weatherA.y, u.u_weatherA.w)) * (0.72 + 0.22 * erodePatch);' +
     'splashWetBand = max(splashWetBand, rainWet);var wetBand = max(permWetBand, splashWetBand);let capillaryRim = smoothstep(0.045, 0.0, abs(hp.y - (wetReachY + 0.015))) * (1.0 - permWetBand) * (0.50 + 0.40 * erodePatch);' +
     'let splashZone = smoothstep(permReachY + 0.65, permReachY - 0.06, hp.y);let tipWearMask = select(0.0, smoothstep(0.42, 0.92, geomN.y) * smoothstep(0.28, 0.72, concMacro + erodePatch * 0.35), matId > 1.5 && matId < 2.95 && hp.y > permReachY + 0.06);' +
-    'var aggSample = vec3<f32>(0.0, 0.5, 1.0);if (tBw <= 8.5) { aggSample = gravelAggregateBw(uvTriXZ * 36.0 + vec2<f32>(hp.y * 16.0, -hp.y * 13.0)); }var aggFine = vec3<f32>(0.0, 0.5, 1.0);' +
-    'if (tBw <= 5.2) { aggFine = gravelAggregateBw(uvTriXY * 78.0 - vec2<f32>(hp.z * 21.0, hp.y * 19.0)); }let aggMask = clamp(tipWearMask * 0.88 + erodePatch * 0.42 * distFadeBw + 0.14 * distFadeBw, 0.0, 1.0);' +
+    'var aggSample = vec3<f32>(0.0, 0.5, 1.0);if (u.u_spotParams[2].z < 0.5 && tBw <= 8.5) { aggSample = gravelAggregateBw(uvTriXZ * 36.0 + vec2<f32>(hp.y * 16.0, -hp.y * 13.0)); }var aggFine = vec3<f32>(0.0, 0.5, 1.0);' +
+    'if (u.u_spotParams[2].z < 0.5 && tBw <= 5.2) { aggFine = gravelAggregateBw(uvTriXY * 78.0 - vec2<f32>(hp.z * 21.0, hp.y * 19.0)); }let aggMask = clamp(tipWearMask * 0.88 + erodePatch * 0.42 * distFadeBw + 0.14 * distFadeBw, 0.0, 1.0);' +
     'let effloStreak = smoothstep(0.56, 0.88, noise(vec2<f32>(hp.x * 5.2 + hp.z * 3.8, hp.y * 1.35)) * 0.65 + concMacro * 0.35);let efflorescence = effloStreak * smoothstep(permReachY + 0.06, permReachY + 0.72, hp.y) * 0.24;' +
     'let crackField = 1.0 - abs(noise(uvTriXZ * 2.8 + uvTriXY * 2.2 + vec2<f32>(1.7, 4.3)) * 2.0 - 1.0);let crackPatch = smoothstep(0.55, 0.82, warmShiftOrg);let crackLine = smoothstep(0.92, 0.985, crackField) * crackPatch * distFadeBw;' +
     'let rillWave = 1.0 - abs(noise(vec2<f32>(hp.x * 10.5 + concMacro * 2.5, hp.y * 2.1 + u.u_time * 1.25)) * 2.0 - 1.0);' +
@@ -2733,7 +2733,7 @@
     ' *matId = 11.0; }let dBody2 = sdBox3(q2 - vec3<f32>(0.0, 1.62, 0.0), vec3<f32>(4.45, 1.62, 2.75));if (dBody2 < dBest) {dBest = dBody2;let colG2 = (abs(q2.x) > 4.28) || (abs(fract((q2.x + 4.45) / 2.225) - 0.5) > 0.45);' +
     'let beamG2 = (q2.y < 0.24) || (abs(q2.y - 1.60) < 0.11) || (abs(q2.y - 3.24) < 0.14);let isShut2 = (q2.z < -2.55) && (abs(q2.x) > 3.65) && (q2.y > 0.24) && (q2.y < 3.10);' +
     'let isWin2 = (!colG2 && !beamG2 && !isShut2 && q2.z < -2.55 && abs(q2.x) < 3.60 && ((q2.y > 1.76 && q2.y < 3.06) || (q2.y > 0.30 && q2.y < 1.46)));*matId = select(select(select(6.0, 12.0, colG2 || beamG2), 8.0, isShut2), 15.0, isWin2);' +
-    '}let lrSlope2 = 1.50 + 0.45 * clamp((-q2.z - 2.55) / 0.90, 0.0, 1.0);let dLowRoof2 = max(abs(q2.x) - 5.05, max(abs(q2.z + 0.22) - 3.45, max(1.46 - q2.y, (q2.y - lrSlope2) * 0.85)));' +
+    '}let lrSlope2 = 1.58 + 0.36 * clamp((q2.z + 3.55) / 0.85, 0.0, 1.0);let dLowRoof2 = max(abs(q2.x) - 5.05, max(max(-3.55 - q2.z, q2.z + 2.70), max(1.52 - q2.y, (q2.y - lrSlope2) * 0.85)));' +
     'if (dLowRoof2 < dBest) { dBest = dLowRoof2; *matId = 16.0; }let hipIn2 = max(0.0, abs(q2.x) - 3.95) / 1.35;let rPeak2 = 3.24 + 1.96 * (1.0 - hipIn2 * 0.72);' +
     'let rSlope2 = mix(3.10, rPeak2, clamp(1.0 - abs(q2.z) / 3.55, 0.0, 1.0)) + sin(q2.x * 20.0) * 0.018;let dUpRoof2 = max(abs(q2.x) - 5.30, max(abs(q2.z) - 3.55, max(3.00 - q2.y, (q2.y - rSlope2) * 0.84)));' +
     'if (dUpRoof2 < dBest) { dBest = dUpRoof2; *matId = 16.0; }}}return dBest;}fn calcBrookPondNormal(p: vec3<f32>) -> vec3<f32> {if (p.z > 30.0 && p.z < 52.0 && p.y > -0.2 && p.y < 11.5) {' +
@@ -2759,7 +2759,7 @@
     'let slowT = time * (0.045 + fwb * 0.045);let n1 = fbm(xz * 0.65 + vec2<f32>(slowT, -slowT * 0.7)) - 0.5;let n2 = fbm(OCT_ROT * xz * 1.4 - vec2<f32>(slowT * 0.8, slowT * 0.6)) - 0.5;' +
     'let flowRip = sin(xz.x * 2.8 + xz.y * 1.9 - time * 2.2) * cos(xz.x * 2.1 - xz.y * 2.6 + time * 1.7) * 0.004;let waveProj = (xz.x * wDirB * 0.85 - xz.y * 0.55) * 1.65 - time * (1.15 + clamp(abs(u.u_weatherB.y) * 0.09, 0.0, 1.2));' +
     'let gentleSwell = sin(waveProj + sin(xz.x * 0.75 + xz.y * 0.65) * 1.2) * (0.0055 + fwb * 0.014);return (n1 * 0.0065 + n2 * 0.0032) * (0.65 + fwb * 0.95) + gentleSwell + flowRip;' +
-    '}fn raymarchBrookWater(ori: vec3<f32>, dir: vec3<f32>, time: f32, tOut: ptr<function, f32>) -> bool {if (dir.y >= -0.0003) { return false; }var t = 1.0;' +
+    '}fn raymarchBrookWater(ori: vec3<f32>, dir: vec3<f32>, time: f32, tOut: ptr<function, f32>) -> bool {if (dir.y >= -0.0003) { return false; }if (u.u_spotParams[2].z > 0.5) { let tPlane = ori.y / (-dir.y); *tOut = tPlane; return (tPlane > 1.0 && tPlane < 138.0); }var t = 1.0;' +
     ' var prevT = 1.0; var hitW = false; var tLo = 1.0; var tHi = 140.0;for (var i: i32 = 0; i < 56; i = i + 1) {t = t + max(0.16, t * 0.052);if (t > 140.0) {' +
     ' break; }let p = ori + dir * t;if (p.y <= mapBrookWaveH(p.xz, time)) { hitW = true; tLo = prevT; tHi = t; break; }prevT = t;}if (!hitW) { return false;' +
     ' }for (var j: i32 = 0; j < 6; j = j + 1) {let tMid = (tLo + tHi) * 0.5;let pm = ori + dir * tMid;if (pm.y <= mapBrookWaveH(pm.xz, time)) { tHi = tMid;' +
@@ -2903,7 +2903,7 @@
     ' }alb = grassCol * select(1.0, 0.68 + 0.52 * canopyDome, isMountainForest);let mtnBumpN = vec3<f32>((coniferSpire - 0.5) * 0.78 + (canopyDome - 0.5) * 0.52, 0.0, (broadSoft - 0.5) * 0.64 + (gFine - 0.5) * 0.34);' +
     'n = normalize(n + select(vec3<f32>((gMicro - 0.5) * 0.24, 0.0, (gFine - 0.5) * 0.24), mtnBumpN, isMountainForest));}let bladeEdge = (gMicro - 0.5) * 0.065 + (gFine - 0.5) * 0.045;' +
     'let wetRim = max(smoothstep(0.16 + bladeEdge, -0.02, hp.y - fwWaterLevel), smoothstep(0.10, 0.85, max(u.u_weatherA.y, u.u_weatherA.w)) * 0.75);alb = mix(alb, alb * vec3<f32>(0.34, 0.36, 0.30), wetRim * 0.82);' +
-    'let isFarMtnB = (tHitB > 55.0);let ao = select(calcPondAO(hp, n), clamp(0.62 + 0.38 * n.y, 0.32, 1.0), isFarMtnB);let shdPond = select(calcPondShadow(hp + n * 0.04, sunDir), 0.52 + 0.48 * max(dot(n, sunDir), 0.0), isFarMtnB);let nDotS = max(dot(n, sunDir), 0.0);let skyZenithTint = select(vec3<f32>(0.32, 0.44, 0.56), vec3<f32>(0.28, 0.42, 0.62), isWinterS || isSummerS);' +
+    'let isFarMtnB = (tHitB > select(55.0, 22.0, u.u_spotParams[2].z > 0.5));let ao = select(calcPondAO(hp, n), clamp(0.62 + 0.38 * n.y, 0.32, 1.0), isFarMtnB);let shdPond = select(calcPondShadow(hp + n * 0.04, sunDir), 0.52 + 0.48 * max(dot(n, sunDir), 0.0), isFarMtnB);let nDotS = max(dot(n, sunDir), 0.0);let skyZenithTint = select(vec3<f32>(0.32, 0.44, 0.56), vec3<f32>(0.28, 0.42, 0.62), isWinterS || isSummerS);' +
     'let skyFillP = mix(vec3<f32>(0.30, 0.38, 0.36), horSky * 0.72 + skyZenithTint * 0.38, 0.5 + 0.5 * n.y);let waterBounceP = vec3<f32>(0.09, 0.22, 0.15) * clamp(-n.y, 0.0, 1.0) * smoothstep(16.0, 0.0, hp.y) * (1.0 - badSky * 0.6);' +
     'let seasonSssK = select(select(select(0.32, 0.36, isAutumnS), 0.04, isWinterS), 0.26, isSummerS);let leafSss = select(0.0, (seasonSssK + pow(max(0.0, dot(dir, sunDir)), 2.4) * 0.52) * (1.0 - badSky * 0.7), hp.z > pondFarBankZ(hp.x));' +
     'let contrastK = select(select(0.62, 0.72, isSummerS), 0.58, isWinterS);let sunExposureP = nDotS * (0.20 + 0.80 * shdPond);let directSunP = sunCol * (sunExposureP + leafSss) * contrastK;' +
@@ -4116,36 +4116,23 @@
       var dot = function(s) { return s.replace(/、/g, '.'); };
       var base = dot('https://cdn.jsdelivr.net/gh/BA7mix/nogagen_other_files@main/libs/');
       try {
-        var THREE = null;
-        var renderer = null;
+        var THREE = await import(base + dot('three、webgpu、js'));
+        if (!THREE || !THREE.WebGPURenderer) {
+          this.failed = true;
+          return;
+        }
+        this.THREE = THREE;
+        try {
+          var ezMod = await import(base + dot('ez-tree、js?v=2'));
+          this.EZTree = ezMod && (ezMod.Tree || ezMod.default || ezMod);
+        } catch (eEz) {
+          this.EZTree = null;
+        }
         var tCanvas = document.createElement('canvas');
         tCanvas.width = 16;
         tCanvas.height = 16;
-        if (this.isLiteMobile) {
-          THREE = await import(base + dot('three、module、js'));
-          if (!THREE || !THREE.WebGLRenderer) {
-            this.failed = true;
-            return;
-          }
-          this.THREE = THREE;
-          this.EZTree = null;
-          renderer = new THREE.WebGLRenderer({ canvas: tCanvas, alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
-        } else {
-          THREE = await import(base + dot('three、webgpu、js'));
-          if (!THREE || !THREE.WebGPURenderer) {
-            this.failed = true;
-            return;
-          }
-          this.THREE = THREE;
-          try {
-            var ezMod = await import(base + dot('ez-tree、js?v=2'));
-            this.EZTree = ezMod && (ezMod.Tree || ezMod.default || ezMod);
-          } catch (eEz) {
-            this.EZTree = null;
-          }
-          renderer = new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: true });
-          await renderer.init();
-        }
+        var renderer = new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: !this.isLiteMobile });
+        await renderer.init();
         renderer.setPixelRatio(1);
         renderer.setClearColor(0x000000, 0.0);
         var scene = new THREE.Scene();
@@ -4636,8 +4623,9 @@
           t.options.branch.force.strength = Math.abs(droopForce) * 0.35;
         }
         if (t.options.leaves) {
-          t.options.leaves.count = isConifer ? 110 : 135;
-          t.options.leaves.size = (t.options.leaves.size || 2.0) * 1.45;
+          var baseLeafCnt = isConifer ? 110 : 135;
+          t.options.leaves.count = this.isLiteMobile ? Math.round(baseLeafCnt * 0.55) : baseLeafCnt;
+          t.options.leaves.size = (t.options.leaves.size || 2.0) * (this.isLiteMobile ? 1.65 : 1.45);
         }
         t.generate();
         var bGeo = t.branchesMesh.geometry.clone();
@@ -4758,11 +4746,14 @@
       var pineLeafMat = new THREE.MeshStandardMaterial({ map: conifPbr.map, normalMap: conifPbr.normalMap, normalScale: new THREE.Vector2(1.25, 1.25), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.74, emissive: new THREE.Color('#061204'), emissiveIntensity: 0.04, vertexColors: Boolean(ezPinePad) });
       var snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.68, metalness: 0.02, emissive: 0x1a2838, emissiveIntensity: 0.14 });
 
+      var lite5 = this.isLiteMobile;
       var trees = new Array(); var broads = new Array(); var conifs = new Array();
       var tx = -42.0; var row = 0;
-      for (tx = -42.0; tx <= 58.0; tx += 2.2) {
+      var txStep = lite5 ? 4.4 : 2.2;
+      var maxRow5 = lite5 ? 4 : 7;
+      for (tx = -42.0; tx <= 58.0; tx += txStep) {
         var fzAt = farZ5(tx);
-        for (row = 0; row < 7; row++) {
+        for (row = 0; row < maxRow5; row++) {
           var seed = fHash(tx * 1.7 + row * 11.3, row * 5.9 + 2.1);
           if (seed < 0.10) continue;
           var xT = tx + (fHash(tx + row, 3.7) - 0.5) * 1.6;
@@ -4806,7 +4797,8 @@
         }
       }
       var bIdx5 = 0;
-      for (bIdx5 = 0; bIdx5 < 80; bIdx5++) {
+      var bgTreeCnt5 = lite5 ? 24 : 80;
+      for (bIdx5 = 0; bIdx5 < bgTreeCnt5; bIdx5++) {
         var rx5 = -46.0 + (bIdx5 % 20) * 6.8 + (fHash(bIdx5, 1.9) - 0.5) * 3.0;
         var rz5 = 56.0 + Math.floor(bIdx5 / 20) * 17.5 + (fHash(bIdx5, 7.3) - 0.5) * 4.5;
         var seedM = fHash(rx5 * 1.3, rz5 * 1.7);
@@ -6182,10 +6174,10 @@
     var isMobileOrTabletGpu = /Android|iPhone|iPad|iPod|Mobile/i.test(uaGpu) || isTouchMacGpu || (window.innerWidth < 820);
     var cssW = (params.cssW > 15) ? params.cssW : (canvas.clientWidth || 420);
     var cssH = (params.cssH > 15) ? params.cssH : (canvas.clientHeight || 270);
-    var dprOut = Math.min(window.devicePixelRatio || 1, isMobileOrTabletGpu ? 1.5 : 1.25);
+    var dprOut = Math.min(window.devicePixelRatio || 1, isMobileOrTabletGpu ? 1.15 : 1.25);
     var outW = Math.max(1, Math.round(cssW * dprOut));
     var outH = Math.max(1, Math.round(cssH * dprOut));
-    var maxOutPixels = isMobileOrTabletGpu ? (960 * 540) : (1600 * 900);
+    var maxOutPixels = isMobileOrTabletGpu ? (768 * 432) : (1600 * 900);
     if (outW * outH > maxOutPixels) {
       var fitOut = Math.sqrt(maxOutPixels / (outW * outH));
       outW = Math.max(1, Math.round(outW * fitOut));
@@ -6193,7 +6185,7 @@
     }
     var bgW = outW;
     var bgH = outH;
-    var maxBgPixels = isMobileOrTabletGpu ? (768 * 432) : (800 * 450);
+    var maxBgPixels = isMobileOrTabletGpu ? (544 * 306) : (800 * 450);
     if (bgW * bgH > maxBgPixels) {
       var fitBg = Math.sqrt(maxBgPixels / (bgW * bgH));
       bgW = Math.max(1, Math.round(bgW * fitBg));
@@ -6216,17 +6208,18 @@
     ensureRenderTargets(outW, outH, bgW, bgH);
     ensureBakeUploaded(spotKey);
 
+    params.isMobile = isMobileOrTabletGpu;
     var env = bakeMgr.computeEnvState(params, outW, outH);
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
-    // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード (PC:30fps / モバイル:WebGLRenderer 20fps間引き)
+    // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード (PC:30fps / モバイル:WebGLRenderer 15fps間引き)
     var useThree = Boolean(env.preset && env.preset.useThreeLayer);
     var threeRendered = false;
     if (useThree) {
       if (!threeLayer.started && !threeLayer.failed) {
         threeLayer.loadDeps(isMobileOrTabletGpu);
       }
-      var threeInterval = isMobileOrTabletGpu ? 3 : 2;
+      var threeInterval = isMobileOrTabletGpu ? 4 : 2;
       var needThreeUpdate = (gpu.threeLastSpot !== spotKey) || !gpu.threeHasValidTex || ((gpu.threeFrameCounter % threeInterval) === 0);
       gpu.threeFrameCounter = gpu.threeFrameCounter + 1;
       if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, bgW, bgH)) {
