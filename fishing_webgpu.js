@@ -4470,7 +4470,7 @@
       'let isBrookOv = (abs(u.u_spotIdx - 5.0) < 0.2);' +
       'let isAbyssOv = (u.u_spotParams[2].w > 0.5 && u.u_spotParams[2].w < 1.5);' + // SPOT 8 (PC・原本の木): 原本 sampleMergedHDR の階調
       'var tLift = pow(max(tS.rgb, vec3<f32>(0.0)), vec3<f32>(select(select(0.92, 0.82, isAbyssOv), 0.697, isBrookOv))) * pow(max(1e-4, tAlpha), select(select(0.12, 0.18, isAbyssOv), 0.30, isBrookOv)) * select(select(1.28, 2.35, isAbyssOv), 2.15, isBrookOv);' +
-      'if (u.u_spotParams[2].w > 1.5 && tAlpha > 0.004) { tLift = capeTone(pow(clamp(tS.rgb / tAlpha, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2))) * tAlpha; }' +
+      'if (u.u_spotParams[2].w > 1.5 && tAlpha > 0.004) { tLift = capeTone(clamp(tS.rgb / tAlpha, vec3<f32>(0.0), vec3<f32>(1.0))) * tAlpha; }' +
       'var col = bgSample.rgb * (1.0 - tAlpha) + tLift;' +
       // 共通カメラ・ライト情報 (JS事前ベイク値)
       'let fovScale = u.u_camPosFov.w;' +
@@ -8653,6 +8653,56 @@
       return { tree: tree, bush: bush };
     },
 
+    // SPOT 4 の岩場の茂み。潮風で低く刈り込まれた常緑低木 (トベラ・ハマヒサカキ) のかたまり。半径1・高さ1
+    mound: function(THREE, seed, n) {
+      var R = this.rng(seed); var L = this.maker(THREE); var i = 0; var cen = { x: 0, y: -0.5, z: 0, k: 0.7 };
+      for (i = 0; i < n; i++) {
+        var f = (i + 0.5) / n; var r = Math.sqrt(f) * (0.94 + R() * 0.12); var a = i * 2.39996 + R() * 0.4; var lump = 1.0 + 0.20 * Math.sin(a * 3.0 + seed) + 0.12 * Math.sin(a * 5.0 + r * 4.0); var x = Math.cos(a) * r * lump; var z = Math.sin(a) * r * lump;
+        var top = Math.sqrt(Math.max(0.0, 1.0 - r * r * 0.92)) * (0.74 + 0.26 * Math.sin(x * 4.1 + seed) * Math.sin(z * 3.7 + seed * 1.7)); var y = top * (0.62 + R() * 0.30);
+        var d = { x: Math.cos(a) * r * 0.9 + (R() - 0.5) * 1.1, y: 0.40 + R() * 0.5, z: Math.sin(a) * r * 0.9 + (R() - 0.5) * 1.1 }; var dl = Math.hypot(d.x, d.y, d.z) || 1.0; d.x /= dl; d.y /= dl; d.z /= dl; var sz = 0.34 + R() * 0.16;
+        L.card(x, y, z, d, { x: (R() - 0.5) * 1.0, y: 1.0, z: (R() - 0.5) * 1.0 }, sz, sz, 0.16, cen, clampNum(0.30 + 0.62 * top + (R() - 0.5) * 0.18, 0.22, 1.0), R() - 0.5);
+      }
+      return L.geo(this.hash);
+    },
+    // ススキの株 (ハチジョウススキ)。葉の束を描いた板を放射状に立て、先を外へしならせる。高さ1
+    tuft: function(THREE) {
+      var P = new Array(); var N = new Array(); var U = new Array(); var C = new Array(); var I = new Array(); var b = 0; var s = 0; var e = 0;
+      for (b = 0; b < 7; b++) {
+        var a = b * 0.898 + 0.3; var ca = Math.cos(a); var sa = Math.sin(a); var lean = b === 0 ? 0.04 : 0.34 + (b % 3) * 0.13; var h = 1.0 - (b % 3) * 0.10; var base = P.length / 3;
+        for (s = 0; s <= 3; s++) {
+          var u = s / 3; var r = 0.05 + lean * u * u; var y = h * (u - 0.16 * u * u * u * (b === 0 ? 0.0 : 1.0)); var w = 0.46 * (0.55 + 0.45 * u);
+          for (e = -1; e <= 1; e += 2) { P.push(ca * r - sa * w * e, y, sa * r + ca * w * e); N.push(ca * 0.35 - sa * 0.3 * e, 0.86, sa * 0.35 + ca * 0.3 * e); U.push(e * 0.5 + 0.5, u); var q = 0.36 + 0.64 * u; C.push(q, q, q); }
+          if (s < 3) { var o = base + s * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+        }
+      }
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+    },
+    tuftTex: function(THREE) {
+      var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d'); g.clearRect(0, 0, 512, 512); g.lineCap = 'round'; var R = this.rng(41); var i = 0; var k = 0;
+      for (i = 0; i < 120; i++) {
+        var x = 256 + (R() - 0.5) * 150; var sp = (x - 256) / 75; var h = 250 + R() * 235; var tx = x + sp * (70 + R() * 110) + (R() - 0.5) * 70; var l = (i < 45 ? 70 : 128) * (0.80 + R() * 0.45); var dry = R() < 0.16 ? 1.0 : 0.0; var px = x; var py = 512;
+        g.strokeStyle = 'rgb(' + Math.floor(l * (0.80 + dry * 0.55)) + ',' + Math.floor(l * (1.0 + dry * 0.10)) + ',' + Math.floor(l * (0.42 + dry * 0.22)) + ')';
+        for (k = 1; k <= 8; k++) { var u = k / 8; var nx = mixNum(x, tx, u * u); var ny = 512 - h * (u - 0.14 * u * u * u); g.lineWidth = Math.max(1.6, 9.0 * (1.0 - u * 0.86)); g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke(); px = nx; py = ny; }
+      }
+      var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    },
+    // 崖の上側へ、岩肌を残しながら茂みを散らす。斜面に沿わせ、崖の陰になる場所には置かない
+    cover4: function(THREE) {
+      var S = this; var out = new Array(new Array(), new Array()); var x = 0; var z = 0; var up = new THREE.Vector3(0, 1, 0); var spin = new THREE.Quaternion(); var cx = -0.35; var cy = 3.65; var cz = 16.2;
+      var G = function(a, b) { return S.groundY4(a, b); };
+      for (x = -40.0; x <= -5.0; x += 1.10) for (z = 28.0; z <= 84.0; z += 1.25) {
+        var h1 = this.hash(x * 2.3, z * 1.7); var h2 = this.hash(z * 3.9, x * 5.1); var h3 = this.hash(x * 7.7, z * 0.9); var px = x + (h1 - 0.5) * 1.3; var pz = z + (h2 - 0.5) * 1.4;
+        var patch = 0.5 + 0.5 * Math.sin(px * 0.43 + 1.2 * Math.sin(pz * 0.21)) * Math.cos(pz * 0.31 + px * 0.12); if (h3 > patch * 0.95) continue;
+        var y = G(px, pz); var rise = this.ss(3.5, 18.0, y); if (rise < 0.02 || y > 60.0 || h1 * 0.6 + h2 * 0.4 > 0.10 + rise * 0.50) continue;
+        var gx = (G(px + 0.9, pz) - G(px - 0.9, pz)) / 1.8; var gz = (G(px, pz + 0.9) - G(px, pz - 0.9)) / 1.8; if (Math.hypot(gx, gz) > 1.9) continue;
+        var see = true; var t = 0; for (t = 0.35; t < 0.965 && see; t += 0.045) { if (G(cx + (px - cx) * t, cz + (pz - cz) * t) > cy + (y + 0.5 - cy) * t) see = false; } if (!see) continue;
+        var nl = Math.hypot(gx, 1.0, gz); var q = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(-gx / nl * 0.8, 1.0 / nl, gz / nl * 0.8).normalize()); spin.setFromAxisAngle(up, h3 * 40.0); q.multiply(spin);
+        var grass = this.hash(px * 1.3, pz * 2.7) > 0.60; var sc = grass ? 0.85 + h2 * 0.55 : 0.95 + h2 * 1.05;
+        out.at(grass ? 1 : 0).push({ x: px, y: y - (grass ? 0.05 : 0.10), z: pz, rot: h3 * 6.28, q: q, sx: grass ? sc * 0.95 : sc, sy: grass ? sc : 0.42 + h1 * 0.38 + rise * 0.12 });
+      }
+      return out;
+    },
+
     clump: function(THREE, blades, bw, bh, droop) {
       var P = new Array(); var U = new Array(); var C = new Array(); var N = new Array(); var I = new Array(); var b = 0; var s = 0; var SEG = 4;
       for (b = 0; b < blades; b++) {
@@ -8745,6 +8795,9 @@
           if (twig) { G4.twig = this.inst(layer, set, twig, bark, pads, { kind: 2 }); G4.twig.instanceMatrix = G4.leaf.instanceMatrix; }
           set.groups.push(G4);
           set.bushList = p4.bush.sort(near); set.bush = this.inst(layer, set, bushGeo, broadT, set.bushList, { kind: 1, cut: 0.34, trans: 0.9, flut: 0.045, snow: 0.9 });
+          var cv = this.cover4(THREE); await rest();
+          if (cv.at(0).length > 0) set.flora.push({ kind: 4, list: cv.at(0).sort(near), mesh: this.inst(layer, set, this.mound(THREE, 73, gpu.isAndroid ? 74 : 120), broadT, cv.at(0), { kind: 1, cut: 0.34, trans: 0.7, flut: 0.020, snow: 0.8 }) });
+          if (cv.at(1).length > 0) set.flora.push({ kind: 5, list: cv.at(1).sort(near), mesh: this.inst(layer, set, this.tuft(THREE), this.shared(THREE, 'tuft', S.tuftTex), cv.at(1), { kind: 3, cut: 0.34, trans: 0.9, flut: 0.10, snow: 0.6 }) });
           conT = pineT; // 原本は地形で木を隠さない (木の層を上に重ねるだけ) ため、見えない地形は置かない
         }
         this.placeStill(layer, spot, set);
@@ -8845,7 +8898,7 @@
     placeStill: function(layer, spot, set) {
       var d = new layer.THREE.Object3D(); var i = 0; var k = 0;
       for (k = 0; k < set.flora.length; k++) {
-        for (i = 0; i < set.flora.at(k).list.length; i++) { var f = set.flora.at(k).list.at(i); d.position.set(f.x, f.y, -f.z); d.rotation.set(0, f.rot, 0); d.scale.set(f.sc, f.sc, f.sc); d.updateMatrix(); set.flora.at(k).mesh.setMatrixAt(i, d.matrix); }
+        for (i = 0; i < set.flora.at(k).list.length; i++) { var f = set.flora.at(k).list.at(i); d.position.set(f.x, f.y, -f.z); if (f.q) { d.quaternion.copy(f.q); d.scale.set(f.sx, f.sy, f.sx); } else { d.rotation.set(0, f.rot, 0); d.scale.set(f.sc, f.sc, f.sc); } d.updateMatrix(); set.flora.at(k).mesh.setMatrixAt(i, d.matrix); }
         set.flora.at(k).mesh.instanceMatrix.needsUpdate = true;
       }
       this.placeBush(layer, spot, set, 1.0);
@@ -8871,11 +8924,11 @@
             col.setRGB(Math.max(0.01, (base.at(0) + h) * tr.shade), Math.max(0.01, (base.at(1) + h * 0.4) * tr.shade), Math.max(0.01, (base.at(2) - h * 0.5) * tr.shade)).multiplyScalar(dim * (gpu.isApple ? (c.broad ? 2.4 : 2.7) : (gpu.ownVeg ? (c.broad ? 2.7 : 3.0) : (c.broad ? 1.5 : 1.25)))); G.leaf.setColorAt(i, col);
           } else {
             // 専用レンダラー側は、原本の露出へ直した分だけ色を抑える
-            if (gpu.ownVeg) col.setRGB(0.72, 0.48, 0.39).multiplyScalar(dim * tr.shade); else col.setHex(0x52301e).multiplyScalar(dim); G.trunk.setColorAt(i, col); if (G.twig) { G.twig.setColorAt(i, col); G.twig.setColorAt(n + i, col); }
+            if (gpu.ownVeg) col.setRGB(0.72, 0.48, 0.39).multiplyScalar(dim * tr.shade); else col.setHex(0x52301e).multiplyScalar(dim * 10); G.trunk.setColorAt(i, col); if (G.twig) { G.twig.setColorAt(i, col); G.twig.setColorAt(n + i, col); }
             var tier = 0;
             for (tier = 0; tier < 2; tier++) {
-              var k = tr.shade * (gpu.ownVeg || s !== 3 ? 0.85 + tier * 0.25 : 1.0) * (gpu.ownVeg ? 1.5 : 0.9);
-              if (s === 3) col.setRGB(0.05 * k, 0.12 * k, 0.09 * k); else col.setRGB((gpu.ownVeg ? 0.030 : 0.020) * k, 0.088 * k, 0.040 * k);
+              var k = tr.shade * (gpu.ownVeg || s !== 3 ? 0.85 + tier * 0.25 : 1.0) * (gpu.ownVeg ? 1.5 : 2.9);
+              if (s === 3) col.setRGB(0.05 * k, 0.12 * k, 0.09 * k); else col.setRGB(0.030 * k, 0.088 * k, 0.040 * k);
               G.leaf.setColorAt(tier * n + i, col.multiplyScalar(dim));
             }
           }
@@ -8896,16 +8949,18 @@
           var v = 0.86 + 0.28 * this.fr(set.bushList.at(i).seed * 7.7);
           if (spot === 4 && !gpu.ownVeg) { v = 1.0; if (s === 0) col.setRGB(0.22, 0.46, 0.12); else if (s === 2) col.setRGB(0.74, 0.28, 0.06); else if (s === 3) col.setRGB(0.76, 0.84, 0.92); else col.setRGB(0.09, 0.28, 0.08); }
           else if (s === 0) col.setRGB(0.26, 0.52, 0.14); else if (s === 2) col.setRGB(0.76, 0.34, 0.08); else if (s === 3) col.setRGB(0.22, 0.26, 0.20); else col.setRGB(0.16, 0.38, 0.11);
-          set.bush.setColorAt(i, col.multiplyScalar(dim * v * (gpu.isApple ? (spot === 8 ? 2.4 : 1.9) : (spot === 8) ? (gpu.ownVeg ? 2.6 : 1.5) : (gpu.ownVeg ? 1.9 : 1.6))));
+          set.bush.setColorAt(i, col.multiplyScalar(dim * v * (gpu.isApple ? (spot === 8 ? 2.4 : 1.9) : (spot === 8) ? (gpu.ownVeg ? 2.6 : 1.5) : (gpu.ownVeg ? 1.9 : 2.6))));
         }
         set.bush.instanceColor.needsUpdate = true; this.placeBush(layer, spot, set, s === 3 ? (spot === 4 ? (gpu.ownVeg ? 0.45 : 0.35) : 0.55) : 1.0);
       }
       var F = new Array(
         new Array(new Array(0.68, 0.88, 0.62), new Array(0.76, 0.56, 0.28), new Array(0.46, 0.42, 0.30)), new Array(new Array(0.92, 0.96, 0.90), new Array(0.72, 0.68, 0.54), new Array(0.55, 0.58, 0.52)),
-        new Array(new Array(0.74, 0.92, 0.66), new Array(0.84, 0.64, 0.26), new Array(0.45, 0.38, 0.26)), new Array(new Array(0.66, 0.86, 0.58), new Array(0.80, 0.68, 0.34), new Array(0.54, 0.48, 0.34)));
+        new Array(new Array(0.74, 0.92, 0.66), new Array(0.84, 0.64, 0.26), new Array(0.45, 0.38, 0.26)), new Array(new Array(0.66, 0.86, 0.58), new Array(0.80, 0.68, 0.34), new Array(0.54, 0.48, 0.34)),
+        // SPOT 4: 常緑低木 (冬も緑) と、秋冬に枯れ色になるススキ
+        new Array(new Array(0.34, 0.60, 0.20), new Array(0.36, 0.55, 0.18), gpu.ownVeg ? new Array(0.30, 0.46, 0.18) : new Array(0.70, 0.80, 0.80)), new Array(new Array(1.02, 1.18, 0.62), new Array(1.46, 1.12, 0.58), new Array(1.46, 1.15, 0.68)));
       for (g = 0; g < set.flora.length; g++) {
         var fl = set.flora.at(g); var fc = F.at(fl.kind).at(s === 3 ? 2 : (s === 2 ? 1 : 0));
-        for (i = 0; i < fl.list.length; i++) { col.setRGB(fc.at(0), fc.at(1), fc.at(2)).multiplyScalar(dim * (0.84 + 0.32 * this.fr(fl.list.at(i).rot * 5.3))); fl.mesh.setColorAt(i, col); }
+        for (i = 0; i < fl.list.length; i++) { col.setRGB(fc.at(0), fc.at(1), fc.at(2)).multiplyScalar(dim * (0.84 + 0.32 * this.fr(fl.list.at(i).rot * 5.3)) * (fl.kind > 3 ? (gpu.ownVeg ? 1.0 : 1.3) : 1.0)); fl.mesh.setColorAt(i, col); }
         fl.mesh.instanceColor.needsUpdate = true; fl.mesh.visible = !(s === 3 && (fl.kind === 1 || fl.kind === 2));
       }
     },
@@ -9082,7 +9137,7 @@
       var shd = (night ? 0.26 : 0.56) * Math.sqrt(sunK) * (1.0 - 0.8 * clampNum(Number(env.badSky) || 0.0, 0.0, 1.0));
       put(56, clampNum(Math.abs(env.windX) / 9.0, 0.12, 1.6), shd, env.preset.waterLevelY, spot === 8 ? 2.35 : 2.18);
       put(60, spot === 8 ? 0.82 : 0.697, 1.0 / this.SM, spot === 8 && !winter ? 0.55 : 0.0, night ? 0.30 : 1.0);
-      put(64, clampNum(Math.abs(env.windX) / 14.0, 0.04, 1.8), env.windX < 0 ? -1.0 : 1.0, gpu.isAndroid ? 1.45 : 1.12, gpu.isAndroid ? 0.10 : 0.0);
+      put(64, clampNum(Math.abs(env.windX) / 14.0, 0.04, 1.8), env.windX < 0 ? -1.0 : 1.0, gpu.isAndroid && spot === 8 ? 1.45 : 1.12, gpu.isAndroid && spot === 8 ? 0.10 : 0.0);
       for (i = 0; i < draws.length; i++) {
         var d = draws.at(i); var R = d.mesh.userData.real; if (!R) continue; var m = d.mesh.material; var o = 68 + d.mat * 12;
         put(o, m.color.r, m.color.g, m.color.b, R.trans);
@@ -9205,7 +9260,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第28弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第30弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -10130,7 +10185,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第28弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第30弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -10248,7 +10303,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v29',
+    KEY: 'nogaminFishingGpuBoot_v31',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
