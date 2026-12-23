@@ -6958,7 +6958,7 @@
   };
 
   /* ==========================================================================
-   * 8-A2. SPOT 5 原本再現 (PC / iOS系)
+   * 8-A2. SPOT 5 原本再現 (PC / iOS系。Android は影と細かな凹凸を省いた軽量版)
    *       遠くの木: 原本の木を1本ずつ、釣り座から見た姿で焼き込んだ絵 (色・向き) を使い、光はその場で当てる。
    *       柳・低木: 原本と同じ葉。どの立ち位置からも見えない葉だけを省く。影を落とすのに要る葉は影の時だけ使う。
    * ========================================================================== */
@@ -7048,6 +7048,24 @@
       'c = select(c, alb, m.prm.z > 0.5);' +
       'let fogK = 1.0 - exp(-f.fog.w * f.fog.w * dist * dist);' +
       'c = mix(c, f.fog.rgb, clamp(fogK, 0.0, 1.0));' +
+      'let o = m.color.w * select(1.0, t.a, m.prm.w > 0.5);' +
+      'return vec4<f32>(max(c, vec3<f32>(0.0)) * select(o, t.a, m.prm.w > 0.5), o);' +
+    '}' +
+    // Android用: 影は「原本で日が当たる割合の平均」で代用し、葉と樹皮の細かな凹凸・てかりの細かな計算を省く
+    '@fragment fn fs_lite(i: VOut, @builtin(front_facing) ff: bool) -> @location(0) vec4<f32> {' +
+      'let m = f.mats[i.mi]; let info = max(-m.prm.z, 0.0); let nk = i32(info * 0.5); let rest = info - f32(nk) * 2.0; let far = m.prm.y > 0.5;' +
+      'let ta = textureSample(t_arr, s_tex, i.uv, i32(max(m.prm.x, 0.0))); let tb = textureSample(t_atlas, s_tex, i.uv); let tf = textureSample(t_far, s_tex, i.uv).xyz;' +
+      'var t = select(ta, tb, far); t = select(t, vec4<f32>(1.0), m.prm.x < -0.5 && !far);' +
+      'if (t.a <= m.emis.w) { discard; }' +
+      'let alb = t.rgb * i.col * m.color.rgb; let n0 = normalize(i.nrm + vec3<f32>(0.0, 0.00001, 0.0)); var n = select(-n0, n0, ff);' +
+      'if (nk == 1) { let q = tf * 2.0 - vec3<f32>(1.0); n = normalize(vec3<f32>(n0.z, 0.0, -n0.x) * q.x + vec3<f32>(0.0, 1.0, 0.0) * q.y + n0 * q.z + vec3<f32>(0.0, 0.00001, 0.0)); }' +
+      'let v = f.cam.xyz - i.wpos; let dist = max(length(v), 0.001); let sun = f.sunCol.rgb * select(1.0, 0.5, rest >= 1.0 && nk != 1);' +
+      'let nl = max(dot(n, f.sunDir.xyz), 0.0); let hemi = mix(f.hemiG.rgb, f.hemiS.rgb, 0.5 + 0.5 * n.y); let gloss = select(0.045, 0.0, fract(rest) > 0.998);' +
+      'let h = max(dot(n, normalize(v / dist + f.sunDir.xyz)), 0.0); let h2 = h * h; let h4 = h2 * h2;' +
+      'let sky = skyLight(n.y) * x.env.x * min(1.0, gloss * 100.0);' +
+      'var c = alb * ((sun * nl + hemi) * 0.3183099 + sky) + sky * gloss + sun * nl * h4 * h4 * gloss * 0.35 + m.emis.rgb;' +
+      'c = select(c, alb, m.prm.z > 0.5);' +
+      'c = mix(c, f.fog.rgb, clamp(1.0 - exp(-f.fog.w * f.fog.w * dist * dist), 0.0, 1.0));' +
       'let o = m.color.w * select(1.0, t.a, m.prm.w > 0.5);' +
       'return vec4<f32>(max(c, vec3<f32>(0.0)) * select(o, t.a, m.prm.w > 0.5), o);' +
     '}';
@@ -7171,7 +7189,8 @@
     ready: function(layer) {
       var dev = gpu.device; var self = this; var c = layer.spot5VegCache; if (this.dev !== dev) { this.release(); this.dev = dev; }
       if (this.failed) return false;
-      if (this.pipe && this.shPipe) return true;
+      var lite = gpu.profile === 'android';
+      if (this.pipe && (this.shPipe || lite)) return true;
       if (this.started || !this.nrmPx || !c || !iosVeg.bgl) return null;
       this.started = true; var V = GPUShaderStage.VERTEX; var F = GPUShaderStage.FRAGMENT; var T = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
       this.bgl1 = dev.createBindGroupLayout({ entries: new Array(
@@ -7179,22 +7198,23 @@
         { binding: 2, visibility: F, texture: { sampleType: 'float' } }, { binding: 3, visibility: F, sampler: { type: 'filtering' } }) });
       this.bgl2 = dev.createBindGroupLayout({ entries: new Array({ binding: 0, visibility: F, texture: { sampleType: 'depth' } }, { binding: 1, visibility: F, sampler: { type: 'comparison' } }) });
       this.ubuf = dev.createBuffer({ label: 'brookU', size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-      this.shTex = dev.createTexture({ label: 'brookShadow', size: { width: 2048, height: 2048 }, format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-      var S = iosVeg.TS; this.nTex = dev.createTexture({ label: 'brookNrm', size: { width: S, height: S, depthOrArrayLayers: 2 }, mipLevelCount: 9, format: 'rgba8unorm', usage: T });
-      iosVeg.upload(this.nTex, iosVeg.readImage(c.leafN.image, true), S, S, 0, 9); iosVeg.upload(this.nTex, iosVeg.readImage(c.barkN.image, true), S, S, 1, 9);
+      if (!lite) this.shTex = dev.createTexture({ label: 'brookShadow', size: { width: 2048, height: 2048 }, format: 'depth32float', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+      var S = lite ? 1 : iosVeg.TS; this.nTex = dev.createTexture({ label: 'brookNrm', size: { width: S, height: S, depthOrArrayLayers: 2 }, mipLevelCount: lite ? 1 : 9, format: 'rgba8unorm', usage: T });
+      if (!lite) iosVeg.upload(this.nTex, iosVeg.readImage(c.leafN.image, true), S, S, 0, 9);
+      if (!lite) iosVeg.upload(this.nTex, iosVeg.readImage(c.barkN.image, true), S, S, 1, 9);
       var A = this.nrmPx; this.fTex = dev.createTexture({ label: 'brookFar', size: { width: A.w, height: A.h }, mipLevelCount: 6, format: 'rgba8unorm', usage: T }); iosVeg.upload(this.fTex, A.px, A.w, A.h, 0, 6);
       this.bind1 = dev.createBindGroup({ layout: this.bgl1, entries: new Array(
         { binding: 0, resource: { buffer: this.ubuf } }, { binding: 1, resource: this.nTex.createView({ dimension: '2d-array' }) }, { binding: 2, resource: this.fTex.createView() },
         { binding: 3, resource: dev.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 }) }) });
-      this.bind2 = dev.createBindGroup({ layout: this.bgl2, entries: new Array({ binding: 0, resource: this.shTex.createView() }, { binding: 1, resource: dev.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' }) }) });
+      if (!lite) this.bind2 = dev.createBindGroup({ layout: this.bgl2, entries: new Array({ binding: 0, resource: this.shTex.createView() }, { binding: 1, resource: dev.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' }) }) });
       var mod = dev.createShaderModule({ label: 'brookHQ', code: BROOK_WGSL_SRC }); var at = function(l, o, f) { return { shaderLocation: l, offset: o, format: f }; };
       var main = dev.createRenderPipelineAsync({
-        layout: dev.createPipelineLayout({ bindGroupLayouts: new Array(iosVeg.bgl, this.bgl1, this.bgl2) }),
+        layout: dev.createPipelineLayout({ bindGroupLayouts: lite ? new Array(iosVeg.bgl, this.bgl1) : new Array(iosVeg.bgl, this.bgl1, this.bgl2) }),
         vertex: { module: mod, entryPoint: 'vs_main', buffers: new Array({ arrayStride: 44, attributes: new Array(at(0, 0, 'float32x3'), at(1, 12, 'float32x3'), at(2, 24, 'float32x2'), at(3, 32, 'float32x3')) }) },
-        fragment: { module: mod, entryPoint: 'fs_main', targets: new Array({ format: 'rgba8unorm-srgb' }) }, primitive: { topology: 'triangle-list', cullMode: 'none' },
+        fragment: { module: mod, entryPoint: lite ? 'fs_lite' : 'fs_main', targets: new Array({ format: 'rgba8unorm-srgb' }) }, primitive: { topology: 'triangle-list', cullMode: 'none' },
         depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }
       });
-      var shade = dev.createRenderPipelineAsync({
+      var shade = lite ? null : dev.createRenderPipelineAsync({
         layout: dev.createPipelineLayout({ bindGroupLayouts: new Array(iosVeg.bgl, this.bgl1) }),
         vertex: { module: mod, entryPoint: 'vs_shadow', buffers: new Array({ arrayStride: 44, attributes: new Array(at(0, 0, 'float32x3'), at(2, 24, 'float32x2')) }) },
         fragment: { module: mod, entryPoint: 'fs_shadow', targets: new Array() }, primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -7214,7 +7234,7 @@
         U[12] = -(x.at(0) * p.x + x.at(1) * p.y + x.at(2) * p.z) / 46; U[13] = -(y.at(0) * p.x + y.at(1) * p.y + y.at(2) * p.z) / 46; U[14] = ((z.at(0) * p.x + z.at(1) * p.y + z.at(2) * p.z) - 2) / 158; U[15] = 1;
       }
       this.dev.queue.writeBuffer(this.ubuf, 0, U);
-      if (!this.dirty) return;
+      if (!this.dirty || !this.shPipe) return;
       this.dirty = false;
       var pass = enc.beginRenderPass({ colorAttachments: new Array(), depthStencilAttachment: { view: this.shTex.createView(), depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'store' } });
       pass.setPipeline(this.shPipe); pass.setBindGroup(0, iosVeg.bind); pass.setBindGroup(1, this.bind1); pass.setVertexBuffer(0, iosVeg.vbuf); pass.setIndexBuffer(iosVeg.ibuf, 'uint32');
@@ -7225,12 +7245,12 @@
 
   /* ==========================================================================
    * 8-A. 書き出し済みの樹木データ (GLB) の読み込み (全機種共通)
-   *      libs/GLB/brook05_hq.glb (PC / iOS系) と brook05_android.glb (Android)。
+   *      libs/GLB/brook05_hq.glb (PC / iOS系) と brook05_android_hq.glb (Android)。
    *      使う項目だけを読む小さな処理で、Three.jsの描画方式や機種には依存しない。
    *      テストページは NOGAMIN_GLB_LOCAL で手元のファイルを渡す。
    * ========================================================================== */
   var treePack = {
-    VER: '2', from: '',
+    VER: '3', from: '',
     grab: async function(name) {
       var dot = function(s) { return s.replace(/、/g, '.'); }; var why = new Array(); var i = 0;
       if (typeof window.NOGAMIN_GLB_LOCAL === 'function') {
@@ -7295,7 +7315,7 @@
       return { rt: { texture: tex }, types: types, views: info.views };
     },
     load: async function(THREE) {
-      var name = gpu.profile === 'android' ? 'brook05_android.glb' : 'brook05_hq.glb'; this.from = '';
+      var name = gpu.profile === 'android' ? 'brook05_android_hq.glb' : 'brook05_hq.glb'; this.from = '';
       try { var got = await this.grab(name); var pack = await this.parse(THREE, got.buf); this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; if (typeof window.NOGAMIN_GLB_NOTE === 'function') window.NOGAMIN_GLB_NOTE(this.from, true); return pack; }
       catch (e) { this.from = 'EZ-Tree (GLBを使えません: ' + (e && e.message ? e.message : e) + ')'; console.warn('SPOT 5 GLB:', e); if (typeof window.NOGAMIN_GLB_NOTE === 'function') window.NOGAMIN_GLB_NOTE(this.from, false); return null; }
     }
@@ -7882,7 +7902,7 @@
       });
       var mode = 0;
       pass.setPipeline(hqOn ? brookHQ.pipe : this.pipe); pass.setBindGroup(0, this.bind); pass.setVertexBuffer(0, this.vbuf);
-      if (hqOn) { pass.setBindGroup(1, brookHQ.bind1); pass.setBindGroup(2, brookHQ.bind2); }
+      if (hqOn) { pass.setBindGroup(1, brookHQ.bind1); if (brookHQ.bind2) pass.setBindGroup(2, brookHQ.bind2); }
       pass.setIndexBuffer(this.ibuf, 'uint32');
       for (i = 0; i < this.draws.length; i++) {
         var dd = this.draws.at(i);
@@ -9098,7 +9118,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第24弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第25弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -10023,7 +10043,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第24弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第25弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -10141,7 +10161,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v25',
+    KEY: 'nogaminFishingGpuBoot_v26',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
