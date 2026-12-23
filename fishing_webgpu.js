@@ -4103,33 +4103,49 @@
     fishMat: null,
     embers: null,
     gulls: null,
+    isLiteMobile: false,
     spot5VegCache: null,
     spot5LastSeason: -1,
     spot8VegCache: null,
     spot8LastSeason: -1,
 
-    loadDeps: async function() {
+    loadDeps: async function(isMobile) {
       if (this.started) return;
       this.started = true;
-      var base = 'https://cdn.jsdelivr.net/gh/BA7mix/nogagen_other_files@main/libs/';
+      this.isLiteMobile = Boolean(isMobile);
+      var dot = function(s) { return s.replace(/、/g, '.'); };
+      var base = dot('https://cdn.jsdelivr.net/gh/BA7mix/nogagen_other_files@main/libs/');
       try {
-        var THREE = await import(base + 'three.webgpu.js');
-        if (!THREE || !THREE.WebGPURenderer) {
-          this.failed = true;
-          return;
-        }
-        this.THREE = THREE;
-        try {
-          var ezMod = await import(base + 'ez-tree.js?v=2');
-          this.EZTree = ezMod && (ezMod.Tree || ezMod.default || ezMod);
-        } catch (eEz) {
-          this.EZTree = null;
-        }
+        var THREE = null;
+        var renderer = null;
         var tCanvas = document.createElement('canvas');
         tCanvas.width = 16;
         tCanvas.height = 16;
-        var renderer = new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: true });
-        await renderer.init();
+        if (this.isLiteMobile) {
+          THREE = await import(base + dot('three、module、js'));
+          if (!THREE || !THREE.WebGLRenderer) {
+            this.failed = true;
+            return;
+          }
+          this.THREE = THREE;
+          this.EZTree = null;
+          renderer = new THREE.WebGLRenderer({ canvas: tCanvas, alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'low-power', preserveDrawingBuffer: false });
+        } else {
+          THREE = await import(base + dot('three、webgpu、js'));
+          if (!THREE || !THREE.WebGPURenderer) {
+            this.failed = true;
+            return;
+          }
+          this.THREE = THREE;
+          try {
+            var ezMod = await import(base + dot('ez-tree、js?v=2'));
+            this.EZTree = ezMod && (ezMod.Tree || ezMod.default || ezMod);
+          } catch (eEz) {
+            this.EZTree = null;
+          }
+          renderer = new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: true });
+          await renderer.init();
+        }
         renderer.setPixelRatio(1);
         renderer.setClearColor(0x000000, 0.0);
         var scene = new THREE.Scene();
@@ -4139,21 +4155,23 @@
         var hemiLight = new THREE.HemisphereLight(0x8ecae6, 0x0a364d, 2.3);
         scene.add(sunLight);
         scene.add(hemiLight);
-        var envC = document.createElement('canvas');
-        envC.width = 128; envC.height = 64;
-        var envG = envC.getContext('2d');
-        var envGr = envG.createLinearGradient(0, 0, 0, 64);
-        envGr.addColorStop(0.0, '#4a88c8');
-        envGr.addColorStop(0.46, '#b8d4e8');
-        envGr.addColorStop(0.52, '#2d4c1e');
-        envGr.addColorStop(1.0, '#0e1c0a');
-        envG.fillStyle = envGr;
-        envG.fillRect(0, 0, 128, 64);
-        var envTex = new THREE.CanvasTexture(envC);
-        envTex.mapping = THREE.EquirectangularReflectionMapping;
-        envTex.colorSpace = THREE.SRGBColorSpace;
-        scene.environment = envTex;
-        scene.environmentIntensity = 0.45;
+        if (!this.isLiteMobile) {
+          var envC = document.createElement('canvas');
+          envC.width = 128; envC.height = 64;
+          var envG = envC.getContext('2d');
+          var envGr = envG.createLinearGradient(0, 0, 0, 64);
+          envGr.addColorStop(0.0, '#4a88c8');
+          envGr.addColorStop(0.46, '#b8d4e8');
+          envGr.addColorStop(0.52, '#2d4c1e');
+          envGr.addColorStop(1.0, '#0e1c0a');
+          envG.fillStyle = envGr;
+          envG.fillRect(0, 0, 128, 64);
+          var envTex = new THREE.CanvasTexture(envC);
+          envTex.mapping = THREE.EquirectangularReflectionMapping;
+          envTex.colorSpace = THREE.SRGBColorSpace;
+          scene.environment = envTex;
+          scene.environmentIntensity = 0.45;
+        }
         scene.fog = new THREE.FogExp2(0x7ca6c4, 0.0012);
 
         this.canvas = tCanvas;
@@ -4478,11 +4496,15 @@
 
     createSpot5LeafPbrSet: function(isConifer) {
       var THREE = this.THREE;
-      var S = 512;
+      var lite = this.isLiteMobile;
+      var S = lite ? 256 : 512;
+      var sc = S / 512;
       var c = document.createElement('canvas');
       c.width = S; c.height = S;
       var g = c.getContext('2d');
       g.clearRect(0, 0, S, S);
+      g.save();
+      g.scale(sc, sc);
       var rndT = function(a, b) {
         var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
         return v - Math.floor(v);
@@ -4575,6 +4597,9 @@
           }
         }
       }
+      g.restore();
+      var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      if (lite) return { map: tex, normalMap: null };
       var nCanvas = document.createElement('canvas');
       nCanvas.width = 256; nCanvas.height = 256;
       var ng = nCanvas.getContext('2d');
@@ -4589,7 +4614,6 @@
         d[pIdx + 2] = 242; d[pIdx + 3] = 255;
       }
       ng.putImageData(imgD, 0, 0);
-      var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
       var normTex = new THREE.CanvasTexture(nCanvas);
       return { map: tex, normalMap: normTex };
     },
@@ -5968,9 +5992,11 @@
     ctx.configure({ device: device, format: format, alphaMode: 'opaque' });
 
     var initSpotKey = clampNum(Math.round(Number(initialSpotIdx) || 0), 0, 10);
-    // Three.js WebGPU / ez-tree は有効マップ (SPOT 4,5,7,8,9,10) でのみ遅延ロード
+    var uaInit = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    var isMobInit = /Android|iPhone|iPad|iPod|Mobile/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1) || (window.innerWidth < 820);
+    // Three.js は PC=WebGPURenderer / モバイル=軽量WebGLRenderer で有効マップのみ遅延ロード
     if (getPreset(initSpotKey).useThreeLayer) {
-      threeLayer.loadDeps();
+      threeLayer.loadDeps(isMobInit);
     }
     var mainMod = device.createShaderModule({ code: buildSpotWgsl(initSpotKey) });
     var overlayMod = device.createShaderModule({ code: OVERLAY_WGSL_SRC });
@@ -6193,14 +6219,15 @@
     var env = bakeMgr.computeEnvState(params, outW, outH);
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
-    // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード & 30fps間引き(モバイル・タブレット時は強制オフで省メモリ保護)
-    var useThree = Boolean(env.preset && env.preset.useThreeLayer && !isMobileOrTabletGpu);
+    // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード (PC:30fps / モバイル:WebGLRenderer 20fps間引き)
+    var useThree = Boolean(env.preset && env.preset.useThreeLayer);
     var threeRendered = false;
     if (useThree) {
       if (!threeLayer.started && !threeLayer.failed) {
-        threeLayer.loadDeps();
+        threeLayer.loadDeps(isMobileOrTabletGpu);
       }
-      var needThreeUpdate = (gpu.threeLastSpot !== spotKey) || !gpu.threeHasValidTex || ((gpu.threeFrameCounter % 2) === 0);
+      var threeInterval = isMobileOrTabletGpu ? 3 : 2;
+      var needThreeUpdate = (gpu.threeLastSpot !== spotKey) || !gpu.threeHasValidTex || ((gpu.threeFrameCounter % threeInterval) === 0);
       gpu.threeFrameCounter = gpu.threeFrameCounter + 1;
       if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, bgW, bgH)) {
         try {
