@@ -2585,7 +2585,7 @@
     'let wTri = abs(geomN);let domUv = select(select(uvTriZY, uvTriXY, wTri.z >= wTri.x), uvTriXZ, wTri.y >= max(wTri.x, wTri.z));' +
     'let concMacro = fbm(domUv * 1.45);let concToneBase = noise(hp.xz * 0.65 + vec2<f32>(4.2, 1.7));let concToneOrg = mix(concMacro, concToneBase, 0.55);let warmShiftOrg = clamp(concToneBase * 0.65 + (1.0 - concMacro) * 0.35, 0.0, 1.0);' +
     'let erodePatch = smoothstep(0.36, 0.76, concMacro * 0.65 + noise(domUv * 4.2) * 0.35);' +
-    'let gritPack = textureSampleLevel(u_noiseTex, u_noiseSamp, (domUv * 72.0 + 0.5) * 0.00048828125, 0.0).rgb - 0.5;' +
+    'let gritPack = textureSampleLevel(u_noiseTex, u_noiseSamp, (domUv * 72.0 + 0.5) * 0.00048828125, 0.0).rgb - vec3<f32>(0.5);' +
     'let coarseGravel = gritPack.r;let fineSand = gritPack.g;var microGrit = select(gritPack.b * distFadeBw, 0.0, tBw > 5.2);' +
     'let bwAo3d = calcBreakwaterAO(hp, geomN, matId);let bwShd3d = calcBreakwaterShadow(hp + geomN * 0.035, sunDir, badSky);let deepPocket = smoothstep(0.65, -0.45, hp.y) * smoothstep(3.35, 5.8, hp.z) * 0.14;' +
     'let bwAo = clamp(bwAo3d * (0.84 + 0.16 * geomN.y) - deepPocket + (concMacro - 0.5) * 0.08, 0.34, 1.0);let pitHole = smoothstep(0.32, 0.47, abs(coarseGravel)) * (0.48 + 0.52 * erodePatch) * distFadeBw;' +
