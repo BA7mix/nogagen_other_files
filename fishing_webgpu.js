@@ -2259,27 +2259,29 @@
     'let calmDamp = smoothstep(0.06, 0.42, effAmp);let storm = clamp((effAmp - 0.95) / 2.4, 0.0, 1.0);let isBliz = clamp((u.u_weatherB.x - 1.1) * 1.2, 0.0, 1.0);' +
     'var gustNoise = 0.5 + 0.35 * sin(p.x * 0.028 - time * rawWind * 0.045) * cos(p.z * 0.036 + time * 0.08);if (detail4) { gustNoise = fbm(vec2<f32>(p.x * 0.014 - time * rawWind * 0.045, p.z * 0.022 + time * 0.08)); }let gustMult = 1.0 + (gustNoise - 0.45) * 0.42 * windNorm;' +
     'let baseOmega = mix(0.52, select(0.46, 0.72, isBliz > 0.5), storm) * (0.86 + 0.34 * windNorm);let g1 = sin(p.z * 0.019 + time * baseOmega * 0.37 + sin(p.x * 0.013) * 0.9);' +
-    'let g2 = sin(p.z * 0.011 + time * baseOmega * 0.23 + 1.7);let setCycle = clamp((g1 * 0.55 + g2 * 0.45) * 0.5 + 0.5, 0.0, 1.0);let waveSet = mix(1.0, mix(0.84 + 0.26 * setCycle, 0.64 + 0.56 * setCycle, storm), calmDamp);' +
-    'let shoalBoost = 1.0 + smoothstep(62.0, 11.0, p.z) * (0.14 + storm * 0.52) * calmDamp;let dTetra = max(0.0, p.z - 4.4);let windMod = 0.72 + windNorm * 0.85;' +
-    'var warp = sin(p.x * 0.062 + p.z * 0.048) * 0.32 * (2.2 + windNorm * 1.1);if (detail4) { warp = (fbm(p.xz * 0.032) - 0.5) * (2.2 + windNorm * 1.1); }let ph1 = p.z * 0.135 + p.x * (0.045 + windNorm * 0.035) + warp + time * baseOmega * 1.22;' +
-    'let ph2 = p.z * 0.225 - p.x * (0.085 + windNorm * 0.040) - warp * 0.7 + time * baseOmega * 1.54 + 1.1;let ph3 = p.z * 0.068 + p.x * 0.028 + time * baseOmega * 0.82 - 0.6;' +
-    'let steepK = 0.20 + windNorm * 0.14;let troch1 = (sin(ph1) + steepK * sin(2.0 * ph1)) * 0.48;let troch2 = (sin(ph2) + steepK * 0.85 * sin(2.0 * ph2)) * 0.30;' +
-    'let troch3 = sin(ph3) * 0.32;let clapotis1 = cos(dTetra * 0.34 + sin(p.x * 0.18) * 0.6) * sin(time * baseOmega * 1.15) * windMod * exp(-dTetra * 0.048);' +
-    'let reflRebound = sin(dTetra * 0.26 - time * baseOmega * 0.95) * exp(-dTetra * 0.038);let swellSum = ((troch1 + troch2 + troch3) * 0.78 + clapotis1 * 0.32 + reflRebound * 0.24) * 1.12;' +
-    'let smoothCross = sin(p.x * 0.19 + p.z * 0.16 + time * (1.05 + windNorm * 0.5)) * cos(p.x * 0.16 - p.z * 0.21 + time * (0.88 + windNorm * 0.45));let crossWeight = (0.04 + isBliz * 0.28 + storm * 0.16 + windNorm * 0.20) * effAmp * calmDamp;' +
-    'let tetraBackwash = sin(p.x * 1.45 + sin(p.z * 0.9) * 1.6 - time * 2.4) * cos(p.z * 1.15 + time * 1.85) * exp(-dTetra * 0.14) * (0.04 + effAmp * 0.09) * calmDamp;' +
+    'let g2 = sin(p.z * 0.011 + time * baseOmega * 0.23 + 1.7);let setCycle = clamp((g1 * 0.58 + g2 * 0.42) * 0.5 + 0.5, 0.0, 1.0);let waveSet = mix(1.0, mix(0.68 + 0.56 * setCycle, 0.52 + 0.82 * setCycle, storm), calmDamp);' +
+    'let shoalBoost = 1.0 + smoothstep(62.0, 11.0, p.z) * (0.14 + storm * 0.52) * calmDamp;let dTetra = max(0.0, p.z - 4.4);let wSign = select(sign(u.u_weatherB.y), 1.0, u.u_weatherB.y == 0.0);' +
+    'var warp = sin(p.x * 0.062 + p.z * 0.048) * 0.32 * (2.2 + windNorm * 1.1);if (detail4) { warp = (fbm(p.xz * 0.032) - 0.5) * (2.2 + windNorm * 1.1); }' +
+    'let ph1Raw = p.z * 0.135 + p.x * wSign * (0.048 + windNorm * 0.055) + warp + time * baseOmega * 1.24;let ph2Raw = p.z * 0.225 - p.x * wSign * (0.088 + windNorm * 0.062) - warp * 0.7 + time * baseOmega * 1.56 + 1.1;' +
+    'let orbK = (0.22 + windNorm * 0.18 + storm * 0.14) * calmDamp;let ph1 = ph1Raw + sin(ph1Raw) * orbK;let ph2 = ph2Raw + sin(ph2Raw) * (orbK * 0.85);' +
+    'let ph3 = p.z * 0.068 + p.x * wSign * 0.032 + time * baseOmega * 0.84 - 0.6;let steepK = 0.24 + windNorm * 0.16;let troch1 = (sin(ph1) + steepK * sin(2.0 * ph1)) * 0.48;' +
+    'let troch2 = (sin(ph2) + steepK * 0.85 * sin(2.0 * ph2)) * 0.30;let troch3 = sin(ph3) * 0.32;let clapotis1 = cos(dTetra * 0.36 + sin(p.x * 0.22 + time * 0.4) * 0.7) * sin(time * baseOmega * 1.22) * (0.85 + windNorm * 0.95) * exp(-dTetra * 0.055);' +
+    'let reflRebound = sin(dTetra * 0.28 - time * baseOmega * 1.05) * exp(-dTetra * 0.042);let swellSum = ((troch1 + troch2 + troch3) * 0.78 + clapotis1 * 0.42 + reflRebound * 0.30) * 1.14;' +
+    'let smoothCross = sin(p.x * (0.19 + windNorm * 0.08) * wSign + p.z * 0.16 + time * (1.08 + windNorm * 0.55)) * cos(p.x * 0.16 * wSign - p.z * 0.22 + time * (0.90 + windNorm * 0.48));let crossWeight = (0.05 + isBliz * 0.30 + storm * 0.18 + windNorm * 0.24) * effAmp * calmDamp;' +
+    'let tetraBackwash = sin(p.x * 1.48 + sin(p.z * 0.92) * 1.65 - time * 2.55) * cos(p.z * 1.18 + time * 1.95) * exp(-dTetra * 0.13) * (0.05 + effAmp * 0.12) * calmDamp;' +
     'var h = swellSum * (effAmp * 0.86) * waveSet * shoalBoost * gustMult + smoothCross * crossWeight + tetraBackwash - 0.18;if (detail4 && (calmDamp > 0.03 || windNorm > 0.04)) {' +
     'let windAdv = vec2<f32>(-time * rawWind * 0.055, time * (0.28 + rawWind * 0.040));let wUv = vec2<f32>(p.x * 0.62 + u.u_lightB.x * 4.2, p.z * 0.92) + windAdv;' +
     'let smoothChop = fbm(wUv * 0.48) * 0.48 + fbm(OCT_ROT * wUv * 1.18 + vec2<f32>(-time * 0.24, time * 0.18)) * 0.30 + fbm(wUv * 2.45 - vec2<f32>(time * 0.48, -time * 0.36)) * 0.15 + fbm(OCT_ROT * wUv * 4.8 + vec2<f32>(time * 0.75, time * 0.58)) * 0.07;' +
     'let nearReflRip = sin(p.x * 5.8 + cos(p.z * 4.6) * 1.4 - time * 3.1) * cos(p.z * 6.4 + time * 2.6) * exp(-dTetra * 0.22) * 0.014;let chopEnergy = clamp(smoothstep(0.02, 0.50, windNorm) * (0.24 + windNorm * 0.95) * gustMult + clamp(u.u_waveAmp * 0.55, 0.0, 0.90), 0.0, 1.45);' +
     'h = h + (smoothChop - 0.50) * min(0.48, max(effAmp, 0.18) * 0.20) * chopEnergy + nearReflRip * calmDamp;}return p.y - h;}fn mapLow(p: vec3<f32>, time: f32, amp: f32) -> f32 {' +
     ' return mapSeaCore(p, time, amp, false); }fn mapHigh(p: vec3<f32>, time: f32, amp: f32) -> f32 { return mapSeaCore(p, time, amp, true); }fn getSeaNormal(p: vec3<f32>, eps: f32, time: f32, amp: f32) -> vec3<f32> {' +
-    'let h0 = mapHigh(p, time, amp);let dx = mapHigh(vec3<f32>(p.x + eps, p.y, p.z), time, amp) - h0;let dz = mapHigh(vec3<f32>(p.x, p.y, p.z + eps), time, amp) - h0;' +
+    'let h0 = mapHigh(p, time, amp);let dx = (mapHigh(vec3<f32>(p.x + eps, p.y, p.z), time, amp) - h0) * 1.28;let dz = (mapHigh(vec3<f32>(p.x, p.y, p.z + eps), time, amp) - h0) * 1.28;' +
     'return normalize(vec3<f32>(dx, eps, dz));}fn raymarchSea(ori: vec3<f32>, dir: vec3<f32>, time: f32, amp: f32, pOut: ptr<function, vec3<f32>>) -> f32 {' +
     'let hOri = mapLow(ori, time, amp);let mOri = select(ori, vec3<f32>(ori.x, ori.y + (0.65 - hOri), ori.z), hOri < 0.65);var t = 0.5; var prevT = 0.5;var hitSea = false;' +
     ' var tLo = 0.5; var tHi = 1550.0;for (var i: i32 = 0; i < 72; i = i + 1) {let stepLen = max(0.28, t * 0.048);t = t + stepLen;if (t > 1550.0) { break; }' +
-    'let h = mapLow(mOri + dir * t, time, amp);if (h <= 0.0) { hitSea = true; tLo = prevT; tHi = t; break; }prevT = t;}if (!hitSea) { *pOut = mOri + dir * 1550.0;' +
-    ' return 1550.0; }for (var j: i32 = 0; j < 6; j = j + 1) {let tMid = (tLo + tHi) * 0.5;if (mapLow(mOri + dir * tMid, time, amp) <= 0.0) { tHi = tMid; }' +
+    'let h = mapLow(mOri + dir * t, time, amp);if (h <= 0.0) { hitSea = true; tLo = prevT; tHi = t; break; }prevT = t;}if (!hitSea) {' +
+    ' if (dir.y < -0.0005) { let tPlane = clamp((mOri.y + 0.18) / (-dir.y), prevT, 1550.0); *pOut = mOri + dir * tPlane; return tPlane; }' +
+    ' *pOut = mOri + dir * 1550.0; return 1550.0; }for (var j: i32 = 0; j < 6; j = j + 1) {let tMid = (tLo + tHi) * 0.5;if (mapLow(mOri + dir * tMid, time, amp) <= 0.0) { tHi = tMid; }' +
     ' else { tLo = tMid; }}let tBest = (tLo + tHi) * 0.5;*pOut = mOri + dir * tBest;return max(0.65, tBest);}fn sminTetra(a: f32, b: f32, k: f32) -> f32 {let h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);' +
     'return mix(b, a, h) - k * h * (1.0 - h);}fn sdCone2D(r: f32, h: f32, len: f32, r1: f32, r2: f32, bevel: f32) -> f32 {let halfH = len * 0.5; let q = vec2<f32>(r, h - halfH);' +
     'let k1 = vec2<f32>(r2, halfH); let k2 = vec2<f32>(r2 - r1, 2.0 * halfH);let ca = vec2<f32>(q.x - min(q.x, select(r2, r1, q.y < 0.0)), abs(q.y) - halfH);' +
@@ -2477,7 +2479,7 @@
     'let seaGust = fbm(vec2<f32>(p.x * 0.016 - u.u_time * rawWindSea * 0.055, p.z * 0.026 + u.u_time * 0.09));let gustPatch = smoothstep(0.32, 0.78, seaGust) * windNormSea;' +
     'let midDetail = exp(-dist * 0.0085);let farDetail = exp(-dist * 0.0022);let windGain = (0.045 + pow(max(0.0, windNormSea), 0.85) * 1.15 + clamp(u.u_waveAmp * 0.55, 0.0, 0.90)) * (0.78 + gustPatch * 0.55);' +
     'let bwZone = smoothstep(14.0, 4.4, p.z);let clapotisPhase = sin(u.u_time * 1.35) * cos(max(0.0, p.z - 4.4) * 0.85) * 0.25 * bwZone;let wDrift1 = vec2<f32>(-u.u_time * rawWindSea * 0.038, u.u_time * (0.11 + rawWindSea * 0.015));' +
-    'let ripUv1 = p.xz * vec2<f32>(1.35, 1.85) + wDrift1 + vec2<f32>(0.0, clapotisPhase);let ripUv2 = OCT_ROT * p.xz * vec2<f32>(2.9, 3.8) - wDrift1 * 0.85 + vec2<f32>(0.0, -clapotisPhase * 0.8);' +
+    'let orbAdv = vec2<f32>(n.x, n.z) * ((waveH + 0.18) * 1.65);let ripUv1 = p.xz * vec2<f32>(1.35, 1.85) + wDrift1 + orbAdv + vec2<f32>(0.0, clapotisPhase);let ripUv2 = OCT_ROT * p.xz * vec2<f32>(2.9, 3.8) - wDrift1 * 0.85 - orbAdv * 0.7 + vec2<f32>(0.0, -clapotisPhase * 0.8);' +
     'let texN1 = textureSampleLevel(u_noiseTex, u_noiseSamp, ripUv1 * 0.012, 0.0).rgb - 0.5;let texN2 = textureSampleLevel(u_noiseTex, u_noiseSamp, ripUv2 * 0.018, 0.0).rgb - 0.5;' +
     'let farRipUv = p.xz * vec2<f32>(0.45, 1.15) + vec2<f32>(u.u_time * 0.11, -u.u_time * 0.09);let texNFar = textureSampleLevel(u_noiseTex, u_noiseSamp, farRipUv * 0.010, 0.0).rgb - 0.5;' +
     'let farSlope = texNFar.rg * 0.060 * farDetail;var nearRipSlope = vec2<f32>(0.0);if (dist < 48.0) {let texN3 = textureSampleLevel(u_noiseTex, u_noiseSamp, (p.xz * 7.8 + vec2<f32>(u.u_time * 0.48, -u.u_time * 0.34)) * 0.024, 0.0).rgb - 0.5;' +
@@ -2496,14 +2498,14 @@
     '}let distOutZ = max(0.0, p.z - 4.4);let bedDepthC = 0.95 + pow(max(0.0, distOutZ), 1.28) * 0.55;let litBedC = select(1.0, 0.25, u.u_timeMode > 2.5) * (1.0 - badSky * 0.36);' +
     'let refrRayC = refract(dir, n, 0.75);let bedUvC = (p.xz + refrRayC.xz * (0.28 + bedDepthC * 0.24)) * 0.78;let kelpSwayC = sin(u.u_time * 1.55 + p.x * 0.85 + p.z * 0.55) * 0.20;' +
     'let kelpMaskC = smoothstep(0.32, 0.78, fbm(bedUvC * 2.6 + vec2<f32>(kelpSwayC, 0.0)));var subTetraHit = 0.0; var subTetraDepth = bedDepthC; var subTetraN = vec3<f32>(0.0, 1.0, 0.0);' +
-    ' var subTetraPos = p;if (p.z < 9.5) {var tSub = 0.04; var mSub = 0.0;let subPolOn = (u.u_polarized >= 0.5);let subMaxSteps = select(6, 12, subPolOn);let subMaxT = select(1.4, 3.2, subPolOn);' +
-    'for (var si: i32 = 0; si < 12; si = si + 1) {if (si >= subMaxSteps) { break; }let spSub = p + refrRayC * tSub;let dSub = mapBreakwaterScene(spSub, &mSub);' +
-    'if (dSub < 0.010) { subTetraHit = 1.0; subTetraDepth = tSub; subTetraPos = spSub; subTetraN = calcBreakwaterNormal(spSub, false); break; }tSub = tSub + max(0.035, dSub * 0.88);' +
-    'if (tSub > subMaxT) { break; }}}let cUvR = select(bedUvC * 4.2, subTetraPos.xz * 3.8 + subTetraPos.y * 1.5, subTetraHit > 0.5) + vec2<f32>(u.u_time * 0.38, -u.u_time * 0.31);' +
-    'let seaCaustC = pow(clamp((1.0 - abs(noise(cUvR) * 2.0 - 1.0)) * (1.0 - abs(noise(OCT_ROT * cUvR * 1.35) * 2.0 - 1.0)), 0.0, 1.0), 2.6);var seaFloorCol = mix(vec3<f32>(0.20, 0.22, 0.14), vec3<f32>(0.07, 0.11, 0.05), kelpMaskC * 0.90);' +
+    ' var subTetraPos = p;if (p.z < 9.2) {var tSub = 0.05; var mSub = 0.0;let subPolOn = (u.u_polarized >= 0.5);let subMaxSteps = select(5, 10, subPolOn);let subMaxT = select(1.2, 2.8, subPolOn);' +
+    'for (var si: i32 = 0; si < 10; si = si + 1) {if (si >= subMaxSteps) { break; }let spSub = p + refrRayC * tSub;let dSub = mapBreakwaterScene(spSub, &mSub);' +
+    'if (dSub < 0.014) { subTetraHit = 1.0; subTetraDepth = tSub; subTetraPos = spSub; subTetraN = calcBreakwaterNormal(spSub, false); break; }tSub = tSub + max(0.055, dSub * 0.92);' +
+    'if (tSub > subMaxT) { break; }}}var seaCaustC = 0.0;if (dist < 42.0) {let cUvR = select(bedUvC * 4.2, subTetraPos.xz * 3.8 + subTetraPos.y * 1.5, subTetraHit > 0.5) + vec2<f32>(u.u_time * 0.38, -u.u_time * 0.31);' +
+    'seaCaustC = pow(max(0.0, clamp((1.0 - abs(noise(cUvR) * 2.0 - 1.0)) * (1.0 - abs(noise(OCT_ROT * cUvR * 1.35) * 2.0 - 1.0)), 0.0, 1.0)), 2.6) * exp(-dist * 0.045);}var seaFloorCol = mix(vec3<f32>(0.20, 0.22, 0.14), vec3<f32>(0.07, 0.11, 0.05), kelpMaskC * 0.90);' +
     'if (subTetraHit > 0.5) {let subAlgae = fbm(subTetraPos.xz * 4.5 + subTetraPos.y * 3.2);let subConc = mix(vec3<f32>(0.32, 0.29, 0.20), vec3<f32>(0.12, 0.13, 0.06), smoothstep(0.3, 0.75, subAlgae));' +
     'let subLit = max(0.22, dot(subTetraN, sunDir) * 0.75 + 0.35);seaFloorCol = subConc * subLit + vec3<f32>(0.55, 0.58, 0.44) * seaCaustC * subLit * 1.35;' +
-    '}seaFloorCol = seaFloorCol * litBedC;if (subTetraHit < 0.5 && p.z > 6.6 && p.z < 26.0) {for (var fi: i32 = 0; fi < 4; fi = fi + 1) {' +
+    '}seaFloorCol = seaFloorCol * litBedC;if (subTetraHit < 0.5 && p.z > 6.6 && p.z < 21.5) {for (var fi: i32 = 0; fi < 4; fi = fi + 1) {' +
     'let ffi = f32(fi);let scSpd = 0.85 + ffi * 0.28;let scDir = select(1.0, -1.0, fract(ffi * 0.5) > 0.25);' +
     'let scCx = sin(u.u_time * 0.19 * scSpd + ffi * 1.85) * (6.5 + ffi * 1.4);let scCz = 8.4 + ffi * 3.4 + cos(u.u_time * 0.14 + ffi * 2.3) * 1.5;' +
     'let scDepth = 0.42 + ffi * 0.34;let fpW = p.xz + refrRayC.xz * (scDepth / max(0.28, -refrRayC.y));let relSc = fpW - vec2<f32>(scCx, scCz);' +
@@ -2535,20 +2537,27 @@
     'let pierRefl = smoothstep(0.18, 0.05, abs(fract((wSpX - 0.06 + n.x * 0.02) * 11.5) - 0.5)) * step(0.06, wSpX) * exp(-abs(dir.y) * 85.0);let structShadow = clamp(twRefl * 0.50 + pierRefl * 0.55, 0.0, 0.68) * (0.4 + 0.6 * fresnel);' +
     'sea = mix(sea, deepWater * 0.65, structShadow);}if (u.u_timeMode > 1.5 && wSpX > 0.06 && wSpX < 4.50 && dir.y > -0.032) {let brReflStreak = smoothstep(0.26, 0.0, abs(fract((wSpX + n.x * 0.04) * 36.0) - 0.5)) * exp(-abs(dir.y) * 48.0);' +
     'sea = sea + vec3<f32>(1.0, 0.86, 0.56) * brReflStreak * 0.46 * (0.4 + 0.6 * fresnel);}let chopGate = smoothstep(0.16, 0.85, effAmpSea * (0.65 + windNormSea * 0.85));' +
-    'let crestBand = smoothstep(effAmpSea * 0.34 - 0.16, effAmpSea * 0.86 - 0.14, waveH);let warpUv = p.xz + texN1.rg * 1.85 + texN2.gb * 0.95;let foamTex = ridgedFbm(vec2<f32>(warpUv.x * 1.65 - u.u_time * rawWindSea * 0.08, warpUv.y * 2.05 + u.u_time * (1.15 + windNormSea * 0.75)));' +
+    'let crestBand = smoothstep(effAmpSea * 0.34 - 0.16, effAmpSea * 0.86 - 0.14, waveH);let warpUv = p.xz + texN1.rg * 1.85 + texN2.gb * 0.95;' +
+    'var foamTex = 0.45; var laceCell = 0.35; var microBubble = 0.5; var plumeZone = 0.0; var sarashi = 0.0; var spindrift = 0.0;' +
+    'let swashPulse = 0.56 + 0.44 * (sin(u.u_time * 1.32 + p.x * 0.34) * 0.65 + cos(u.u_time * 0.88 - p.x * 0.21) * 0.35);' +
+    'if (dist < 85.0) {' +
+    'foamTex = ridgedFbm(vec2<f32>(warpUv.x * 1.65 - u.u_time * rawWindSea * 0.08, warpUv.y * 2.05 + u.u_time * (1.15 + windNormSea * 0.75)));' +
     'let laceWeb1 = 1.0 - smoothstep(0.14, 0.56, ridgedFbm(warpUv * 4.6 - vec2<f32>(u.u_time * rawWindSea * 0.04, u.u_time * 0.62)));let laceWeb2 = 1.0 - smoothstep(0.18, 0.64, ridgedFbm(OCT_ROT * warpUv * 9.8 + vec2<f32>(u.u_time * 0.42, -u.u_time * 0.55)));' +
-    'let laceCell = laceWeb1 * 0.64 + laceWeb2 * 0.36;let microBubble = smoothstep(0.30, 0.88, noise(p.xz * 26.0 + texN1.rb * 8.0) * 0.6 + noise(p.xz * 62.0) * 0.4);' +
-    'let swashPulse = 0.56 + 0.44 * (sin(u.u_time * 1.32 + p.x * 0.34) * 0.65 + cos(u.u_time * 0.88 - p.x * 0.21) * 0.35);let tetraSurfZone = smoothstep(13.8, 3.6, p.z) * smoothstep(0.05, 0.34, effAmpSea);' +
+    'laceCell = laceWeb1 * 0.64 + laceWeb2 * 0.36;microBubble = smoothstep(0.30, 0.88, noise(p.xz * 26.0 + texN1.rb * 8.0) * 0.6 + noise(p.xz * 62.0) * 0.4);' +
+    'let tetraSurfZone = smoothstep(13.8, 3.6, p.z) * smoothstep(0.05, 0.34, effAmpSea);' +
     'let trailZone = smoothstep(18.5, 5.2, p.z) * smoothstep(0.10, 0.45, effAmpSea);let trailLace = (1.0 - smoothstep(0.10, 0.48, ridgedFbm(warpUv * 6.8 + vec2<f32>(u.u_time * 0.18, -u.u_time * 0.28)))) * smoothstep(0.35, 0.80, fbm(p.xz * 0.45 - vec2<f32>(0.0, u.u_time * 0.12)));' +
-    'let plumeZone = smoothstep(15.2, 4.2, p.z) * smoothstep(0.06, 0.40, effAmpSea) * smoothstep(0.18, 0.68, foamTex * 0.7 + laceWeb1 * 0.3) * swashPulse;let sarashi = max(tetraSurfZone * smoothstep(0.24, 0.74, foamTex * 0.50 + laceCell * 0.50) * swashPulse, trailZone * trailLace * 0.58);' +
-    'let whitecap = crestBand * smoothstep(-0.12, 0.68, -n.z + windNormSea * 0.25) * (0.72 + 0.48 * foamTex) * chopGate * (0.75 + gustPatch * 0.55);let spindriftGate = smoothstep(0.42, 0.95, windNormSea) * smoothstep(effAmpSea * 0.22 - 0.16, effAmpSea * 0.78 - 0.14, waveH);' +
-    'let spindriftStreak = ridgedFbm(vec2<f32>(p.x * 0.65 - u.u_time * rawWindSea * 0.45, p.z * 4.8 + texN1.g * 2.0));let spindrift = spindriftGate * smoothstep(0.46, 0.86, spindriftStreak) * (0.6 + 0.6 * gustPatch) * 0.72;' +
+    'plumeZone = smoothstep(15.2, 4.2, p.z) * smoothstep(0.06, 0.40, effAmpSea) * smoothstep(0.18, 0.68, foamTex * 0.7 + laceWeb1 * 0.3) * swashPulse;sarashi = max(tetraSurfZone * smoothstep(0.24, 0.74, foamTex * 0.50 + laceCell * 0.50) * swashPulse, trailZone * trailLace * 0.58);' +
+    'let spindriftGate = smoothstep(0.42, 0.95, windNormSea) * smoothstep(effAmpSea * 0.22 - 0.16, effAmpSea * 0.78 - 0.14, waveH);' +
+    'let spindriftStreak = ridgedFbm(vec2<f32>(p.x * 0.65 - u.u_time * rawWindSea * 0.45, p.z * 4.8 + texN1.g * 2.0));spindrift = spindriftGate * smoothstep(0.46, 0.86, spindriftStreak) * (0.6 + 0.6 * gustPatch) * 0.72;' +
+    '} else if (crestBand > 0.01) { foamTex = noise(warpUv * 1.45); }' +
+    'let whitecap = crestBand * smoothstep(-0.12, 0.68, -n.z + windNormSea * 0.25) * (0.72 + 0.48 * foamTex) * chopGate * (0.75 + gustPatch * 0.55);' +
     'let foamMask = clamp(max(max(whitecap, sarashi * 0.95), spindrift), 0.0, 0.97);var gapVortex = 0.0; var subBubbleCloud = 0.0;if (p.z < 13.5 && effAmpSea > 0.12) {var mGap = 0.0;' +
     'let dGap = mapBreakwaterScene(vec3<f32>(p.x, p.y, p.z), &mGap);let narrowChannel = smoothstep(1.35, 0.04, dGap) * smoothstep(-0.02, 0.08, dGap);let outSurge = 0.5 + 0.5 * sin(u.u_time * 1.45 - p.z * 0.65 + p.x * 0.32);' +
     'let eddyWarp = vec2<f32>(sin(p.z * 2.4 + u.u_time * 1.8) * 0.35, cos(p.x * 2.6 - u.u_time * 1.5) * 0.35);let streakFlow = ridgedFbm(vec2<f32>((p.x + eddyWarp.x) * 3.8, (p.z + eddyWarp.y) * 1.6 + u.u_time * 1.85));' +
-    'gapVortex = narrowChannel * smoothstep(0.32, 0.84, streakFlow) * outSurge * smoothstep(0.08, 0.42, effAmpSea);subBubbleCloud = smoothstep(11.8, 4.4, p.z) * smoothstep(0.25, 0.78, fbm(warpUv * 3.2 - vec2<f32>(0.0, u.u_time * 0.45))) * swashPulse * smoothstep(0.10, 0.55, effAmpSea);' +
-    '}let totalFoam = clamp(max(foamMask, gapVortex * 0.92), 0.0, 0.98);let foamBumpX = (noise((p.xz + vec2<f32>(0.03, 0.0)) * 28.0) - microBubble) * 0.65;' +
-    'let foamBumpZ = (noise((p.xz + vec2<f32>(0.0, 0.03)) * 28.0) - microBubble) * 0.65;let foamN = normalize(vec3<f32>(n.x * 0.45 + foamBumpX * totalFoam, 1.0, n.z * 0.45 + foamBumpZ * totalFoam));' +
+    'let backwashPhase = smoothstep(0.15, 0.85, cos(u.u_time * 1.32 + p.x * 0.34) * 0.5 + 0.5);let backwashStreaks = ridgedFbm(vec2<f32>(p.x * 5.2 + sin(p.z * 1.4) * 0.6, p.z * 0.85 - u.u_time * 1.55)) * smoothstep(12.2, 4.6, p.z) * backwashPhase * smoothstep(0.10, 0.48, effAmpSea);' +
+    'gapVortex = max(narrowChannel * smoothstep(0.32, 0.84, streakFlow) * outSurge * smoothstep(0.08, 0.42, effAmpSea), backwashStreaks * 0.78);subBubbleCloud = smoothstep(11.8, 4.4, p.z) * smoothstep(0.25, 0.78, fbm(warpUv * 3.2 - vec2<f32>(0.0, u.u_time * 0.45))) * swashPulse * smoothstep(0.10, 0.55, effAmpSea);' +
+    '}let totalFoam = clamp(max(foamMask, gapVortex * 0.92), 0.0, 0.98);var foamN = n;if (dist < 65.0 && totalFoam > 0.02) {let foamBumpX = (noise((p.xz + vec2<f32>(0.03, 0.0)) * 28.0) - microBubble) * 0.65;' +
+    'let foamBumpZ = (noise((p.xz + vec2<f32>(0.0, 0.03)) * 28.0) - microBubble) * 0.65;foamN = normalize(vec3<f32>(n.x * 0.45 + foamBumpX * totalFoam, 1.0, n.z * 0.45 + foamBumpZ * totalFoam));}' +
     'let foamShade = 0.78 + 0.24 * max(dot(foamN, sunDir), 0.0) * (1.0 - badSky * 0.6);let foamBase = select(vec3<f32>(0.96, 0.99, 1.0), vec3<f32>(0.24, 0.32, 0.42) * nightMoonMul, u.u_timeMode > 2.5);' +
     'let foamCol = foamBase * foamShade * (0.82 + 0.24 * microBubble);let aeratedPlumeCol = mix(sssCol * 0.92, foamCol * 0.74, 0.56);sea = mix(sea, aeratedPlumeCol, clamp(max(plumeZone * 0.54, subBubbleCloud * 0.62), 0.0, 0.66));' +
     'sea = mix(sea, mix(aeratedPlumeCol, foamCol, smoothstep(0.18, 0.66, totalFoam)), totalFoam);let shipX = -130.0 + fract(u.u_time * 0.0040) * 520.0;let shipZ = 310.0;' +
@@ -2575,7 +2584,7 @@
     'let concToneBase = fbm(hp.xz * 0.65 + vec2<f32>(4.2, 1.7));let concToneOrg = mix(concMacro, concToneBase, 0.55);let warmShiftOrg = clamp(concToneBase * 0.65 + (1.0 - concMacro) * 0.35, 0.0, 1.0);' +
     'let erodePatch = smoothstep(0.36, 0.76, concMacro * 0.65 + (fbm(uvTriXZ * 4.2) * triW.y + fbm(uvTriXY * 4.2) * triW.z + fbm(uvTriZY * 4.2) * triW.x) * 0.35);' +
     'let coarseGravel = (noise(uvTriXZ * 72.0) * triW.y + noise(uvTriXY * 72.0) * triW.z + noise(uvTriZY * 72.0) * triW.x) - 0.5;let fineSand = (noise(uvTriXZ * 210.0) * triW.y + noise(uvTriXY * 210.0) * triW.z + noise(uvTriZY * 210.0) * triW.x) - 0.5;' +
-    'var microGrit = 0.0;if (tBw <= 6.5) { microGrit = ((noise(uvTriXZ * 480.0) * triW.y + noise(uvTriXY * 480.0) * triW.z + noise(uvTriZY * 480.0) * triW.x) - 0.5) * distFadeBw;' +
+    'var microGrit = 0.0;if (tBw <= 5.2) { microGrit = ((noise(uvTriXZ * 480.0) * triW.y + noise(uvTriXY * 480.0) * triW.z + noise(uvTriZY * 480.0) * triW.x) - 0.5) * distFadeBw;' +
     ' }let bwAo3d = calcBreakwaterAO(hp, geomN, matId);let bwShd3d = calcBreakwaterShadow(hp + geomN * 0.035, sunDir, badSky);let deepPocket = smoothstep(0.65, -0.45, hp.y) * smoothstep(3.35, 5.8, hp.z) * 0.14;' +
     'let bwAo = clamp(bwAo3d * (0.84 + 0.16 * geomN.y) - deepPocket + (concMacro - 0.5) * 0.08, 0.34, 1.0);let pitHole = smoothstep(0.32, 0.47, abs(coarseGravel)) * (0.48 + 0.52 * erodePatch) * distFadeBw;' +
     'let windNormBw = clamp(abs(u.u_weatherB.y) / 20.0, 0.0, 1.0);let effAmpBw = max(u.u_waveAmp, pow(max(0.0, windNormBw), 1.65) * 1.45);let calmScaleBw = smoothstep(0.14, 0.85, effAmpBw);' +
@@ -2585,8 +2594,8 @@
     'let wetReachY = max(permReachY + 0.03, localWaveH + splashRunup + poreWick);var splashWetBand = smoothstep(wetReachY + 0.08, wetReachY - 0.03, hp.y);let rainWet = smoothstep(0.10, 0.85, max(u.u_weatherA.y, u.u_weatherA.w)) * (0.72 + 0.22 * erodePatch);' +
     'splashWetBand = max(splashWetBand, rainWet);var wetBand = max(permWetBand, splashWetBand);let capillaryRim = smoothstep(0.045, 0.0, abs(hp.y - (wetReachY + 0.015))) * (1.0 - permWetBand) * (0.50 + 0.40 * erodePatch);' +
     'let splashZone = smoothstep(permReachY + 0.65, permReachY - 0.06, hp.y);let tipWearMask = select(0.0, smoothstep(0.42, 0.92, geomN.y) * smoothstep(0.28, 0.72, concMacro + erodePatch * 0.35), matId > 1.5 && matId < 2.95 && hp.y > permReachY + 0.06);' +
-    'var aggSample = vec3<f32>(0.0, 0.5, 1.0);if (tBw <= 10.5) { aggSample = gravelAggregateBw(uvTriXZ * 36.0 + vec2<f32>(hp.y * 16.0, -hp.y * 13.0)); }var aggFine = vec3<f32>(0.0, 0.5, 1.0);' +
-    'if (tBw <= 6.5) { aggFine = gravelAggregateBw(uvTriXY * 78.0 - vec2<f32>(hp.z * 21.0, hp.y * 19.0)); }let aggMask = clamp(tipWearMask * 0.88 + erodePatch * 0.42 * distFadeBw + 0.14 * distFadeBw, 0.0, 1.0);' +
+    'var aggSample = vec3<f32>(0.0, 0.5, 1.0);if (tBw <= 8.5) { aggSample = gravelAggregateBw(uvTriXZ * 36.0 + vec2<f32>(hp.y * 16.0, -hp.y * 13.0)); }var aggFine = vec3<f32>(0.0, 0.5, 1.0);' +
+    'if (tBw <= 5.2) { aggFine = gravelAggregateBw(uvTriXY * 78.0 - vec2<f32>(hp.z * 21.0, hp.y * 19.0)); }let aggMask = clamp(tipWearMask * 0.88 + erodePatch * 0.42 * distFadeBw + 0.14 * distFadeBw, 0.0, 1.0);' +
     'let effloStreak = smoothstep(0.56, 0.88, fbm(vec2<f32>(hp.x * 5.2 + hp.z * 3.8, hp.y * 1.35)));let efflorescence = effloStreak * smoothstep(permReachY + 0.06, permReachY + 0.72, hp.y) * 0.24;' +
     'let crackField = ridgedFbm(uvTriXZ * 2.8 + uvTriXY * 2.2 + vec2<f32>(1.7, 4.3));let crackPatch = smoothstep(0.55, 0.82, warmShiftOrg);let crackLine = smoothstep(0.92, 0.985, crackField) * crackPatch * distFadeBw;' +
     'let crevicePour = select(0.0, smoothstep(0.18, 0.68, fract(matId)) * smoothstep(0.45, 0.88, ridgedFbm(vec2<f32>(hp.x * 12.0, hp.y * 2.4 + u.u_time * 1.65))), matId >= 2.0);' +
@@ -2647,7 +2656,7 @@
     '}}let maxSolidT = select(120.0, preTBw, preHitBw);let rawWindSp = abs(u.u_weatherB.y);let effAmpSp = max(u.u_waveAmp, pow(clamp(rawWindSp / 20.0, 0.0, 1.0), 1.65) * 1.45);' +
     'if (effAmpSp > 0.18 && dir.y < 0.22 && dir.z > 0.12) {let sprayInt = clamp((effAmpSp - 0.18) / 1.25, 0.0, 1.55);let mieSunSp = pow(max(dot(dir, sunDir), 0.0), 5.0) * (1.0 - badSky * 0.82);' +
     'let mistBaseCol = select(mix(horSky * 0.82, vec3<f32>(0.97, 0.99, 1.0), 0.76) + sunCol * (0.16 + mieSunSp * 0.48), vec3<f32>(0.16, 0.24, 0.36) * nightMoonMul, u.u_timeMode > 2.5);' +
-    'let zPlanes = array<f32, 2>(4.95, 6.85);for (var spL: i32 = 0; spL < 2; spL = spL + 1) {let fSp = f32(spL); let zPlane = zPlanes[spL];let tSp = (zPlane - ori.z) / max(0.14, dir.z);' +
+    'let zPlanes = array<f32, 3>(4.75, 6.15, 7.65);for (var spL: i32 = 0; spL < 3; spL = spL + 1) {let fSp = f32(spL); let zPlane = zPlanes[spL];let tSp = (zPlane - ori.z) / max(0.14, dir.z);' +
     'if (tSp > 0.5 && tSp < maxSolidT + 0.45) {let wSp = ori + dir * tSp;if (wSp.y > -0.45 && wSp.y < 3.6) {let waveAtTetra = -mapLow(vec3<f32>(wSp.x, 0.0, zPlane + 0.8), u.u_time, effAmpSp);' +
     'let waveHit = smoothstep(-0.22, 0.22 + effAmpSp * 0.25, waveAtTetra);let burstSlot = floor((wSp.x + fSp * 0.7) / 2.08);let slotSeed = hash21(vec2<f32>(burstSlot, fSp * 7.3 + 2.1));' +
     'let arcT = fract(u.u_time * (0.52 + slotSeed * 0.22) + slotSeed * 5.3);let burstEnv = smoothstep(0.0, 0.24, arcT) * pow(max(0.0, 1.0 - smoothstep(0.22, 0.96, arcT)), 1.35) * waveHit;' +
@@ -2722,14 +2731,14 @@
     '}let lrSlope2 = 1.50 + 0.45 * clamp((-q2.z - 2.55) / 0.90, 0.0, 1.0);let dLowRoof2 = max(abs(q2.x) - 5.05, max(abs(q2.z + 0.22) - 3.45, max(1.46 - q2.y, (q2.y - lrSlope2) * 0.85)));' +
     'if (dLowRoof2 < dBest) { dBest = dLowRoof2; *matId = 16.0; }let hipIn2 = max(0.0, abs(q2.x) - 3.95) / 1.35;let rPeak2 = 3.24 + 1.96 * (1.0 - hipIn2 * 0.72);' +
     'let rSlope2 = mix(3.10, rPeak2, clamp(1.0 - abs(q2.z) / 3.55, 0.0, 1.0)) + sin(q2.x * 20.0) * 0.018;let dUpRoof2 = max(abs(q2.x) - 5.30, max(abs(q2.z) - 3.55, max(3.00 - q2.y, (q2.y - rSlope2) * 0.84)));' +
-    'if (dUpRoof2 < dBest) { dBest = dUpRoof2; *matId = 16.0; }}}return dBest;}fn calcBrookPondNormal(p: vec3<f32>) -> vec3<f32> {if (p.z > 30.0 && p.z < 48.0 && p.y > -0.2 && p.y < 8.5) {' +
+    'if (dUpRoof2 < dBest) { dBest = dUpRoof2; *matId = 16.0; }}}return dBest;}fn calcBrookPondNormal(p: vec3<f32>) -> vec3<f32> {if (p.z > 30.0 && p.z < 52.0 && p.y > -0.2 && p.y < 11.5) {' +
     'var m = 0.0; let e = 0.014;let k1 = vec3<f32>(1.0, -1.0, -1.0); let k2 = vec3<f32>(-1.0, -1.0, 1.0);let k3 = vec3<f32>(-1.0, 1.0, -1.0); let k4 = vec3<f32>(1.0, 1.0, 1.0);' +
     'return normalize(k1 * mapBrookPondScene(p + k1 * e, &m) + k2 * mapBrookPondScene(p + k2 * e, &m) + k3 * mapBrookPondScene(p + k3 * e, &m) + k4 * mapBrookPondScene(p + k4 * e, &m));' +
-    '}let ep = 0.25;let hx = getPondBedY(p.xz + vec2<f32>(ep, 0.0)) - getPondBedY(p.xz - vec2<f32>(ep, 0.0));let hz = getPondBedY(p.xz + vec2<f32>(0.0, ep)) - getPondBedY(p.xz - vec2<f32>(0.0, ep));' +
+    '}let ep = 0.12;let hx = getPondBedY(p.xz + vec2<f32>(ep, 0.0)) - getPondBedY(p.xz - vec2<f32>(ep, 0.0));let hz = getPondBedY(p.xz + vec2<f32>(0.0, ep)) - getPondBedY(p.xz - vec2<f32>(0.0, ep));' +
     'return normalize(vec3<f32>(-hx, 2.0 * ep, -hz));}fn calcPondAO(p: vec3<f32>, n: vec3<f32>) -> f32 {var occ = 0.0; var sca = 1.0; var m = 0.0;for (var i: i32 = 1;' +
-    ' i <= 5; i = i + 1) {let hr = 0.08 + 0.24 * f32(i);occ = occ + max(0.0, hr - mapBrookPondScene(p + n * hr, &m)) * sca * 0.92;sca = sca * 0.65;}return clamp(1.0 - occ, 0.12, 1.0);' +
-    '}fn calcPondShadow(ro: vec3<f32>, rd: vec3<f32>) -> f32 {var res = 1.0; var t = 0.28; var m = 0.0;for (var i: i32 = 0; i < 8; i = i + 1) {let h = mapBrookPondScene(ro + rd * t, &m);' +
-    'res = min(res, 3.2 * h / t);t = t + clamp(h, 0.24, 1.15);if (res < 0.12 || t > 18.0) { break; }}let sunHitZ = ro.z + rd.z * (5.2 / max(0.20, rd.y));let sunHitX = ro.x + rd.x * (5.2 / max(0.20, rd.y));' +
+    ' i <= 3; i = i + 1) {let hr = 0.10 + 0.34 * f32(i);occ = occ + max(0.0, hr - mapBrookPondScene(p + n * hr, &m)) * sca * 1.18;sca = sca * 0.62;}return clamp(1.0 - occ, 0.12, 1.0);' +
+    '}fn calcPondShadow(ro: vec3<f32>, rd: vec3<f32>) -> f32 {var res = 1.0; var t = 0.32; var m = 0.0;for (var i: i32 = 0; i < 5; i = i + 1) {let h = mapBrookPondScene(ro + rd * t, &m);' +
+    'res = min(res, 3.2 * h / t);t = t + clamp(h, 0.32, 1.45);if (res < 0.14 || t > 15.0) { break; }}let sunHitZ = ro.z + rd.z * (5.2 / max(0.20, rd.y));let sunHitX = ro.x + rd.x * (5.2 / max(0.20, rd.y));' +
     'let fzShd = pondFarBankZ(sunHitX);let dapple = fbm(vec2<f32>(sunHitX * 0.65 + u.u_time * 0.08, sunHitZ * 0.65)) * 0.65 + ridgedFbm(vec2<f32>(sunHitX * 1.4, sunHitZ * 1.4)) * 0.35;' +
     'let forestCast = smoothstep(fzShd - 5.5, fzShd + 2.5, sunHitZ) * smoothstep(0.26, 0.72, dapple);let sideCast = smoothstep(6.8, 12.5, abs(sunHitX)) * smoothstep(7.5, 16.0, sunHitZ) * smoothstep(0.26, 0.70, dapple);' +
     'let pineHitZ = ro.z + rd.z * (3.1 / max(0.20, rd.y));let pineHitX = ro.x + rd.x * (3.1 / max(0.20, rd.y));let pineNeedle = fbm(vec2<f32>(pineHitX * 2.2 + u.u_time * 0.12, pineHitZ * 2.2)) * 0.6 + ridgedFbm(vec2<f32>(pineHitX * 4.8, pineHitZ * 4.8)) * 0.4;' +
@@ -2746,7 +2755,7 @@
     'let flowRip = sin(xz.x * 2.8 + xz.y * 1.9 - time * 2.2) * cos(xz.x * 2.1 - xz.y * 2.6 + time * 1.7) * 0.004;let waveProj = (xz.x * wDirB * 0.85 - xz.y * 0.55) * 1.65 - time * (1.15 + clamp(abs(u.u_weatherB.y) * 0.09, 0.0, 1.2));' +
     'let gentleSwell = sin(waveProj + sin(xz.x * 0.75 + xz.y * 0.65) * 1.2) * (0.0055 + fwb * 0.014);return (n1 * 0.0065 + n2 * 0.0032) * (0.65 + fwb * 0.95) + gentleSwell + flowRip;' +
     '}fn raymarchBrookWater(ori: vec3<f32>, dir: vec3<f32>, time: f32, tOut: ptr<function, f32>) -> bool {if (dir.y >= -0.0003) { return false; }var t = 1.0;' +
-    ' var prevT = 1.0; var hitW = false; var tLo = 1.0; var tHi = 140.0;for (var i: i32 = 0; i < 72; i = i + 1) {t = t + max(0.14, t * 0.042);if (t > 140.0) {' +
+    ' var prevT = 1.0; var hitW = false; var tLo = 1.0; var tHi = 140.0;for (var i: i32 = 0; i < 56; i = i + 1) {t = t + max(0.16, t * 0.052);if (t > 140.0) {' +
     ' break; }let p = ori + dir * t;if (p.y <= mapBrookWaveH(p.xz, time)) { hitW = true; tLo = prevT; tHi = t; break; }prevT = t;}if (!hitW) { return false;' +
     ' }for (var j: i32 = 0; j < 6; j = j + 1) {let tMid = (tLo + tHi) * 0.5;let pm = ori + dir * tMid;if (pm.y <= mapBrookWaveH(pm.xz, time)) { tHi = tMid;' +
     ' } else { tLo = tMid; }}*tOut = (tLo + tHi) * 0.5;return (*tOut < 138.0);}fn traceMirrorReflection(pw: vec3<f32>, reflDir: vec3<f32>, wn: vec3<f32>, sunDir: vec3<f32>, sunCol: vec3<f32>, horSky: vec3<f32>, badSky: f32, lScaleB: f32, bWindSpd: f32, isSpringS: bool, isAutumnS: bool, isWinterS: bool) -> vec3<f32> {' +
@@ -2787,21 +2796,8 @@
     'let rainRipAmtB = smoothstep(0.05, 0.90, u.u_weatherA.y) * (1.0 - smoothstep(0.52, 0.95, freshWaveB));if (rainRipAmtB > 0.02) {let rpUv = xz * 4.6;let rpCell = floor(rpUv);' +
     'let rnd = hash21(rpCell);if (rnd > mix(0.86, 0.34, rainRipAmtB)) {let age = fract(time * 1.65 + rnd * 11.0);let rpOffB = (vec2<f32>(hash21(rpCell + 1.3), hash21(rpCell + 5.7)) - 0.5) * 0.42;' +
     'let rpDeltaB = fract(rpUv) - 0.5 - rpOffB;let d = length(rpDeltaB);let ring = cos((d - age * 0.44) * 52.0) * smoothstep(0.09, 0.0, abs(d - age * 0.44)) * (1.0 - age);' +
-    'slp = slp + normalize(rpDeltaB + vec2<f32>(1e-4, 1e-4)) * ring * 0.14 * rainRipAmtB;}}return normalize(vec3<f32>(slp.x, 1.0, slp.y));}fn getBrookLilypadMask(xz: vec2<f32>, waveNxz: vec2<f32>) -> vec3<f32> {' +
-    'let sz = pondShoreZ(xz.x);let fz = pondFarBankZ(xz.x);let sideBias = smoothstep(0.6, 3.2, abs(xz.x - (u.u_lightA.x * 1.8) * 0.35));let openNear = smoothstep(sz + 1.8, sz + 5.2, xz.y);' +
-    'let openFar = smoothstep(fz - 0.2, fz - 2.6, xz.y);let wSpdL = clamp(abs(u.u_weatherB.y) / 14.0, 0.0, 1.8);let rainL = clamp(u.u_weatherA.y, 0.0, 1.0);' +
-    'let windPushL = vec2<f32>(clamp(u.u_weatherB.y * 0.018, -0.22, 0.22), clamp(u.u_boatA.x * 0.12, -0.15, 0.15));let swellDrift = vec2<f32>(sin(u.u_time * (0.95 + wSpdL * 0.75) + xz.y * 0.55) * (0.045 + wSpdL * 0.095), cos(u.u_time * (0.78 + wSpdL * 0.65) + xz.x * 0.50) * (0.032 + wSpdL * 0.072));' +
-    'let rainQuiver = vec2<f32>(sin(u.u_time * 7.8 + xz.x * 11.0), cos(u.u_time * 6.9 + xz.y * 10.0)) * (rainL * 0.016);let driftXz = xz - windPushL * 0.85 - swellDrift * 0.65 - waveNxz * 0.35;' +
-    'let channelCurve = sin(xz.y * 0.14 + 0.6) * 2.6 + cos(xz.y * 0.07) * 1.8;let openChannel = smoothstep(1.2, 4.4, abs(xz.x - channelCurve));let patchLow = fbm(driftXz * vec2<f32>(0.065, 0.11) + vec2<f32>(2.4, 1.1));' +
-    'let patchMed = fbm(driftXz * 0.22 - vec2<f32>(1.3, 3.7));let padClearL = 1.0 - smoothstep(0.18, 0.42, max(exp(-pow(abs((xz.x + 9.8) / 5.2), 2.0) - pow(abs((xz.y - 26.5) / 3.8), 2.0)), max(exp(-pow(abs((xz.x + 1.4) / 6.2), 2.0) - pow(abs((xz.y - 33.5) / 4.0), 2.0)), exp(-pow(abs((xz.x - 9.6) / 5.4), 2.0) - pow(abs((xz.y - 28.0) / 3.8), 2.0)))));' +
-    'let colony = smoothstep(0.26, 0.56, patchLow * 0.72 + patchMed * 0.28) * openNear * openFar * (0.38 + 0.62 * max(sideBias, openChannel)) * padClearL;if (colony < 0.05) {' +
-    ' return vec3<f32>(0.0); }let cellUv = (xz - windPushL * 0.9 - swellDrift - rainQuiver - waveNxz * 0.42) * 3.65 + vec2<f32>(fbm(driftXz * 0.6) * 1.2, 0.0);' +
-    'let cid = floor(cellUv);let rnd = hash21(cid + vec2<f32>(3.1, 7.7));if (rnd > colony * 0.95) { return vec3<f32>(0.0); }let bobAmp = 0.04 + wSpdL * 0.08 + rainL * 0.025;' +
-    'let padBob = vec2<f32>(sin(u.u_time * (1.15 + wSpdL * 1.2) + rnd * 21.0), cos(u.u_time * (0.95 + wSpdL * 1.1) + rnd * 15.0)) * bobAmp;let off = (vec2<f32>(hash21(cid + 1.7), hash21(cid + 5.3)) - 0.5) * 0.42 + padBob;' +
-    'let rawDp = (fract(cellUv) - 0.5 - off) * vec2<f32>(1.0, 1.35);let padAng = rnd * 6.283 + sin(u.u_time * (0.65 + wSpdL * 0.95) + rnd * 17.0) * (0.14 + wSpdL * 0.24);' +
-    'let cPa = cos(padAng); let sPa = sin(padAng);let dp = vec2<f32>(rawDp.x * cPa - rawDp.y * sPa, rawDp.x * sPa + rawDp.y * cPa);let d = length(dp);let rad = mix(0.24, 0.44, fract(rnd * 19.0));' +
-    'let notch = step(0.18, abs(dp.y)) + step(0.0, dp.x);let leaf = smoothstep(rad, rad * 0.45, d) * min(1.0, notch);let hasFlower = select(0.0, smoothstep(0.11, 0.02, d), fract(rnd * 61.0) > 0.86);' +
-    'return vec3<f32>(leaf, fract(rnd * 13.0), hasFlower);}fn getUnifiedSky(e: vec3<f32>, sunDir: vec3<f32>, timeMode: f32, badSky: f32, time: f32, windX: f32) -> vec3<f32> {' +
+    'slp = slp + normalize(rpDeltaB + vec2<f32>(1e-4, 1e-4)) * ring * 0.14 * rainRipAmtB;}}return normalize(vec3<f32>(slp.x, 1.0, slp.y));}' +
+    'fn getUnifiedSky(e: vec3<f32>, sunDir: vec3<f32>, timeMode: f32, badSky: f32, time: f32, windX: f32) -> vec3<f32> {' +
     'let y = max(e.y, 0.0); let isSnowW = (u.u_weatherB.x > 0.5);var zenith = vec3<f32>(0.048, 0.195, 0.520); var horizon = vec3<f32>(0.56, 0.74, 0.84); var sunCol = vec3<f32>(1.08, 0.96, 0.80);' +
     'let moonNightIllum = clamp(0.5 - 0.5 * cos(u.u_moonPhase * 6.28318), 0.0, 1.0);let moonNightLum = select(0.0, pow(max(0.0, moonNightIllum), 2.1), moonNightIllum > 1e-4);' +
     'if (timeMode > 2.5) {let skyMoonK = mix(0.12, 0.72, moonNightLum);zenith = vec3<f32>(0.0018, 0.0042, 0.016) * skyMoonK + vec3<f32>(0.0012, 0.0024, 0.0055);' +
@@ -2939,10 +2935,7 @@
     'let diamondSparkW = pow(max(0.0, facetPopW), 2.8) * pow(max(0.0, pathAlignW), 85.0) * 0.65 + pow(max(0.0, facetPopW), 3.6) * pow(max(0.0, pathAlignW), 28.0) * 0.14;' +
     'let pondBrdf = ggxPondSpec(wn, -dir, sunDir, distRoughW, 0.020) * 0.22 + pow(max(0.0, pathAlignW), 520.0) * (0.45 + facetPopW * 0.95) + diamondSparkW;' +
     'waterCol = waterCol + sunCol * shoreShadowW * pondBrdf * (1.0 - badSky * 0.92) * (1.0 - clamp(u.u_weatherA.z, 0.0, 1.0) * 0.95) * mix(0.68, 0.12, polCutB);' +
-    'if (tWaterB < 38.0) {let lpM = getBrookLilypadMask(pw.xz, wn.xz);if (lpM.x > 0.02) {var padC = mix(vec3<f32>(0.08, 0.26, 0.05), vec3<f32>(0.20, 0.42, 0.09), lpM.y);' +
-    'if (isAutumnS) { padC = mix(padC, vec3<f32>(0.42, 0.30, 0.08), 0.72); }else if (isWinterS) { padC = mix(padC, vec3<f32>(0.24, 0.20, 0.10), 0.85); }let padLit = padC * (0.35 + 0.65 * max(dot(wn, sunDir), 0.0)) * lScaleB;' +
-    'waterCol = mix(waterCol, padLit, lpM.x * 0.94);if (lpM.z > 0.02 && !isWinterS) {let flwC = select(vec3<f32>(0.98, 0.84, 0.90), vec3<f32>(0.99, 0.98, 0.92), fract(lpM.y * 7.3) > 0.5);' +
-    'waterCol = mix(waterCol, flwC * lScaleB, lpM.z * 0.96);}}let wSignB3 = select(sign(u.u_weatherB.y), 1.0, u.u_weatherB.y == 0.0);let streamBand = smoothstep(0.36, 0.74, fbm(vec2<f32>(pw.x * 0.14 + sin(pw.z * 0.18) * 0.8, pw.z * 0.22 + u.u_time * 0.02)));' +
+    'if (tWaterB < 52.0) {let wSignB3 = select(sign(u.u_weatherB.y), 1.0, u.u_weatherB.y == 0.0);let streamBand = smoothstep(0.36, 0.74, fbm(vec2<f32>(pw.x * 0.14 + sin(pw.z * 0.18) * 0.8, pw.z * 0.22 + u.u_time * 0.02)));' +
     'let lfUvB = vec2<f32>((pw.x + u.u_time * (0.12 + abs(u.u_weatherB.y) * 0.02) * wSignB3) * 3.4, (pw.z + u.u_time * 0.14 + sin(pw.x * 0.6 + u.u_time * 0.4) * 0.3) * 3.4);' +
     'let lfIdB = floor(lfUvB); let lfFB = fract(lfUvB) - 0.5;let lfRndB = hash21(lfIdB + vec2<f32>(3.7, 7.9));let stormDriftAmt = clamp(u.u_weatherA.w + max(0.0, u.u_waveAmp - 0.75) * 0.8, 0.0, 1.0);' +
     'let densThresh = select(select(0.84, 0.38, isSpringS), 0.44, isAutumnS) - streamBand * 0.22 - stormDriftAmt * 0.18;if (lfRndB > densThresh) {let dLfB = lfFB - (vec2<f32>(hash21(lfIdB + 1.5), hash21(lfIdB + 6.1)) - 0.5) * 0.56;' +
@@ -3627,7 +3620,7 @@
       'let maxSolidT = clamp(solidDist, 0.5, 120.0);' +
       'let tS = textureSampleLevel(u_texThree, u_linSamp, texUv, 0.0);' +
       'let tAlpha = clamp(tS.a, 0.0, 1.0);' +
-      'let tLift = pow(max(tS.rgb, vec3<f32>(0.0)), vec3<f32>(0.82)) * pow(max(1e-4, tAlpha), 0.18) * 2.15;' +
+      'let tLift = pow(max(tS.rgb, vec3<f32>(0.0)), vec3<f32>(0.92)) * pow(max(1e-4, tAlpha), 0.12) * 1.28;' +
       'var col = bgSample.rgb * (1.0 - tAlpha) + tLift;' +
       // 共通カメラ・ライト情報 (JS事前ベイク値)
       'let asp = u.u_res.x / max(u.u_res.y, 1.0);' +
@@ -4140,6 +4133,22 @@
         var hemiLight = new THREE.HemisphereLight(0x8ecae6, 0x0a364d, 2.3);
         scene.add(sunLight);
         scene.add(hemiLight);
+        var envC = document.createElement('canvas');
+        envC.width = 128; envC.height = 64;
+        var envG = envC.getContext('2d');
+        var envGr = envG.createLinearGradient(0, 0, 0, 64);
+        envGr.addColorStop(0.0, '#4a88c8');
+        envGr.addColorStop(0.46, '#b8d4e8');
+        envGr.addColorStop(0.52, '#2d4c1e');
+        envGr.addColorStop(1.0, '#0e1c0a');
+        envG.fillStyle = envGr;
+        envG.fillRect(0, 0, 128, 64);
+        var envTex = new THREE.CanvasTexture(envC);
+        envTex.mapping = THREE.EquirectangularReflectionMapping;
+        envTex.colorSpace = THREE.SRGBColorSpace;
+        scene.environment = envTex;
+        scene.environmentIntensity = 0.45;
+        scene.fog = new THREE.FogExp2(0x7ca6c4, 0.0012);
 
         this.canvas = tCanvas;
         this.renderer = renderer;
@@ -4381,10 +4390,17 @@
         this.hemiLight.intensity = 2.8;
       }
 
-      // SPOT 5 季節連動 (春桜・夏緑・秋紅葉・冬落葉/雪化粧)
-      if (sk === 5 && this.spot5VegCache && this.spot5LastSeason !== env.season) {
-        this.applySpot5Season(env.season);
-        this.spot5LastSeason = env.season;
+      // SPOT 5 季節連動・環境フォグ・風揺れ/水生植物/生物アニメ更新
+      if (sk === 5 && this.spot5VegCache) {
+        this.updateSpot5Environment(env);
+        if (this.spot5LastSeason !== env.season) {
+          this.applySpot5Season(env.season);
+          this.spot5LastSeason = env.season;
+        }
+        this.updateSpot5Dynamic(env);
+      } else if (this.scene && this.scene.fog) {
+        this.scene.fog.density = 0.0;
+        this.scene.environmentIntensity = 0.45;
       }
 
       // SPOT 8 季節連動 & 岩飛沫450粒子アニメ
@@ -4454,6 +4470,187 @@
       return true;
     },
 
+    createSpot5LeafPbrSet: function(isConifer) {
+      var THREE = this.THREE;
+      var S = 512;
+      var c = document.createElement('canvas');
+      c.width = S; c.height = S;
+      var g = c.getContext('2d');
+      g.clearRect(0, 0, S, S);
+      var rndT = function(a, b) {
+        var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      var twigs = new Array();
+      var growTwig = function(x0, y0, ang, len, wid, depth) {
+        var steps = 7;
+        var px = x0; var py = y0;
+        var bend = (rndT(depth * 17, ang * 5.0) - 0.5) * 0.08;
+        var s = 1;
+        for (s = 1; s <= steps; s++) {
+          var u = s / steps;
+          var curA = ang + bend * u;
+          var nx = px + Math.cos(curA) * (len / steps);
+          var ny = py + Math.sin(curA) * (len / steps);
+          g.strokeStyle = depth < 2 ? '#29170b' : '#3a2515';
+          g.lineWidth = Math.max(0.8, wid * (1.0 - u * 0.48));
+          g.lineCap = 'round';
+          g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke();
+          if (depth >= 1 && s >= 2) twigs.push({ x: nx, y: ny, a: curA, d: depth });
+          if (depth < 4 && s >= 2 && s % 2 === 1) {
+            var side = ((s + depth) % 2 === 0 ? 1 : -1);
+            growTwig(nx, ny, curA + side * (0.46 + rndT(s, depth) * 0.22), len * (0.62 - depth * 0.06), wid * 0.56, depth + 1);
+          }
+          px = nx; py = ny;
+        }
+      };
+      growTwig(256, 495, -Math.PI * 0.5 + 0.03, 380, 4.8, 0);
+      growTwig(256, 435, -Math.PI * 0.5 - 0.56, 248, 3.0, 1);
+      growTwig(256, 420, -Math.PI * 0.5 + 0.58, 242, 3.0, 1);
+      var ti = 0; var k = 0;
+      if (isConifer) {
+        for (ti = 0; ti < twigs.length; ti++) {
+          var twC = twigs.at(ti);
+          for (k = 0; k < 20; k++) {
+            var r1c = rndT(ti * 19 + k, 1.7); var r2c = rndT(ti * 23 + k, 5.3);
+            var sideC = (k % 2 === 0 ? 1 : -1);
+            var na = twC.a + sideC * (0.16 + r1c * 1.18) + (r2c - 0.5) * 0.24;
+            var ox = twC.x + (rndT(k, ti) - 0.5) * 5.5;
+            var oy = twC.y + (rndT(ti, k) - 0.5) * 5.5;
+            var nLen = 11 + r2c * 8;
+            var shC = 122 + Math.floor(r1c * 96 + (twC.d * 12));
+            g.save(); g.translate(ox, oy); g.rotate(na + Math.PI * 0.5);
+            g.fillStyle = 'rgb(' + Math.floor(shC * 0.85) + ',' + shC + ',' + Math.floor(shC * 0.88) + ')';
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(0.75, -nLen * 0.86); g.lineTo(0, -nLen); g.lineTo(-0.75, -nLen * 0.86); g.closePath(); g.fill();
+            g.restore();
+          }
+        }
+      } else {
+        for (ti = 0; ti < twigs.length; ti++) {
+          var twB = twigs.at(ti);
+          var leafN = twB.d >= 3 ? 5 : (twB.d >= 2 ? 3 : 2);
+          for (k = 0; k < leafN; k++) {
+            var r1 = rndT(ti * 17 + k, 2.9); var r2 = rndT(ti * 31 + k, 7.1); var r3 = rndT(ti * 43 + k, 9.7);
+            if (r3 < 0.22) continue;
+            var sideB = (k % 2 === 0 ? 1 : -1);
+            var rot = twB.a + sideB * (0.42 + r1 * 0.98) + (r2 - 0.5) * 0.55 + Math.PI * 0.5;
+            var dist = 3 + r2 * 10;
+            var cx = twB.x + Math.cos(rot - Math.PI * 0.5) * dist;
+            var cy = twB.y + Math.sin(rot - Math.PI * 0.5) * dist;
+            if (cx < 18 || cx > 494 || cy < 18 || cy > 490) continue;
+            var lw = 3.8 + r1 * 2.8; var lh = 8 + r2 * 5.5;
+            var sh = 126 + Math.floor(r3 * 98 + (twB.d * 10));
+            g.save(); g.translate(cx, cy); g.rotate(rot);
+            var lg = g.createLinearGradient(0, -lh, 0, lh);
+            lg.addColorStop(0.0, 'rgb(' + Math.min(255, sh + 24) + ',' + Math.min(255, sh + 28) + ',' + Math.min(255, sh + 16) + ')');
+            lg.addColorStop(1.0, 'rgb(' + Math.max(40, sh - 28) + ',' + Math.max(45, sh - 24) + ',' + Math.max(35, sh - 28) + ')');
+            g.fillStyle = lg;
+            g.beginPath(); g.moveTo(0, -lh);
+            var sIdx = 1;
+            for (sIdx = 1; sIdx <= 5; sIdx++) {
+              var uL = sIdx / 6; var wE = Math.sin(uL * Math.PI) * lw; var yP = -lh + uL * lh * 2.0;
+              g.lineTo(wE * 1.12, yP - 1.3); g.lineTo(wE * 0.82, yP + 1.0);
+            }
+            g.lineTo(0, lh);
+            for (sIdx = 5; sIdx >= 1; sIdx--) {
+              var uR = sIdx / 6; var wER = Math.sin(uR * Math.PI) * lw; var yPR = -lh + uR * lh * 2.0;
+              g.lineTo(-wER * 0.82, yPR + 1.0); g.lineTo(-wER * 1.12, yPR - 1.3);
+            }
+            g.closePath(); g.fill();
+            g.strokeStyle = 'rgba(255, 255, 255, 0.42)'; g.lineWidth = 0.9;
+            g.beginPath(); g.moveTo(0, -lh * 0.88); g.lineTo(0, lh * 0.88); g.stroke();
+            g.restore();
+          }
+        }
+      }
+      var nCanvas = document.createElement('canvas');
+      nCanvas.width = 256; nCanvas.height = 256;
+      var ng = nCanvas.getContext('2d');
+      ng.fillStyle = 'rgb(128,128,255)'; ng.fillRect(0, 0, 256, 256);
+      ng.drawImage(c, 0, 0, 256, 256);
+      var imgD = ng.getImageData(0, 0, 256, 256); var d = imgD.data;
+      var pIdx = 0;
+      for (pIdx = 0; pIdx < d.length; pIdx += 4) {
+        var lum = (d[pIdx] * 0.3 + d[pIdx + 1] * 0.59 + d[pIdx + 2] * 0.11) / 255.0;
+        d[pIdx] = Math.floor(128 + (lum - 0.5) * 110);
+        d[pIdx + 1] = Math.floor(128 + (lum - 0.5) * 110);
+        d[pIdx + 2] = 242; d[pIdx + 3] = 255;
+      }
+      ng.putImageData(imgD, 0, 0);
+      var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      var normTex = new THREE.CanvasTexture(nCanvas);
+      return { map: tex, normalMap: normTex };
+    },
+
+    buildSpot5EZTemplate: function(presetName, seed, isConifer, droopForce) {
+      var THREE = this.THREE;
+      if (!this.EZTree) return null;
+      try {
+        var t = new this.EZTree();
+        t.loadPreset(presetName);
+        t.options.seed = seed;
+        if (t.options.branch && t.options.branch.gnarliness) {
+          var gk;
+          for (gk in t.options.branch.gnarliness) t.options.branch.gnarliness[gk] *= 0.15;
+        }
+        if (droopForce !== undefined && t.options.branch && t.options.branch.force) {
+          t.options.branch.force.direction.x = 0;
+          t.options.branch.force.direction.y = -1;
+          t.options.branch.force.direction.z = 0;
+          t.options.branch.force.strength = Math.abs(droopForce) * 0.35;
+        }
+        if (t.options.leaves) {
+          t.options.leaves.count = isConifer ? 110 : 135;
+          t.options.leaves.size = (t.options.leaves.size || 2.0) * 1.45;
+        }
+        t.generate();
+        var bGeo = t.branchesMesh.geometry.clone();
+        var lGeo = t.leavesMesh.geometry.clone();
+        bGeo.computeBoundingBox();
+        var bBox = bGeo.boundingBox;
+        var bHeight = Math.max(0.1, bBox.max.y - bBox.min.y);
+        var bPos = bGeo.attributes.position;
+        var bi = 0;
+        for (bi = 0; bi < bPos.count; bi++) {
+          var py = bPos.getY(bi) - bBox.min.y;
+          var flare = 1.0 + Math.pow(Math.max(0.0, 1.0 - py / (bHeight * 0.22)), 2.2) * 0.75;
+          bPos.setXYZ(bi, bPos.getX(bi) * flare, py, bPos.getZ(bi) * flare);
+        }
+        bPos.needsUpdate = true;
+        bGeo.computeVertexNormals();
+        var xzScale = 1.0 / Math.max(0.1, Math.max(bBox.max.x - bBox.min.x, bBox.max.z - bBox.min.z));
+        bGeo.scale(xzScale * 0.32, 1.0 / bHeight, xzScale * 0.32);
+        lGeo.computeBoundingBox();
+        var lBox = lGeo.boundingBox;
+        var lCenter = lBox.getCenter(new THREE.Vector3());
+        var lRadius = Math.max(0.5, lBox.getSize(new THREE.Vector3()).length() * 0.5);
+        var posAttr = lGeo.attributes.position;
+        var nrmAttr = lGeo.attributes.normal;
+        var colArr = new Float32Array(posAttr.count * 3);
+        var li = 0;
+        for (li = 0; li < posAttr.count; li++) {
+          var vx = posAttr.getX(li) - lCenter.x;
+          var vy = posAttr.getY(li) - lCenter.y;
+          var vz = posAttr.getZ(li) - lCenter.z;
+          var dist = Math.max(0.001, Math.hypot(vx, vy, vz));
+          var sx = vx / dist; var sy = vy / dist; var sz = vz / dist;
+          nrmAttr.setXYZ(li, nrmAttr.getX(li) * 0.30 + sx * 0.70, nrmAttr.getY(li) * 0.30 + sy * 0.70, nrmAttr.getZ(li) * 0.30 + sz * 0.70);
+          var radialAo = Math.min(1.0, 0.08 + Math.pow(dist / lRadius, 1.35) * 0.82 + Math.max(0.0, sy) * 0.28);
+          colArr[li * 3] = radialAo;
+          colArr[li * 3 + 1] = radialAo;
+          colArr[li * 3 + 2] = radialAo;
+        }
+        nrmAttr.needsUpdate = true;
+        lGeo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+        lGeo.translate(-lCenter.x, -lCenter.y, -lCenter.z);
+        var lSize = lBox.getSize(new THREE.Vector3());
+        lGeo.scale(1.0 / Math.max(0.1, lSize.x), 1.0 / Math.max(0.1, lSize.y), 1.0 / Math.max(0.1, lSize.z));
+        return { branchGeo: bGeo, leafGeo: lGeo, branchMat: t.branchesMesh.material };
+      } catch (e) {
+        return null;
+      }
+    },
+
     buildOrAttachSpot5Vegetation: function() {
       var THREE = this.THREE;
       if (this.spot5VegCache) {
@@ -4462,198 +4659,555 @@
       }
       var root = new THREE.Group();
       var fHash = function(x, y) { var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123; return s - Math.floor(s); };
+      var fractJS = function(v) { return v - Math.floor(v); };
+      var sStep = function(e0, e1, x) { var t = clampNum((x - e0) / (e1 - e0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); };
       var shoreZ5 = function(x) {
         var cove = Math.exp(-Math.pow((x + 3.8) * 0.35, 2.0)) * -1.4 + Math.exp(-Math.pow((x - 4.2) * 0.32, 2.0)) * -1.1;
         return 7.6 + Math.sin(x * 0.24 + 0.4) * 0.38 + Math.cos(x * 0.52) * 0.16 + cove;
       };
+      var farZ5 = function(x) {
+        var cape = Math.exp(-Math.pow((x - 5.5) * 0.16, 2.0)) * -6.5 + Math.exp(-Math.pow((x + 8.5) * 0.14, 2.0)) * -4.8;
+        return 52.0 - (x * x) * 0.022 + Math.sin(x * 0.11 + 0.6) * 2.8 + cape;
+      };
       var approxBedY = function(x, z) {
-        var sz = shoreZ5(x);
-        if (z < sz) return 0.35;
-        if (z > 35.0) return 1.15 + Math.max(0.0, z - 46.0) * 0.09;
-        return -0.25;
+        var sz = shoreZ5(x); var fz = farZ5(x);
+        var n1 = 0.5 + 0.25 * Math.sin(x * 0.24 + 1.7) * Math.cos(z * 0.24 + 3.1);
+        var n2 = 0.5 + 0.25 * Math.cos(x * 0.58 - 2.4) * Math.sin(z * 0.58 - 1.8);
+        var grassEdge = sStep(sz + 0.55, sz - 0.30, z) * (0.22 + n1 * 0.14);
+        var bankSlope = sStep(sz - 0.30, sz - 1.80, z) * (0.42 + n2 * 0.16);
+        var centerClear = 1.0 - Math.exp(-Math.pow((x + 1.6) / 7.5, 2.0)) * 0.42;
+        var farBank = sStep(fz - 1.6, fz + 3.4, z) * (1.85 + n2 * 1.25) * centerClear;
+        var midTerrace = sStep(fz + 4.5, fz + 22.0, z) * (2.6 + n1 * 2.1);
+        var valleyV = sStep(4.0, 56.0, Math.abs(x + Math.sin(z * 0.008) * 12.0));
+        var nearMtn = sStep(fz + 14.0, fz + 135.0, z) * ((3.6 + valleyV * 10.5) + 4.4);
+        var midMtn = sStep(130.0, 330.0, z) * (11.5 + valleyV * 18.5 + 10.2);
+        var sideWing = sStep(18.5, 34.0, Math.abs(x)) * sStep(sz, fz + 24.0, z) * (3.2 + n1 * 2.0);
+        var edgeDist = Math.min(Math.max(0.0, z - sz), Math.max(0.0, fz - z));
+        var basin = -sStep(0.0, 7.2, edgeDist) * (1.75 + n1 * 0.35);
+        var rawBed = basin + grassEdge + bankSlope + sStep(32.5, 36.5, z) * 1.18 + farBank * 0.42 + midTerrace * 0.85 + nearMtn + midMtn + sideWing;
+        var houseBench = sStep(18.5, 12.5, Math.abs(x)) * sStep(34.2, 36.8, z) * sStep(46.5, 43.0, z);
+        return mixNum(rawBed, 1.15 + n1 * 0.08, houseBench * 0.92);
       };
 
-      // 樹種ごとにジオメトリを1回だけ生成してキャッシュ (EZTree利用時は併用)
-      var trunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 1.0, 8);
-      trunkGeo.translate(0.0, 0.5, 0.0);
-      var broadGeo = new THREE.DodecahedronGeometry(0.55, 1);
-      var conifGeo = new THREE.ConeGeometry(0.52, 1.15, 7);
-      var rockGeo = new THREE.IcosahedronGeometry(0.5, 1);
-      var reedGeo = new THREE.CylinderGeometry(0.015, 0.028, 1.0, 5);
-      reedGeo.translate(0.0, 0.5, 0.0);
-      var headGeo = new THREE.CylinderGeometry(0.012, 0.032, 0.24, 6);
+      var broadPbr = this.createSpot5LeafPbrSet(false);
+      var conifPbr = this.createSpot5LeafPbrSet(true);
+      var ezBroad = this.buildSpot5EZTemplate('Ash Large', 4021, false, 0.008);
+      var ezConif = this.buildSpot5EZTemplate('Pine Large', 8812, true, 0.020);
+      var ezPinePad = this.buildSpot5EZTemplate('Pine Small', 1934, true, 0.025);
+      var ezWillow = this.buildSpot5EZTemplate('Ash Medium', 6109, false, 0.052);
+      var ezBush = this.buildSpot5EZTemplate('Oak Small', 3317, false, 0.032);
 
-      var trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.92 });
-      var broadMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 });
-      var conifMat = new THREE.MeshStandardMaterial({ color: 0x1e4a2b, roughness: 0.78 });
-      var willowMat = new THREE.MeshStandardMaterial({ color: 0x4b7d38, roughness: 0.65 });
-      var bushMat = new THREE.MeshStandardMaterial({ color: 0x2f6129, roughness: 0.78 });
-      var rockMat = new THREE.MeshStandardMaterial({ color: 0x5c6268, roughness: 0.80 });
-      var reedMat = new THREE.MeshStandardMaterial({ color: 0x4e7830, roughness: 0.58 });
-      var headMat = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.85 });
-      var snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f7ff, roughness: 0.68 });
+      var fallbackTrunk = new THREE.CylinderGeometry(0.18, 0.34, 1.0, 8);
+      fallbackTrunk.translate(0.0, 0.5, 0.0);
+      var fallbackBroad = new THREE.DodecahedronGeometry(0.55, 2);
+      var fallbackConif = new THREE.ConeGeometry(0.52, 1.15, 8);
+
+      var trunkGeo = ezBroad ? ezBroad.branchGeo : fallbackTrunk;
+      var broadClusterGeo = ezBroad ? ezBroad.leafGeo : fallbackBroad;
+      var conifClusterGeo = ezConif ? ezConif.leafGeo : fallbackConif;
+      var pinePadGeo = ezPinePad ? ezPinePad.leafGeo : fallbackConif;
+      var willowBranchGeo = ezWillow ? ezWillow.branchGeo : fallbackTrunk;
+      var willowLeafGeo = ezWillow ? ezWillow.leafGeo : fallbackBroad;
+      var bushLeafGeo = ezBush ? ezBush.leafGeo : fallbackBroad;
+      var bushBranchGeo = ezBush ? ezBush.branchGeo : fallbackTrunk;
+
+      var barkMap = (ezBroad && ezBroad.branchMat && ezBroad.branchMat.map) ? ezBroad.branchMat.map : null;
+      var barkNorm = (ezBroad && ezBroad.branchMat && ezBroad.branchMat.normalMap) ? ezBroad.branchMat.normalMap : null;
+      if (barkMap) { barkMap.wrapS = THREE.RepeatWrapping; barkMap.wrapT = THREE.RepeatWrapping; barkMap.repeat.set(2, 6); }
+      if (barkNorm) { barkNorm.wrapS = THREE.RepeatWrapping; barkNorm.wrapT = THREE.RepeatWrapping; barkNorm.repeat.set(2, 6); }
+
+      var trunkMat = new THREE.MeshStandardMaterial({ map: barkMap, normalMap: barkNorm, normalScale: new THREE.Vector2(1.4, 1.4), color: 0xd8d0c4, roughness: 0.88, metalness: 0.02 });
+      var broadLeafMat = new THREE.MeshStandardMaterial({ map: broadPbr.map, normalMap: broadPbr.normalMap, normalScale: new THREE.Vector2(1.25, 1.25), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.64, emissive: new THREE.Color('#0c1a05'), emissiveIntensity: 0.04, vertexColors: Boolean(ezBroad) });
+      var coniferLeafMat = new THREE.MeshStandardMaterial({ map: conifPbr.map, normalMap: conifPbr.normalMap, normalScale: new THREE.Vector2(1.25, 1.25), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.74, emissive: new THREE.Color('#061204'), emissiveIntensity: 0.04, vertexColors: Boolean(ezConif) });
+      var pineLeafMat = new THREE.MeshStandardMaterial({ map: conifPbr.map, normalMap: conifPbr.normalMap, normalScale: new THREE.Vector2(1.25, 1.25), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.74, emissive: new THREE.Color('#061204'), emissiveIntensity: 0.04, vertexColors: Boolean(ezPinePad) });
+      var snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.68, metalness: 0.02, emissive: 0x1a2838, emissiveIntensity: 0.14 });
 
       var trees = new Array(); var broads = new Array(); var conifs = new Array();
-      var bi = 0;
-      for (bi = 0; bi < 60; bi++) {
-        var rx = -42.0 + (bi % 15) * 6.0 + (fHash(bi, 1.9) - 0.5) * 2.8;
-        var rz = 50.0 + Math.floor(bi / 15) * 14.0 + (fHash(bi, 7.3) - 0.5) * 4.0;
-        var sd = fHash(rx * 1.3, rz * 1.7);
-        var isCon = sd > 0.44;
-        var isSak = !isCon && ((sd * 11.3) - Math.floor(sd * 11.3)) > 0.45;
-        var ty = approxBedY(rx, rz);
-        var th = (isCon ? 8.5 : 6.8) + sd * 3.8;
-        var tr = 2.1 + sd * 1.1;
-        trees.push({ x: rx, y: ty, z: rz, h: th, r: tr });
-        if (isCon) conifs.push({ x: rx, y: ty + th * 0.58, z: rz, sx: tr * 1.9, sy: th * 0.78 });
-        else broads.push({ x: rx, y: ty + th * 0.62, z: rz, sx: tr * 2.2, sy: th * 0.52, isSakura: isSak, sd: sd });
-      }
-      var pines = new Array(
-        { x: -16.4, z: 38.2, h: 6.2 }, { x: -0.6, z: 39.2, h: 5.4 }, { x: 17.6, z: 40.2, h: 6.6 }
-      );
-      var willows = new Array(
-        { x: -10.8, z: 13.5, h: 5.4 }, { x: 11.2, z: 15.2, h: 5.8 },
-        { x: -13.6, z: 24.5, h: 6.5 }, { x: 13.8, z: 26.8, h: 6.2 }
-      );
-      var bushes = new Array(); var rocks = new Array(); var reeds = new Array(); var heads = new Array();
-      var sx = 0.0;
-      for (sx = -16.0; sx <= 16.0; sx += 1.6) {
-        var sz = shoreZ5(sx);
-        var bSd = fHash(sx * 2.3, 4.7);
-        if (Math.abs(sx) >= 3.6 && bSd > 0.34) {
-          bushes.push({ x: sx, y: 0.25, z: sz - 0.35, s: 1.0 + bSd * 0.9 });
-        }
-        if (bSd > 0.38) {
-          rocks.push({ x: sx, y: 0.15, z: sz + (bSd - 0.5) * 1.1, s: 0.55 + bSd * 0.95 });
-        }
-        if (Math.abs(sx) >= 2.8) {
-          reeds.push({ x: sx, y: -0.05, z: sz + 0.5 + bSd * 1.8, h: 0.9 + bSd * 0.9 });
-          if (bSd > 0.58) heads.push({ x: sx, y: 0.85 + bSd * 0.85, z: sz + 0.5 + bSd * 1.8 });
+      var tx = -42.0; var row = 0;
+      for (tx = -42.0; tx <= 58.0; tx += 2.2) {
+        var fzAt = farZ5(tx);
+        for (row = 0; row < 7; row++) {
+          var seed = fHash(tx * 1.7 + row * 11.3, row * 5.9 + 2.1);
+          if (seed < 0.10) continue;
+          var xT = tx + (fHash(tx + row, 3.7) - 0.5) * 1.6;
+          var inHouseBand = (Math.abs(xT) < 22.0);
+          var zBase = inHouseBand ? Math.max(fzAt + 3.5, 55.0) : (fzAt + 1.4);
+          var zT = zBase + row * (inHouseBand ? 5.6 : 3.8) + (fHash(row, tx * 2.1) - 0.5) * 1.6;
+          if (inHouseBand && zT < 54.0) continue;
+          var rawY = approxBedY(xT, zT);
+          if (rawY < 0.25) continue;
+          var yT = rawY - 0.22;
+          var isShoreRow = (row <= 1 && !inHouseBand);
+          var isCon = isShoreRow ? (seed > 0.88) : (fHash(xT * 0.9, zT * 1.3) > 0.44);
+          var isSak = !isCon && (isShoreRow ? (seed > 0.14) : (fHash(zT * 1.7, xT * 0.7) > 0.48));
+          var hT = (isCon ? 7.8 : (isShoreRow ? 5.6 : 6.4)) + seed * (isCon ? 4.8 : 3.6) + row * 0.45;
+          var rT = (isCon ? 2.15 : (isShoreRow ? 2.65 : 2.55)) + fractJS(seed * 7.3) * 1.25;
+          trees.push({ x: xT, y: yT, z: zT, h: hT, r: rT, isConifer: isCon, isSakura: isSak, seed: seed });
+          var clItem = { x: xT, y: yT + hT * (isCon ? 0.54 : 0.52), z: zT, sx: rT * (isCon ? 2.15 : 2.25), sy: hT * (isCon ? 0.68 : 0.62), rot: seed * 6.28, seed: seed, isSakura: isSak, shade: 0.82 + fractJS(seed * 5.3) * 0.28 };
+          if (isCon) conifs.push(clItem); else broads.push(clItem);
         }
       }
+      var side = -1; var wz = 8.0; var colI = 0;
+      for (side = -1; side <= 1; side += 2) {
+        for (wz = 8.0; wz <= 54.0; wz += 2.5) {
+          var maxCol = side > 0 ? 4 : 3;
+          for (colI = 0; colI < maxCol; colI++) {
+            var xS = side * (9.8 + colI * 3.6 + fHash(wz, colI) * 1.6);
+            var zS = wz + (fHash(colI, wz) - 0.5) * 1.8;
+            if (Math.abs(xS) < 22.0 && zS < 54.0) continue;
+            var rawYS = approxBedY(xS, zS);
+            if (rawYS < 0.22) continue;
+            var yS = rawYS - 0.22;
+            var seedS = fHash(xS, zS);
+            var isConS = colI >= 1 && seedS > 0.42;
+            var isSakS = !isConS && (colI === 0 ? seedS > 0.22 : fractJS(seedS * 13.7) > 0.35);
+            var hS = (isConS ? 7.6 : 5.8) + seedS * 4.2;
+            var rS = 2.4 + fractJS(seedS * 9.1) * 1.25;
+            trees.push({ x: xS, y: yS, z: zS, h: hS, r: rS, isConifer: isConS, isSakura: isSakS, seed: seedS });
+            var clS = { x: xS, y: yS + hS * (isConS ? 0.54 : 0.52), z: zS, sx: rS * (isConS ? 2.15 : 2.25), sy: hS * (isConS ? 0.68 : 0.62), rot: seedS * 6.28, seed: seedS, isSakura: isSakS, shade: 0.82 + fractJS(seedS * 4.1) * 0.28 };
+            if (isConS) conifs.push(clS); else broads.push(clS);
+          }
+        }
+      }
+
+      var buildSnowCap = function(srcGeo, minNy, yLift, xzExp) {
+        var pos = srcGeo.attributes.position; var nrm = srcGeo.attributes.normal; var idx = srcGeo.index;
+        var outP = new Array(); var outN = new Array();
+        var triCnt = idx ? idx.count / 3 : pos.count / 3;
+        var tI = 0; var kI = 0;
+        for (tI = 0; tI < triCnt; tI++) {
+          var i0 = idx ? idx.getX(tI * 3) : tI * 3;
+          var i1 = idx ? idx.getX(tI * 3 + 1) : tI * 3 + 1;
+          var i2 = idx ? idx.getX(tI * 3 + 2) : tI * 3 + 2;
+          if (((nrm.getY(i0) + nrm.getY(i1) + nrm.getY(i2)) / 3.0) < minNy) continue;
+          var ids = new Array(i0, i1, i2);
+          for (kI = 0; kI < 3; kI++) {
+            var vi = ids.at(kI);
+            outP.push(pos.getX(vi) * xzExp, pos.getY(vi) + yLift, pos.getZ(vi) * xzExp);
+            outN.push(nrm.getX(vi) * 0.4, Math.max(0.75, nrm.getY(vi)), nrm.getZ(vi) * 0.4);
+          }
+        }
+        var gS = new THREE.BufferGeometry();
+        gS.setAttribute('position', new THREE.Float32BufferAttribute(outP, 3));
+        gS.setAttribute('normal', new THREE.Float32BufferAttribute(outN, 3));
+        return gS;
+      };
 
       var dummy = new THREE.Object3D();
+      var colTmp = new THREE.Color();
       var i = 0;
 
-      var trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, trees.length + pines.length));
+      var trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, Math.max(1, trees.length));
+      var branchSnowInst = new THREE.InstancedMesh(buildSnowCap(trunkGeo, 0.38, 0.012, 1.06), snowCapMat, Math.max(1, trees.length));
       for (i = 0; i < trees.length; i++) {
         var trI = trees.at(i);
         dummy.position.set(trI.x, trI.y, -trI.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(0.95, trI.h * 0.62, 0.95);
+        dummy.rotation.set(0, trI.seed * 6.28, 0);
+        dummy.scale.set(trI.r * 0.26, trI.h * 0.64, trI.r * 0.26);
         dummy.updateMatrix();
         trunkInst.setMatrixAt(i, dummy.matrix);
-      }
-      for (i = 0; i < pines.length; i++) {
-        var pn = pines.at(i);
-        dummy.position.set(pn.x, approxBedY(pn.x, pn.z), -pn.z);
-        dummy.scale.set(1.1, pn.h * 0.72, 1.1);
-        dummy.updateMatrix();
-        trunkInst.setMatrixAt(trees.length + i, dummy.matrix);
+        branchSnowInst.setMatrixAt(i, dummy.matrix);
+        colTmp.setHex(trI.isConifer ? 0x2c1b10 : 0x3b2c1e);
+        trunkInst.setColorAt(i, colTmp);
       }
       trunkInst.instanceMatrix.needsUpdate = true;
+      branchSnowInst.instanceMatrix.needsUpdate = true;
+      if (trunkInst.instanceColor) trunkInst.instanceColor.needsUpdate = true;
+      branchSnowInst.visible = false;
 
-      var broadInst = new THREE.InstancedMesh(broadGeo, broadMat, Math.max(1, broads.length));
+      var broadInst = new THREE.InstancedMesh(broadClusterGeo, broadLeafMat, Math.max(1, broads.length));
       for (i = 0; i < broads.length; i++) {
         var br = broads.at(i);
         dummy.position.set(br.x, br.y, -br.z);
+        dummy.rotation.set(0, br.rot, 0);
         dummy.scale.set(br.sx, br.sy, br.sx);
         dummy.updateMatrix();
         broadInst.setMatrixAt(i, dummy.matrix);
       }
       broadInst.instanceMatrix.needsUpdate = true;
 
-      var conifInst = new THREE.InstancedMesh(conifGeo, conifMat, Math.max(1, conifs.length + pines.length));
-      var conifSnowInst = new THREE.InstancedMesh(conifGeo, snowMat, Math.max(1, conifs.length + pines.length));
+      var conifInst = new THREE.InstancedMesh(conifClusterGeo, coniferLeafMat, Math.max(1, conifs.length));
+      var conifSnowInst = new THREE.InstancedMesh(buildSnowCap(conifClusterGeo, 0.25, 0.022, 1.03), snowCapMat, Math.max(1, conifs.length));
       for (i = 0; i < conifs.length; i++) {
         var cf = conifs.at(i);
         dummy.position.set(cf.x, cf.y, -cf.z);
+        dummy.rotation.set(0, cf.rot, 0);
         dummy.scale.set(cf.sx, cf.sy, cf.sx);
         dummy.updateMatrix();
         conifInst.setMatrixAt(i, dummy.matrix);
-        dummy.position.y += 0.25;
-        dummy.scale.set(cf.sx * 0.96, cf.sy * 0.45, cf.sx * 0.96);
-        dummy.updateMatrix();
         conifSnowInst.setMatrixAt(i, dummy.matrix);
-      }
-      for (i = 0; i < pines.length; i++) {
-        var pI = pines.at(i);
-        var py = approxBedY(pI.x, pI.z) + pI.h * 0.72;
-        dummy.position.set(pI.x, py, -pI.z);
-        dummy.scale.set(3.8, 1.8, 3.8);
-        dummy.updateMatrix();
-        conifInst.setMatrixAt(conifs.length + i, dummy.matrix);
-        dummy.position.y += 0.28;
-        dummy.scale.set(3.6, 0.7, 3.6);
-        dummy.updateMatrix();
-        conifSnowInst.setMatrixAt(conifs.length + i, dummy.matrix);
       }
       conifInst.instanceMatrix.needsUpdate = true;
       conifSnowInst.instanceMatrix.needsUpdate = true;
       conifSnowInst.visible = false;
 
-      var willowTrunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, willows.length);
-      var willowLeafInst = new THREE.InstancedMesh(broadGeo, willowMat, willows.length);
-      for (i = 0; i < willows.length; i++) {
-        var wl = willows.at(i);
-        dummy.position.set(wl.x, 0.0, -wl.z);
-        dummy.scale.set(0.75, wl.h * 0.55, 0.75);
-        dummy.updateMatrix();
-        willowTrunkInst.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(wl.x, wl.h * 0.58, -wl.z);
-        dummy.scale.set(3.2, 2.2, 3.2);
-        dummy.updateMatrix();
-        willowLeafInst.setMatrixAt(i, dummy.matrix);
+      var pineSpecs = new Array(
+        { x: -16.4, z: 38.2, h: 6.2, lean: 0.32, seed: 1.3 },
+        { x: -0.6, z: 39.2, h: 5.4, lean: -0.24, seed: 4.9 },
+        { x: 17.6, z: 40.2, h: 6.6, lean: -0.34, seed: 8.7 }
+      );
+      var pineBranchSegs = new Array(); var pinePadClusters = new Array();
+      var pi = 0; var nI = 0; var bgI = 0; var subI = 0;
+      for (pi = 0; pi < pineSpecs.length; pi++) {
+        var ps = pineSpecs.at(pi);
+        var baseYP = approxBedY(ps.x, ps.z) - 0.18;
+        var ptsP = new Array();
+        for (nI = 0; nI <= 9; nI++) {
+          var uP = nI / 9;
+          var curveX = Math.sin(uP * Math.PI * 1.65) * ps.lean * 2.1 + uP * ps.lean * 1.2;
+          var curveZ = Math.cos(uP * Math.PI * 1.4) * 0.24 - 0.12;
+          var radP = 0.28 * Math.pow(1.0 - uP * 0.78, 1.15);
+          ptsP.push({ x: ps.x + curveX, y: baseYP + uP * ps.h, z: ps.z + curveZ, r: radP });
+          if (nI > 0) pineBranchSegs.push({ p0: ptsP.at(nI - 1), p1: ptsP.at(nI) });
+        }
+        var boughs = new Array(
+          { idx: 3, dx: ps.lean > 0 ? -1.45 : 1.45, dy: 0.22, dz: -0.35, padRx: 1.45, padRy: 0.62 },
+          { idx: 4, dx: ps.lean > 0 ? 1.55 : -1.55, dy: 0.28, dz: -0.25, padRx: 1.55, padRy: 0.65 },
+          { idx: 5, dx: ps.lean > 0 ? -1.35 : 1.35, dy: 0.32, dz: 0.32, padRx: 1.35, padRy: 0.58 },
+          { idx: 6, dx: ps.lean > 0 ? 1.40 : -1.40, dy: 0.34, dz: -0.30, padRx: 1.42, padRy: 0.60 },
+          { idx: 7, dx: ps.lean > 0 ? -1.10 : 1.10, dy: 0.36, dz: -0.20, padRx: 1.25, padRy: 0.55 },
+          { idx: 8, dx: ps.lean > 0 ? 0.95 : -0.95, dy: 0.32, dz: 0.18, padRx: 1.15, padRy: 0.52 },
+          { idx: 9, dx: ps.lean * 0.45, dy: 0.22, dz: -0.08, padRx: 1.48, padRy: 0.68 }
+        );
+        for (bgI = 0; bgI < boughs.length; bgI++) {
+          var bg = boughs.at(bgI); var pSt = ptsP.at(bg.idx);
+          var pMid = { x: pSt.x + bg.dx * 0.55, y: pSt.y + bg.dy * 0.35, z: pSt.z + bg.dz * 0.55, r: 0.075 };
+          var pEnd = { x: pSt.x + bg.dx, y: pSt.y + bg.dy, z: pSt.z + bg.dz, r: 0.042 };
+          pineBranchSegs.push({ p0: pSt, p1: pMid }, { p0: pMid, p1: pEnd });
+          for (subI = 0; subI < 4; subI++) {
+            var angP = subI * 1.571 + ps.seed + bgI * 0.9;
+            var spr = subI === 0 ? 0.0 : 0.42;
+            pinePadClusters.push({ x: pEnd.x + Math.cos(angP) * spr, y: pEnd.y + 0.06 + (subI === 0 ? 0.10 : 0.0), z: pEnd.z + Math.sin(angP) * spr, sx: bg.padRx * (subI === 0 ? 1.25 : 0.95), sy: bg.padRy * (subI === 0 ? 1.15 : 0.90), rot: angP, seed: ps.seed + bgI * 1.3 + subI * 0.7, shade: 0.58 + (bg.idx / 9) * 0.42 });
+          }
+        }
       }
-      willowTrunkInst.instanceMatrix.needsUpdate = true;
-      willowLeafInst.instanceMatrix.needsUpdate = true;
+      var pineBranchGeo = new THREE.CylinderGeometry(0.76, 1.0, 1.0, 10);
+      pineBranchGeo.translate(0.0, 0.5, 0.0);
+      var pineTrunkInst = new THREE.InstancedMesh(pineBranchGeo, trunkMat, Math.max(1, pineBranchSegs.length));
+      var pinePadInst = new THREE.InstancedMesh(pinePadGeo, pineLeafMat, Math.max(1, pinePadClusters.length));
+      var pineSnowInst = new THREE.InstancedMesh(buildSnowCap(pinePadGeo, 0.22, 0.028, 1.04), snowCapMat, Math.max(1, pinePadClusters.length));
+      pineSnowInst.visible = false;
+      var upVecP = new THREE.Vector3(0, 1, 0); var dirVecP = new THREE.Vector3();
+      for (i = 0; i < pineBranchSegs.length; i++) {
+        var seg = pineBranchSegs.at(i);
+        var dxP = seg.p1.x - seg.p0.x; var dyP = seg.p1.y - seg.p0.y; var dzP = -(seg.p1.z - seg.p0.z);
+        var lenP = Math.max(0.01, Math.hypot(dxP, dyP, dzP));
+        dummy.position.set(seg.p0.x, seg.p0.y, -seg.p0.z);
+        dirVecP.set(dxP / lenP, dyP / lenP, dzP / lenP);
+        dummy.quaternion.setFromUnitVectors(upVecP, dirVecP);
+        dummy.scale.set(seg.p0.r, lenP, seg.p0.r);
+        dummy.updateMatrix();
+        pineTrunkInst.setMatrixAt(i, dummy.matrix);
+        colTmp.setHex(0x4a2918);
+        pineTrunkInst.setColorAt(i, colTmp);
+      }
+      pineTrunkInst.instanceMatrix.needsUpdate = true;
+      if (pineTrunkInst.instanceColor) pineTrunkInst.instanceColor.needsUpdate = true;
 
-      var bushInst = new THREE.InstancedMesh(broadGeo, bushMat, Math.max(1, bushes.length));
+      var willows = new Array(
+        { x: -10.8, z: 13.5, h: 5.4, r: 3.6, lean: -0.22, seed: 2.1 },
+        { x: 11.2, z: 15.2, h: 5.8, r: 3.8, lean: 0.24, seed: 5.4 },
+        { x: -13.6, z: 24.5, h: 6.5, r: 4.2, lean: -0.18, seed: 7.8 },
+        { x: 13.8, z: 26.8, h: 6.2, r: 4.0, lean: 0.20, seed: 9.3 }
+      );
+      var willowTrunkInst = new THREE.InstancedMesh(willowBranchGeo, trunkMat, willows.length);
+      var willowLeafInst = new THREE.InstancedMesh(willowLeafGeo, broadLeafMat, willows.length);
+
+      var bushes = new Array(); var rocks = new Array(); var ferns = new Array();
+      var sx = -16.5;
+      for (sx = -16.5; sx <= 16.5; sx += 1.35) {
+        var szB = shoreZ5(sx); var bSd = fHash(sx * 2.3, 4.7);
+        if (Math.abs(sx) >= 3.6 && bSd > 0.32) {
+          var bzB = szB - 0.35 + (fractJS(bSd * 11.0) - 0.5) * 0.6;
+          bushes.push({ x: sx, y: Math.max(-0.08, approxBedY(sx, bzB) - 0.12), z: bzB, sx: 1.4 + bSd * 1.3, sy: 0.9 + fractJS(bSd * 7.0) * 0.85, rot: bSd * 6.28 });
+        }
+        var rSd = fHash(sx * 4.1, 9.3);
+        if (rSd > 0.36) {
+          var rzR = szB + (fractJS(rSd * 13.0) - 0.45) * 1.6;
+          rocks.push({ x: sx, y: approxBedY(sx, rzR) - 0.08, z: rzR, sx: 0.35 + rSd * 0.85, sy: 0.25 + fractJS(rSd * 7.0) * 0.48, sz: 0.35 + fractJS(rSd * 19.0) * 0.75, rot: rSd * 6.28 });
+        }
+        var fSd = fHash(sx * 5.3, 2.9);
+        if (Math.abs(sx) >= 3.2 && fSd > 0.38) {
+          var fzF = szB - 0.55 - fractJS(fSd * 17.0) * 2.2;
+          ferns.push({ x: sx, y: approxBedY(sx, fzF) - 0.03, z: fzF, sc: 0.75 + fSd * 0.85, rot: fSd * 6.28 });
+        }
+      }
+      var bushInst = new THREE.InstancedMesh(bushLeafGeo, broadLeafMat, Math.max(1, bushes.length));
       for (i = 0; i < bushes.length; i++) {
         var bs = bushes.at(i);
-        dummy.position.set(bs.x, bs.y, -bs.z);
-        dummy.scale.set(bs.s, bs.s * 0.65, bs.s);
+        dummy.position.set(bs.x, bs.y + bs.sy * 0.42, -bs.z);
+        dummy.rotation.set(0, bs.rot, 0);
+        dummy.scale.set(bs.sx, bs.sy, bs.sx);
         dummy.updateMatrix();
         bushInst.setMatrixAt(i, dummy.matrix);
       }
       bushInst.instanceMatrix.needsUpdate = true;
 
+      var rockGeo = new THREE.IcosahedronGeometry(1.0, 2);
+      var rPos = rockGeo.attributes.position;
+      for (i = 0; i < rPos.count; i++) {
+        var vxR = rPos.getX(i); var vyR = rPos.getY(i); var vzR = rPos.getZ(i);
+        var nR = Math.sin(vxR * 3.1 + vzR * 2.4) * 0.18 + Math.cos(vyR * 4.3 - vxR * 2.7) * 0.14;
+        rPos.setXYZ(i, vxR * (1.0 + nR), vyR * (0.68 + nR * 0.7), vzR * (1.0 + nR * 0.9));
+      }
+      rPos.needsUpdate = true; rockGeo.computeVertexNormals();
+      var rockMat = new THREE.MeshStandardMaterial({ map: barkMap, normalMap: barkNorm, normalScale: new THREE.Vector2(1.2, 1.2), color: 0x4a5056, roughness: 0.72, metalness: 0.05 });
       var rockInst = new THREE.InstancedMesh(rockGeo, rockMat, Math.max(1, rocks.length));
       for (i = 0; i < rocks.length; i++) {
         var rk = rocks.at(i);
         dummy.position.set(rk.x, rk.y, -rk.z);
-        dummy.scale.set(rk.s, rk.s * 0.6, rk.s);
+        dummy.rotation.set(0.12, rk.rot, 0.08);
+        dummy.scale.set(rk.sx, rk.sy, rk.sz);
         dummy.updateMatrix();
         rockInst.setMatrixAt(i, dummy.matrix);
       }
       rockInst.instanceMatrix.needsUpdate = true;
 
-      var reedInst = new THREE.InstancedMesh(reedGeo, reedMat, Math.max(1, reeds.length));
-      for (i = 0; i < reeds.length; i++) {
-        var rd = reeds.at(i);
-        dummy.position.set(rd.x, rd.y, -rd.z);
-        dummy.scale.set(1.0, rd.h, 1.0);
+      var fallenLogs = new Array(
+        { x: -7.8, z: 10.6, len: 4.8, rad: 0.85, yaw: 0.42, tilt: 1.46 },
+        { x: 8.6, z: 12.2, len: 5.4, rad: 0.92, yaw: -0.55, tilt: -1.48 },
+        { x: -11.4, z: 21.0, len: 6.2, rad: 1.05, yaw: 0.28, tilt: 1.50 }
+      );
+      var logInst = new THREE.InstancedMesh(bushBranchGeo, trunkMat, fallenLogs.length);
+      for (i = 0; i < fallenLogs.length; i++) {
+        var lg = fallenLogs.at(i);
+        dummy.position.set(lg.x, Math.max(-0.12, approxBedY(lg.x, lg.z) + 0.06), -lg.z);
+        dummy.rotation.set(0.04, lg.yaw, lg.tilt);
+        dummy.scale.set(lg.rad, lg.len, lg.rad);
         dummy.updateMatrix();
-        reedInst.setMatrixAt(i, dummy.matrix);
+        logInst.setMatrixAt(i, dummy.matrix);
       }
-      reedInst.instanceMatrix.needsUpdate = true;
+      logInst.instanceMatrix.needsUpdate = true;
 
-      var headInst = new THREE.InstancedMesh(headGeo, headMat, Math.max(1, heads.length));
-      for (i = 0; i < heads.length; i++) {
-        var hd = heads.at(i);
-        dummy.position.set(hd.x, hd.y, -hd.z);
-        dummy.scale.set(1.0, 1.0, 1.0);
-        dummy.updateMatrix();
-        headInst.setMatrixAt(i, dummy.matrix);
+      var fPos = new Array(); var fNrm = new Array(); var fCols = new Array(); var fIdx = new Array();
+      var ffI = 0; var fsI = 0;
+      for (ffI = 0; ffI < 11; ffI++) {
+        var angF = (ffI / 11) * Math.PI * 2.0 + (ffI % 3) * 0.35;
+        var lenF = 0.55 + (ffI % 4) * 0.14; var archF = 0.28 + (ffI % 3) * 0.08;
+        var dxF = Math.cos(angF); var dzF = Math.sin(angF);
+        for (fsI = 0; fsI < 6; fsI++) {
+          var t0 = fsI / 6; var t1 = (fsI + 1) / 6; var tm = (t0 + t1) * 0.5;
+          var wF = Math.sin(tm * Math.PI) * 0.16 + 0.015;
+          var y0F = Math.sin(t0 * Math.PI * 0.65) * archF; var y1F = Math.sin(t1 * Math.PI * 0.65) * archF;
+          var bF = fPos.length / 3; var shF = 0.35 + tm * 0.65;
+          fPos.push(dxF * t0 * lenF, y0F, dzF * t0 * lenF, dxF * tm * lenF - dzF * wF, (y0F + y1F) * 0.5 + 0.02, dzF * tm * lenF + dxF * wF, dxF * t1 * lenF, y1F, dzF * t1 * lenF, dxF * tm * lenF + dzF * wF, (y0F + y1F) * 0.5 + 0.02, dzF * tm * lenF - dxF * wF);
+          fNrm.push(dxF * 0.25, 0.94, dzF * 0.25, dxF * 0.25, 0.94, dzF * 0.25, dxF * 0.25, 0.94, dzF * 0.25, dxF * 0.25, 0.94, dzF * 0.25);
+          fCols.push(shF, shF, shF, shF, shF, shF, shF, shF, shF, shF, shF, shF);
+          fIdx.push(bF, bF + 1, bF + 2, bF, bF + 2, bF + 3);
+        }
       }
-      headInst.instanceMatrix.needsUpdate = true;
+      var fernGeo = new THREE.BufferGeometry();
+      fernGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+      fernGeo.setAttribute('normal', new THREE.Float32BufferAttribute(fNrm, 3));
+      fernGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCols, 3));
+      fernGeo.setIndex(fIdx);
+      var fernMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.42, emissive: new THREE.Color('#284614'), emissiveIntensity: 0.28 });
+      var fernInst = new THREE.InstancedMesh(fernGeo, fernMat, Math.max(1, ferns.length));
+      for (i = 0; i < ferns.length; i++) {
+        var fn = ferns.at(i);
+        dummy.position.set(fn.x, fn.y, -fn.z); dummy.rotation.set(0, fn.rot, 0); dummy.scale.set(fn.sc, fn.sc, fn.sc); dummy.updateMatrix();
+        fernInst.setMatrixAt(i, dummy.matrix);
+      }
+      fernInst.instanceMatrix.needsUpdate = true;
 
-      root.add(trunkInst, broadInst, conifInst, conifSnowInst, willowTrunkInst, willowLeafInst, bushInst, rockInst, reedInst, headInst);
+      var rPosA = new Array(); var rNrmA = new Array(); var rUvsA = new Array(); var rColsA = new Array(); var rIdxA = new Array();
+      var rbI = 0; var rsI = 0;
+      for (rbI = 0; rbI < 22; rbI++) {
+        var angR = (rbI / 22) * Math.PI * 2.0 + (rbI % 5) * 0.41;
+        var oxR = Math.cos(angR) * (0.02 + (rbI % 4) * 0.022); var ozR = Math.sin(angR) * (0.02 + (rbI % 4) * 0.022);
+        var hR = 0.58 + (rbI % 6) * 0.21; var archR = 0.12 + (rbI % 5) * 0.13;
+        var wBaseR = 0.0085 + (rbI % 3) * 0.0025; var isDryR = (rbI % 5 === 0);
+        var sideXR = -Math.sin(angR); var sideZR = Math.cos(angR); var dirXR = Math.cos(angR); var dirZR = Math.sin(angR);
+        var baseVR = rPosA.length / 3;
+        for (rsI = 0; rsI <= 7; rsI++) {
+          var tR = rsI / 7; var bendR = Math.pow(tR, 2.05) * archR;
+          var cxR = oxR + dirXR * bendR; var cyR = -0.14 + tR * hR * (1.0 - tR * 0.14); var czR = ozR + dirZR * bendR;
+          var wR = wBaseR * (1.0 - Math.pow(tR, 1.4) * 0.95); var shR = 0.32 + tR * 0.72;
+          rPosA.push(cxR - sideXR * wR, cyR, czR - sideZR * wR, cxR + sideXR * wR, cyR, czR + sideZR * wR);
+          rNrmA.push(dirXR * 0.35 - sideXR * 0.55, 0.72, dirZR * 0.35 - sideZR * 0.55, dirXR * 0.35 + sideXR * 0.55, 0.72, dirZR * 0.35 + sideZR * 0.55);
+          rUvsA.push(0.0, tR, 1.0, tR);
+          rColsA.push(isDryR ? shR * 1.15 : shR * 0.88, isDryR ? shR * 0.92 : shR * 1.04, isDryR ? shR * 0.48 : shR * 0.78, isDryR ? shR * 1.15 : shR * 0.88, isDryR ? shR * 0.92 : shR * 1.04, isDryR ? shR * 0.48 : shR * 0.78);
+          if (rsI < 7) { var r0 = baseVR + rsI * 2; rIdxA.push(r0, r0 + 1, r0 + 2, r0 + 1, r0 + 3, r0 + 2); }
+        }
+      }
+      var reedGeo = new THREE.BufferGeometry();
+      reedGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPosA, 3));
+      reedGeo.setAttribute('normal', new THREE.Float32BufferAttribute(rNrmA, 3));
+      reedGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUvsA, 2));
+      reedGeo.setAttribute('color', new THREE.Float32BufferAttribute(rColsA, 3));
+      reedGeo.setIndex(rIdxA); reedGeo.computeVertexNormals();
+      var rcC = document.createElement('canvas'); rcC.width = 64; rcC.height = 128;
+      var rcG = rcC.getContext('2d');
+      var rcGr = rcG.createLinearGradient(0, 128, 0, 0);
+      rcGr.addColorStop(0.0, '#12240c'); rcGr.addColorStop(0.25, '#2b4d18'); rcGr.addColorStop(0.65, '#4e7a28'); rcGr.addColorStop(0.90, '#789e3e'); rcGr.addColorStop(1.0, '#a6b860');
+      rcG.fillStyle = rcGr; rcG.fillRect(0, 0, 64, 128);
+      rcG.fillStyle = 'rgba(235, 248, 195, 0.48)'; rcG.fillRect(30, 0, 4, 128);
+      var reedTex = new THREE.CanvasTexture(rcC); reedTex.colorSpace = THREE.SRGBColorSpace;
+      var reedMat = new THREE.MeshStandardMaterial({ map: reedTex, vertexColors: true, roughness: 0.36, emissive: 0x0d1c06, emissiveIntensity: 0.24, side: THREE.DoubleSide });
+      var headGeo = new THREE.CylinderGeometry(0.008, 0.024, 0.24, 7);
+      var headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 });
+
+      var reedClumps = new Array(); var reedHeads = new Array();
+      var rxA = -14.5; var dzA = 0.45;
+      for (rxA = -14.5; rxA <= 14.5; rxA += 0.32) {
+        var szR = shoreZ5(rxA);
+        for (dzA = 0.45; dzA <= 7.8; dzA += 0.34) {
+          var zR = szR + dzA;
+          var rightIsl = Math.exp(-Math.pow((rxA - 5.2) / 3.8, 2.0) - Math.pow((zR - (szR + 3.8)) / 2.6, 2.0));
+          var leftIsl = Math.exp(-Math.pow((rxA + 8.8) / 2.6, 2.0) - Math.pow((zR - (szR + 2.2)) / 2.2, 2.0)) * 0.72;
+          var islPatch = Math.max(rightIsl, leftIsl);
+          if (islPatch < 0.28) continue;
+          var sdR = fHash(rxA * 3.1, zR * 2.7);
+          if (sdR < (0.68 - islPatch * 0.58)) continue;
+          var pxR = rxA + (fractJS(sdR * 13.0) - 0.5) * 0.18;
+          var pzR = zR + (fractJS(sdR * 19.0) - 0.5) * 0.18;
+          var scR = 0.82 + fractJS(sdR * 29.0) * 0.72;
+          reedClumps.push({ x: pxR, y: 0.0, z: pzR, sc: scR, rot: sdR * 6.283, seed: sdR });
+          if (fractJS(sdR * 41.0) > 0.58) {
+            var kR = fractJS(sdR * 73.0) > 0.45 ? 0 : 1;
+            reedHeads.push({ x: pxR + Math.cos(sdR * 6.28) * 0.05, y: scR * (kR === 1 ? 1.05 : 0.86), z: pzR + Math.sin(sdR * 6.28) * 0.05, sc: scR, kind: kR, seed: sdR });
+          }
+        }
+      }
+      var reedInst = new THREE.InstancedMesh(reedGeo, reedMat, Math.max(1, reedClumps.length));
+      var headInst = new THREE.InstancedMesh(headGeo, headMat, Math.max(1, reedHeads.length));
+
+      var lpC = document.createElement('canvas'); lpC.width = 128; lpC.height = 128;
+      var lpG = lpC.getContext('2d');
+      var lpGr = lpG.createRadialGradient(64, 64, 4, 64, 64, 62);
+      lpGr.addColorStop(0.0, '#629434'); lpGr.addColorStop(0.65, '#467424'); lpGr.addColorStop(0.90, '#36581c'); lpGr.addColorStop(1.0, '#5a3820');
+      lpG.fillStyle = lpGr; lpG.fillRect(0, 0, 128, 128);
+      var lpTex = new THREE.CanvasTexture(lpC); lpTex.colorSpace = THREE.SRGBColorSpace;
+      var lpPos = new Array(0, 0.001, 0); var lpNrm = new Array(0, 1, 0); var lpUvs = new Array(0.5, 0.5); var lpIdx = new Array();
+      for (i = 0; i <= 22; i++) {
+        var uL = i / 22; var angL = 0.22 + uL * (Math.PI * 2.0 - 0.44);
+        var radL = 0.17 + Math.sin(uL * Math.PI * 8.0) * 0.006;
+        lpPos.push(Math.cos(angL) * radL, 0.016, Math.sin(angL) * radL);
+        lpNrm.push(Math.cos(angL) * 0.22, 0.97, Math.sin(angL) * 0.22);
+        lpUvs.push(0.5 + Math.cos(angL) * 0.48, 0.5 + Math.sin(angL) * 0.48);
+        if (i < 22) lpIdx.push(0, i + 2, i + 1);
+      }
+      var lilyPadGeo = new THREE.BufferGeometry();
+      lilyPadGeo.setAttribute('position', new THREE.Float32BufferAttribute(lpPos, 3));
+      lilyPadGeo.setAttribute('normal', new THREE.Float32BufferAttribute(lpNrm, 3));
+      lilyPadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(lpUvs, 2));
+      lilyPadGeo.setIndex(lpIdx); lilyPadGeo.computeVertexNormals();
+      var lilyPadMat = new THREE.MeshStandardMaterial({ map: lpTex, color: 0xffffff, roughness: 0.22, metalness: 0.08, side: THREE.DoubleSide });
+
+      var flPos = new Array(); var flNrm = new Array(); var flIdx = new Array();
+      var flLayers = new Array({ count: 10, rBase: 0.015, rTip: 0.068, h: 0.032 }, { count: 8, rBase: 0.010, rTip: 0.048, h: 0.048 }, { count: 6, rBase: 0.005, rTip: 0.026, h: 0.056 });
+      var lI = 0; var pI = 0;
+      for (lI = 0; lI < flLayers.length; lI++) {
+        var ly = flLayers.at(lI);
+        for (pI = 0; pI < ly.count; pI++) {
+          var aF = (pI / ly.count) * Math.PI * 2.0 + lI * 0.45;
+          var caF = Math.cos(aF); var saF = Math.sin(aF); var sxF = -saF * 0.016; var szF = caF * 0.016;
+          var bFl = flPos.length / 3;
+          flPos.push(caF * ly.rBase, 0.005, saF * ly.rBase, caF * (ly.rBase + ly.rTip) * 0.5 + sxF, ly.h * 0.55, saF * (ly.rBase + ly.rTip) * 0.5 + szF, caF * (ly.rBase + ly.rTip) * 0.5 - sxF, ly.h * 0.55, saF * (ly.rBase + ly.rTip) * 0.5 - szF, caF * ly.rTip, ly.h, saF * ly.rTip);
+          flNrm.push(caF * 0.3, 0.9, saF * 0.3, caF * 0.3, 0.9, saF * 0.3, caF * 0.3, 0.9, saF * 0.3, caF * 0.3, 0.9, saF * 0.3);
+          flIdx.push(bFl, bFl + 1, bFl + 3, bFl, bFl + 3, bFl + 2);
+        }
+      }
+      var lilyFlowerGeo = new THREE.BufferGeometry();
+      lilyFlowerGeo.setAttribute('position', new THREE.Float32BufferAttribute(flPos, 3));
+      lilyFlowerGeo.setAttribute('normal', new THREE.Float32BufferAttribute(flNrm, 3));
+      lilyFlowerGeo.setIndex(flIdx); lilyFlowerGeo.computeVertexNormals();
+      var lilyFlowerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, emissive: 0x22181c, emissiveIntensity: 0.18, side: THREE.DoubleSide });
+
+      var lilyPads3D = new Array(); var lilyFlowers3D = new Array();
+      var lxP = -14.5; var lzP = 0.0;
+      for (lxP = -14.5; lxP <= 14.5; lxP += 0.34) {
+        var szP = shoreZ5(lxP); var fzP = farZ5(lxP);
+        for (lzP = szP + 1.2; lzP <= Math.min(38.0, fzP - 2.0); lzP += 0.36) {
+          if (Math.hypot((lxP + 8.6) / 5.8, (lzP - 38.5) / 4.4) < 1.05) continue;
+          var chCenter = Math.sin(lzP * 0.15 + 0.5) * 2.4 + Math.cos(lzP * 0.08) * 1.6;
+          var chGap = sStep(1.1, 3.8, Math.abs(lxP - chCenter));
+          var farOpen = 1.0 - sStep(18.0, 28.0, lzP) * 0.68;
+          var colny = ((0.5 + 0.5 * Math.sin(lxP * 0.28 + 1.1) * Math.cos(lzP * 0.24 - 0.6)) * 0.68 + (0.5 + 0.5 * Math.sin(lxP * 0.75 - lzP * 0.52)) * 0.32) * (0.28 + 0.72 * chGap) * farOpen;
+          var sdP = fHash(lxP * 5.7, lzP * 4.9);
+          if (colny > 0.28 && sdP > (1.0 - colny * 0.94)) {
+            var pxP = lxP + (fractJS(sdP * 17.0) - 0.5) * 0.22;
+            var pzP = lzP + (fractJS(sdP * 29.0) - 0.5) * 0.22;
+            var scP = 0.42 + fractJS(sdP * 43.0) * 0.52;
+            lilyPads3D.push({ x: pxP, z: pzP, sc: scP, rot: sdP * 6.283, seed: sdP });
+            if (fractJS(sdP * 83.0) > 0.91) lilyFlowers3D.push({ x: pxP, z: pzP, sc: scP * 0.85, seed: sdP });
+          }
+        }
+      }
+      var lilyPadInst = new THREE.InstancedMesh(lilyPadGeo, lilyPadMat, Math.max(1, lilyPads3D.length));
+      var lilyFlwInst = new THREE.InstancedMesh(lilyFlowerGeo, lilyFlowerMat, Math.max(1, lilyFlowers3D.length));
+
+      var bugCount = 26;
+      var bugMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+      var bugInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.085, 0.022), bugMat, bugCount);
+      var bugs = new Array();
+      for (i = 0; i < bugCount; i++) {
+        bugs.push({ cx: (Math.random() - 0.5) * 16.0, cz: 9.0 + Math.random() * 18.0, cy: 0.25 + Math.random() * 1.1, spd: 0.8 + Math.random() * 1.1, phase: Math.random() * 6.28 });
+      }
+      var driftCount = 240;
+      var driftMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+      var driftInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.065, 0.045), driftMat, driftCount);
+      var drifts = new Array();
+      for (i = 0; i < driftCount; i++) {
+        drifts.push({ x: (Math.random() - 0.5) * 32.0, y: Math.random() * 9.5, z: 6.5 + Math.random() * 38.0, spdY: 0.35 + Math.random() * 0.45, phase: Math.random() * 6.283, spin: 1.5 + Math.random() * 2.5, tintRnd: Math.random() });
+      }
+
+      root.add(trunkInst, branchSnowInst, broadInst, conifInst, conifSnowInst, pineTrunkInst, pinePadInst, pineSnowInst, willowTrunkInst, willowLeafInst, bushInst, rockInst, logInst, fernInst, reedInst, headInst, lilyPadInst, lilyFlwInst, bugInst, driftInst);
       this.spot5VegCache = {
-        root: root, broadInst: broadInst, broads: broads, conifSnowInst: conifSnowInst,
-        willowLeafInst: willowLeafInst, willowMat: willowMat, bushMat: bushMat, reedMat: reedMat
+        root: root, approxBedY: approxBedY, trees: trees, trunkInst: trunkInst, branchSnowInst: branchSnowInst,
+        broadInst: broadInst, broads: broads, conifInst: conifInst, conifs: conifs, conifSnowInst: conifSnowInst,
+        pinePadInst: pinePadInst, pinePadClusters: pinePadClusters, pineSnowInst: pineSnowInst,
+        willowTrunkInst: willowTrunkInst, willowLeafInst: willowLeafInst, willows: willows,
+        bushInst: bushInst, bushes: bushes, rockMat: rockMat, trunkMat: trunkMat, snowCapMat: snowCapMat,
+        fernInst: fernInst, ferns: ferns, reedInst: reedInst, reedClumps: reedClumps, headInst: headInst, reedHeads: reedHeads,
+        lilyPadInst: lilyPadInst, lilyPads3D: lilyPads3D, lilyFlwInst: lilyFlwInst, lilyFlowers3D: lilyFlowers3D,
+        bugInst: bugInst, bugMat: bugMat, bugs: bugs, driftInst: driftInst, driftMat: driftMat, drifts: drifts
       };
       this.vegGroup.add(root);
+    },
+
+    updateSpot5Environment: function(env) {
+      var c = this.spot5VegCache;
+      if (!c || !this.scene) return;
+      var s = Math.round(Number(env.season) || 0);
+      var tm = Number(env.timeMode) || 0.0;
+      var isFog = env.pureFog > 0.45;
+      var isStorm = env.thunder > 0.45;
+      var isRain = env.rain > 0.35;
+      var isSnow = env.snow > 0.45;
+      var weathSunK = isStorm ? 0.14 : (isRain ? 0.32 : (isFog ? 0.26 : (isSnow ? 0.42 : 1.0)));
+      var weathHemiK = isStorm ? 0.42 : (isRain ? 0.62 : (isFog ? 0.72 : (isSnow ? 0.85 : 1.0)));
+      if (tm > 2.5) {
+        this.sunLight.color.setHex(0x7898ce);
+        this.sunLight.intensity = 0.55 * weathSunK;
+        this.hemiLight.color.setHex(0x182c48);
+        this.hemiLight.groundColor.setHex(0x08141e);
+        this.hemiLight.intensity = 0.65 * weathHemiK;
+        if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0x0b131e : 0x060e1a); this.scene.fog.density = isFog ? 0.022 : 0.0018; }
+      } else if (tm > 1.5) {
+        this.sunLight.color.setHex(0xff8438);
+        this.sunLight.intensity = 2.85 * weathSunK;
+        this.hemiLight.color.setHex(0x6474a4);
+        this.hemiLight.groundColor.setHex(0x1e1610);
+        this.hemiLight.intensity = 1.15 * weathHemiK;
+        if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0x8e7c7e : 0x7e4e44); this.scene.fog.density = isFog ? 0.024 : 0.0020; }
+      } else if (tm > 0.5) {
+        this.sunLight.color.setHex(0xffbe72);
+        this.sunLight.intensity = 2.65 * weathSunK;
+        this.hemiLight.color.setHex(0x84aed8);
+        this.hemiLight.groundColor.setHex(0x1c3018);
+        this.hemiLight.intensity = 1.25 * weathHemiK;
+        if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0xa6b2bc : 0x8ea8be); this.scene.fog.density = isFog ? 0.024 : 0.0018; }
+      } else {
+        this.sunLight.color.setHex(s === 1 ? 0xfff6e4 : (s === 0 ? 0xfff0d8 : (s === 2 ? 0xffd69e : 0xe8f2ff)));
+        this.sunLight.intensity = (s === 1 ? 2.45 : 2.15) * weathSunK;
+        this.hemiLight.color.setHex(isStorm || isRain ? 0x4c5c6c : (s === 1 ? 0x6ca4d8 : 0x8cb8e0));
+        this.hemiLight.groundColor.setHex(s === 1 ? 0x081606 : (s === 2 ? 0x1c1006 : 0x12220c));
+        this.hemiLight.intensity = 0.42 * weathHemiK;
+        if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0xb4bec6 : (isStorm ? 0x38424e : 0x6492b4)); this.scene.fog.density = isFog ? 0.024 : (isStorm ? 0.011 : 0.00055); }
+      }
+      this.scene.environmentIntensity = tm > 2.5 ? 0.10 : (isStorm || isRain ? 0.22 : 0.24);
+      c.snowCapMat.color.setHex(tm > 2.5 ? 0x4a5c74 : (tm > 1.5 ? 0xffcaa8 : 0xf4f8ff));
     },
 
     applySpot5Season: function(season) {
@@ -4661,23 +5215,235 @@
       if (!c) return;
       var THREE = this.THREE;
       var s = Math.round(Number(season) || 0);
+      var dummy = new THREE.Object3D();
       var col = new THREE.Color();
+      var fractJS = function(v) { return v - Math.floor(v); };
       var i = 0;
+      c.trunkMat.color.setHex(s === 3 ? 0x5c646e : 0xd8d0c4);
+      c.rockMat.color.setHex(s === 3 ? 0xdbe6f2 : 0x4a5056);
+      c.branchSnowInst.visible = (s === 3);
+      c.conifSnowInst.visible = (s === 3);
+      c.pineSnowInst.visible = (s === 3);
+      c.broadInst.visible = (s !== 3);
+
       for (i = 0; i < c.broads.length; i++) {
         var br = c.broads.at(i);
-        if (s === 0 && br.isSakura) col.setHex(0xf2b7cb);
-        else if (s === 0) col.setHex(0x4b8735);
-        else if (s === 1) col.setHex(0x285e27);
-        else if (s === 2) col.setHex(br.sd > 0.55 ? 0xc2491b : 0xd99220);
-        else col.setHex(0x6b6058);
+        if (s === 0 && br.isSakura) {
+          var sTone = fractJS(br.seed * 19.3); var litK = 0.64 + br.shade * 0.24;
+          col.setRGB((0.92 - sTone * 0.10) * litK, (0.46 - sTone * 0.14) * litK, (0.62 - sTone * 0.12) * litK);
+        } else if (s === 0) {
+          var spG = fractJS(br.seed * 11.7);
+          col.setRGB((0.18 + spG * 0.14) * br.shade, (0.44 + spG * 0.18) * br.shade, (0.05 + spG * 0.04) * br.shade);
+        } else if (s === 2) {
+          var kSp = fractJS(Math.floor(br.seed * 10.0) * 0.37 + fractJS(br.seed * 3.1) * 0.25); var litA = 0.62 + br.shade * 0.32;
+          if (kSp < 0.38) col.setRGB(0.68 * litA, 0.04 * litA, 0.02 * litA);
+          else if (kSp < 0.70) col.setRGB(0.86 * litA, 0.18 * litA, 0.02 * litA);
+          else if (kSp < 0.90) col.setRGB(0.88 * litA, 0.52 * litA, 0.03 * litA);
+          else col.setRGB(0.42 * litA, 0.14 * litA, 0.03 * litA);
+        } else {
+          col.setRGB(0.06 * br.shade, 0.24 * br.shade, 0.04 * br.shade);
+        }
         c.broadInst.setColorAt(i, col);
       }
       if (c.broadInst.instanceColor) c.broadInst.instanceColor.needsUpdate = true;
-      c.broadInst.visible = (s !== 3);
-      c.conifSnowInst.visible = (s === 3);
-      c.willowMat.color.setHex(s === 2 ? 0x9b8e30 : (s === 3 ? 0x766c62 : 0x4b7d38));
-      c.bushMat.color.setHex(s === 2 ? 0x7e4d1e : (s === 3 ? 0x625a52 : 0x2f6129));
-      c.reedMat.color.setHex(s >= 2 ? 0x927840 : 0x4e7830);
+
+      for (i = 0; i < c.conifs.length; i++) {
+        var cf = c.conifs.at(i);
+        col.setRGB((s === 3 ? 0.10 : 0.03) * cf.shade, (s === 3 ? 0.22 : 0.15) * cf.shade, (s === 3 ? 0.16 : 0.06) * cf.shade);
+        c.conifInst.setColorAt(i, col);
+      }
+      if (c.conifInst.instanceColor) c.conifInst.instanceColor.needsUpdate = true;
+
+      for (i = 0; i < c.bushes.length; i++) {
+        var bs = c.bushes.at(i); var wScB = s === 3 ? 0.0001 : 1.0;
+        dummy.position.set(bs.x, bs.y + bs.sy * 0.42, -bs.z); dummy.rotation.set(0, bs.rot, 0);
+        dummy.scale.set(bs.sx * wScB, bs.sy * wScB, bs.sx * wScB); dummy.updateMatrix();
+        c.bushInst.setMatrixAt(i, dummy.matrix);
+        if (s === 0) col.setRGB(0.28, 0.52, 0.14);
+        else if (s === 2) col.setRGB(0.76, 0.28, 0.06);
+        else col.setRGB(0.14, 0.34, 0.09);
+        c.bushInst.setColorAt(i, col);
+      }
+      c.bushInst.instanceMatrix.needsUpdate = true;
+      if (c.bushInst.instanceColor) c.bushInst.instanceColor.needsUpdate = true;
+
+      for (i = 0; i < c.ferns.length; i++) {
+        var fn = c.ferns.at(i); var fSc = s === 3 ? 0.28 : fn.sc;
+        dummy.position.set(fn.x, fn.y, -fn.z); dummy.rotation.set(0, fn.rot, 0); dummy.scale.set(fSc, fSc, fSc); dummy.updateMatrix();
+        c.fernInst.setMatrixAt(i, dummy.matrix);
+        if (s === 0) col.setRGB(0.30, 0.56, 0.14);
+        else if (s === 2) col.setRGB(0.68, 0.44, 0.10);
+        else if (s === 3) col.setRGB(0.38, 0.28, 0.16);
+        else col.setRGB(0.16, 0.38, 0.10);
+        c.fernInst.setColorAt(i, col);
+      }
+      c.fernInst.instanceMatrix.needsUpdate = true;
+      if (c.fernInst.instanceColor) c.fernInst.instanceColor.needsUpdate = true;
+    },
+
+    updateSpot5Dynamic: function(env) {
+      var c = this.spot5VegCache;
+      if (!c) return;
+      var THREE = this.THREE;
+      var dummy = new THREE.Object3D();
+      var col = new THREE.Color();
+      var fractJS = function(v) { return v - Math.floor(v); };
+      var timeSec = env.timeSec;
+      var wNorm = clampNum(Math.abs(env.windX) / 16.0, 0.0, 1.0);
+      var s = Math.round(Number(env.season) || 0);
+      var tm = Number(env.timeMode) || 0.0;
+      var i = 0;
+
+      for (i = 0; i < c.willows.length; i++) {
+        var wl = c.willows.at(i); var wy = c.approxBedY(wl.x, wl.z) - 0.18;
+        var swayW = Math.sin(timeSec * (1.0 + wNorm * 1.1) + wl.seed * 5.0) * (0.015 + wNorm * 0.05);
+        dummy.position.set(wl.x, wy, -wl.z);
+        dummy.rotation.set(0.06, wl.seed * 6.28, wl.lean + swayW);
+        dummy.scale.set(wl.r * 0.36, wl.h, wl.r * 0.36);
+        dummy.updateMatrix();
+        c.willowTrunkInst.setMatrixAt(i, dummy.matrix);
+        col.setHex(s === 3 ? 0x7c8690 : 0x4a3928);
+        c.willowTrunkInst.setColorAt(i, col);
+        var winLSc = s === 3 ? 0.0001 : 1.0;
+        dummy.position.set(wl.x - wl.lean * wl.h * 0.45, wy + wl.h * 0.56, -wl.z);
+        dummy.scale.set(wl.r * 1.45 * winLSc, wl.h * 0.72 * winLSc, wl.r * 1.45 * winLSc);
+        dummy.updateMatrix();
+        c.willowLeafInst.setMatrixAt(i, dummy.matrix);
+        if (s === 0) col.setRGB(0.32, 0.58, 0.16);
+        else if (s === 2) col.setRGB(0.86, 0.62, 0.12);
+        else col.setRGB(0.18, 0.42, 0.12);
+        c.willowLeafInst.setColorAt(i, col);
+      }
+      c.willowTrunkInst.instanceMatrix.needsUpdate = true;
+      if (c.willowTrunkInst.instanceColor) c.willowTrunkInst.instanceColor.needsUpdate = true;
+      c.willowLeafInst.instanceMatrix.needsUpdate = true;
+      if (c.willowLeafInst.instanceColor) c.willowLeafInst.instanceColor.needsUpdate = true;
+
+      for (i = 0; i < c.pinePadClusters.length; i++) {
+        var pc = c.pinePadClusters.at(i);
+        var pSway = Math.sin(timeSec * (1.1 + wNorm * 1.2) + pc.seed * 3.1) * (0.02 + wNorm * 0.08);
+        dummy.position.set(pc.x + pSway, pc.y, -pc.z);
+        dummy.rotation.set(0, pc.rot, pSway * 0.25);
+        dummy.scale.set(pc.sx, pc.sy, pc.sx);
+        dummy.updateMatrix();
+        c.pinePadInst.setMatrixAt(i, dummy.matrix);
+        if (s === 3) c.pineSnowInst.setMatrixAt(i, dummy.matrix);
+        col.setRGB((s === 3 ? 0.06 : 0.03) * pc.shade, (s === 3 ? 0.18 : 0.15) * pc.shade, (s === 3 ? 0.10 : 0.06) * pc.shade);
+        c.pinePadInst.setColorAt(i, col);
+      }
+      c.pinePadInst.instanceMatrix.needsUpdate = true;
+      if (s === 3) c.pineSnowInst.instanceMatrix.needsUpdate = true;
+      if (c.pinePadInst.instanceColor) c.pinePadInst.instanceColor.needsUpdate = true;
+
+      for (i = 0; i < c.reedClumps.length; i++) {
+        var rc = c.reedClumps.at(i);
+        var waveR = Math.sin(timeSec * (1.35 + wNorm * 1.8) + rc.x * 0.85 + rc.z * 0.65);
+        var leanR = (0.03 + wNorm * 0.28) * (0.65 + 0.35 * waveR);
+        dummy.position.set(rc.x, rc.y, -rc.z);
+        dummy.rotation.set(leanR * 0.35, rc.rot, -leanR);
+        dummy.scale.set(rc.sc, rc.sc, rc.sc);
+        dummy.updateMatrix();
+        c.reedInst.setMatrixAt(i, dummy.matrix);
+        if (s === 3) col.setRGB(0.86, 0.90, 0.96);
+        else if (s === 2) col.setRGB(0.74, 0.54, 0.24);
+        else col.setRGB(0.75 + fractJS(rc.seed * 7.1) * 0.35, 0.85 + fractJS(rc.seed * 11.3) * 0.25, 0.68);
+        c.reedInst.setColorAt(i, col);
+      }
+      c.reedInst.instanceMatrix.needsUpdate = true;
+      if (c.reedInst.instanceColor) c.reedInst.instanceColor.needsUpdate = true;
+
+      for (i = 0; i < c.reedHeads.length; i++) {
+        var rh = c.reedHeads.at(i);
+        var waveH = Math.sin(timeSec * (1.35 + wNorm * 1.8) + rh.x * 0.85 + rh.z * 0.65);
+        var leanH = (0.03 + wNorm * 0.28) * (0.65 + 0.35 * waveH);
+        dummy.position.set(rh.x + leanH * rh.y, rh.y, -rh.z - leanH * 0.3 * rh.y);
+        dummy.rotation.set(leanH * 0.35, rh.seed * 6.28, -leanH);
+        if (rh.kind === 0) { dummy.scale.set(rh.sc * 0.85, rh.sc * 0.72, rh.sc * 0.85); col.setHex(0x3f2312); }
+        else { dummy.scale.set(rh.sc * 0.65, rh.sc * 1.25, rh.sc * 0.65); col.setHex(s >= 2 ? 0xdcd0b8 : 0xa8a47c); }
+        dummy.updateMatrix(); c.headInst.setMatrixAt(i, dummy.matrix); c.headInst.setColorAt(i, col);
+      }
+      c.headInst.instanceMatrix.needsUpdate = true;
+      if (c.headInst.instanceColor) c.headInst.instanceColor.needsUpdate = true;
+
+      c.lilyPadInst.visible = (s !== 3);
+      if (s !== 3) {
+        for (i = 0; i < c.lilyPads3D.length; i++) {
+          var lp = c.lilyPads3D.at(i);
+          var wyP = Math.sin(lp.z * 0.65 - timeSec * 1.15) * 0.008 * Math.min(1.5, 0.25 + wNorm * 0.5);
+          var bobX = Math.sin(timeSec * (1.2 + wNorm * 1.4) + lp.seed * 19.0) * (0.015 + wNorm * 0.045);
+          var bobZ = Math.cos(timeSec * (1.0 + wNorm * 1.2) + lp.seed * 13.0) * (0.015 + wNorm * 0.045);
+          dummy.position.set(lp.x + bobX, wyP + 0.004, -(lp.z + bobZ));
+          dummy.rotation.set(Math.sin(timeSec * 1.5 + lp.seed * 9.0) * 0.04 * (0.3 + wNorm), lp.rot + Math.sin(timeSec * 0.7 + lp.seed * 5.0) * 0.12, Math.cos(timeSec * 1.4 + lp.seed * 7.0) * 0.04 * (0.3 + wNorm));
+          dummy.scale.set(lp.sc, lp.sc, lp.sc); dummy.updateMatrix(); c.lilyPadInst.setMatrixAt(i, dummy.matrix);
+          if (s === 2) col.setRGB(0.28, 0.22, 0.09);
+          else col.setRGB(0.07 + fractJS(lp.seed * 11.0) * 0.09, 0.19 + fractJS(lp.seed * 17.0) * 0.11, 0.05);
+          c.lilyPadInst.setColorAt(i, col);
+        }
+        c.lilyPadInst.instanceMatrix.needsUpdate = true;
+        if (c.lilyPadInst.instanceColor) c.lilyPadInst.instanceColor.needsUpdate = true;
+      }
+
+      var showFlw = (s < 2 && tm <= 2.5);
+      c.lilyFlwInst.visible = showFlw;
+      if (showFlw) {
+        for (i = 0; i < c.lilyFlowers3D.length; i++) {
+          var lf = c.lilyFlowers3D.at(i);
+          var wyF = Math.sin(lf.z * 0.65 - timeSec * 1.15) * 0.008 * Math.min(1.5, 0.25 + wNorm * 0.5);
+          var bobXF = Math.sin(timeSec * (1.2 + wNorm * 1.4) + lf.seed * 19.0) * (0.015 + wNorm * 0.045);
+          var bobZF = Math.cos(timeSec * (1.0 + wNorm * 1.2) + lf.seed * 13.0) * (0.015 + wNorm * 0.045);
+          dummy.position.set(lf.x + bobXF, wyF + 0.036, -(lf.z + bobZF));
+          dummy.rotation.set(0, lf.seed * 6.28, 0);
+          dummy.scale.set(lf.sc, lf.sc, lf.sc); dummy.updateMatrix(); c.lilyFlwInst.setMatrixAt(i, dummy.matrix);
+          col.setHex(s === 0 ? 0xf9a8d4 : 0xfff8f6); c.lilyFlwInst.setColorAt(i, col);
+        }
+        c.lilyFlwInst.instanceMatrix.needsUpdate = true;
+        if (c.lilyFlwInst.instanceColor) c.lilyFlwInst.instanceColor.needsUpdate = true;
+      }
+
+      c.bugInst.visible = (s !== 3);
+      if (s !== 3) {
+        var isNightBug = (tm > 2.5);
+        c.bugMat.opacity = isNightBug ? 0.95 : 0.78;
+        for (i = 0; i < c.bugs.length; i++) {
+          var bg = c.bugs.at(i);
+          var bx = bg.cx + Math.sin(timeSec * bg.spd + bg.phase) * 2.4 + Math.cos(timeSec * 0.45 + i) * 1.1;
+          var bz = bg.cz + Math.cos(timeSec * bg.spd * 0.85 + bg.phase) * 1.8;
+          var by = bg.cy + Math.sin(timeSec * 2.4 + bg.phase * 2.0) * 0.24;
+          dummy.position.set(bx, by, -bz);
+          dummy.rotation.set(0, Math.atan2(Math.cos(timeSec * bg.spd + bg.phase), Math.sin(timeSec * bg.spd * 0.85 + bg.phase)), Math.sin(timeSec * 28.0 + i) * 0.35);
+          var bSc = isNightBug ? (0.45 + 0.35 * Math.sin(timeSec * 3.2 + i * 2.7)) : 1.0;
+          dummy.scale.set(bSc, bSc, bSc); dummy.updateMatrix(); c.bugInst.setMatrixAt(i, dummy.matrix);
+          if (isNightBug) col.setRGB(1.6, 2.2, 0.55);
+          else col.setHex(i % 3 === 0 ? 0x0ea5e9 : 0x65a30d);
+          c.bugInst.setColorAt(i, col);
+        }
+        c.bugInst.instanceMatrix.needsUpdate = true;
+        if (c.bugInst.instanceColor) c.bugInst.instanceColor.needsUpdate = true;
+      }
+
+      var hasDrifts = (s === 0 || s === 2);
+      c.driftInst.visible = hasDrifts;
+      if (hasDrifts) {
+        c.driftMat.opacity = tm > 2.5 ? 0.35 : 0.90;
+        var wSignD = env.windX < 0 ? -1.0 : 1.0;
+        for (i = 0; i < c.drifts.length; i++) {
+          var dr = c.drifts.at(i);
+          var fallY = 9.5 - ((dr.y + timeSec * dr.spdY) % 9.5);
+          var flutterX = Math.sin(timeSec * dr.spin + dr.phase) * 0.65 + timeSec * wSignD * (0.25 + wNorm * 1.45);
+          var dxD = ((dr.x + flutterX + 16.0) % 32.0 + 32.0) % 32.0 - 16.0;
+          var dzD = 10.5 + ((dr.z + Math.cos(timeSec * (dr.spin * 0.8) + dr.phase) * 0.55) % 34.0);
+          dummy.position.set(dxD, fallY, -dzD);
+          dummy.rotation.set(timeSec * dr.spin * 1.4, dr.phase + timeSec * 1.2, Math.sin(timeSec * dr.spin + dr.phase) * 1.1);
+          var scD = s === 0 ? 0.52 : 0.85;
+          dummy.scale.set(scD, scD, scD);
+          if (s === 0) col.setRGB(0.98, 0.76 + dr.tintRnd * 0.16, 0.84 + dr.tintRnd * 0.12);
+          else col.setHSL(0.015 + dr.tintRnd * 0.085, 0.86, 0.36 + dr.tintRnd * 0.16);
+          c.driftInst.setColorAt(i, col);
+          dummy.updateMatrix(); c.driftInst.setMatrixAt(i, dummy.matrix);
+        }
+        c.driftInst.instanceMatrix.needsUpdate = true;
+        if (c.driftInst.instanceColor) c.driftInst.instanceColor.needsUpdate = true;
+      }
     },
 
     createSpot8CedarTex512: function() {
@@ -5346,11 +6112,15 @@
       gpu.canvas = canvas;
     }
 
+    var uaGpu = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    var isTouchMacGpu = (/Macintosh/i.test(uaGpu) && Number(navigator.maxTouchPoints) > 1);
+    var isMobileOrTabletGpu = /Android|iPhone|iPad|iPod|Mobile/i.test(uaGpu) || isTouchMacGpu || (window.innerWidth < 820);
     var cssW = (params.cssW > 15) ? params.cssW : (canvas.clientWidth || 420);
     var cssH = (params.cssH > 15) ? params.cssH : (canvas.clientHeight || 270);
-    var targetW = Math.max(1, Math.round(cssW * 0.85));
-    var targetH = Math.max(1, Math.round(cssH * 0.85));
-    var maxPixels = 848 * 480;
+    var scaleFactorGpu = isMobileOrTabletGpu ? 0.72 : 0.85;
+    var targetW = Math.max(1, Math.round(cssW * scaleFactorGpu));
+    var targetH = Math.max(1, Math.round(cssH * scaleFactorGpu));
+    var maxPixels = isMobileOrTabletGpu ? (640 * 360) : (848 * 480);
     if (targetW * targetH > maxPixels) {
       var fitScale = Math.sqrt(maxPixels / (targetW * targetH));
       targetW = Math.max(1, Math.round(targetW * fitScale));
@@ -5376,8 +6146,8 @@
     var env = bakeMgr.computeEnvState(params, targetW, targetH);
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
-    // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード & 30fps間引き(2フレームに1回、切替初回は即時)
-    var useThree = Boolean(env.preset && env.preset.useThreeLayer);
+    // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード & 30fps間引き(モバイル・タブレット時は強制オフで省メモリ保護)
+    var useThree = Boolean(env.preset && env.preset.useThreeLayer && !isMobileOrTabletGpu);
     var threeRendered = false;
     if (useThree) {
       if (!threeLayer.started && !threeLayer.failed) {
