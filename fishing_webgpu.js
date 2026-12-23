@@ -3709,7 +3709,8 @@
       'let tAlpha = clamp(tS.a, 0.0, 1.0);' +
       // SPOT 5 は原本Three.js側AgX(露出0.88)の階調へ一致させる補正カーブ (木・水草の黒つぶれ防止)
       'let isBrookOv = (abs(u.u_spotIdx - 5.0) < 0.2);' +
-      'let tLift = pow(max(tS.rgb, vec3<f32>(0.0)), vec3<f32>(select(0.92, 0.697, isBrookOv))) * pow(max(1e-4, tAlpha), select(0.12, 0.30, isBrookOv)) * select(1.28, 2.15, isBrookOv);' +
+      'let isAbyssOv = (u.u_spotParams[2].w > 0.5);' + // SPOT 8 (PC・原本の木): 原本 sampleMergedHDR の階調
+      'let tLift = pow(max(tS.rgb, vec3<f32>(0.0)), vec3<f32>(select(select(0.92, 0.82, isAbyssOv), 0.697, isBrookOv))) * pow(max(1e-4, tAlpha), select(select(0.12, 0.18, isAbyssOv), 0.30, isBrookOv)) * select(select(1.28, 2.35, isAbyssOv), 2.15, isBrookOv);' +
       'var col = bgSample.rgb * (1.0 - tAlpha) + tLift;' +
       // 共通カメラ・ライト情報 (JS事前ベイク値)
       'let fovScale = u.u_camPosFov.w;' +
@@ -4232,8 +4233,8 @@
         var tCanvas = document.createElement('canvas');
         tCanvas.width = 16;
         tCanvas.height = 16;
-        var renderer = gpu.isApple ? iosVeg.makeStub(THREE) : new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: !this.isLiteMobile || gpu.activeSpotKey === 5 });
-        if (!gpu.isApple) await renderer.init();
+        var renderer = gpu.ownVeg ? iosVeg.makeStub(THREE) : new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: !this.isLiteMobile || gpu.activeSpotKey === 5 });
+        if (!gpu.ownVeg) await renderer.init();
         var layerSelf = this;
         var baseLost = renderer.onDeviceLost;
         renderer.onDeviceLost = function(info) {
@@ -4370,6 +4371,7 @@
     rebuildForSpot: function(spotIdx) {
       var sk = clampNum(Math.round(Number(spotIdx) || 0), 0, 10);
       if (!this.ready || this.activeSpot === sk) return;
+      if (this.activeSpot === 8 && !gpu.ownVeg) iosReal.lightOff(this);
       this.activeSpot = sk;
       var THREE = this.THREE;
       var preset = getPreset(sk);
@@ -4544,7 +4546,7 @@
           this.applySpot8Season(env.season);
           this.spot8LastSeason = env.season;
         }
-        this.updateSpot8Spray(env.timeSec, env.waveAmp, env.timeMode);
+        this.updateSpot8Spray(env.timeSec, env.waveAmp, env.timeMode, env.windX);
       }
       iosReal.step(this, env);
 
@@ -4835,7 +4837,7 @@
     // 遠景樹木を種類×4方向のアトラスへ1回だけ描画し、板ポリゴン(インポスター)化する
     bakeSpot5Atlas: function(types) {
       var THREE = this.THREE;
-      if (gpu.isApple) return iosVeg.bakeAtlas(THREE, types, 256, 4);
+      if (gpu.ownVeg) return iosVeg.bakeAtlas(THREE, types, gpu.isApple ? 256 : 128, 4);
       var px = this.isLiteMobile ? 128 : 256;
       var views = 4;
       // WebGPU仕様: MSAA(samples)とミップマップは併用不可。samplesは指定しないこと
@@ -5120,7 +5122,7 @@
       var trunkItems = new Array();
       for (i = 0; i < trees.length; i++) {
         var trI = trees.at(i);
-        trunkItems.push({ x: trI.x, y: trI.y, z: trI.z, sx: trI.r * 0.26 * (gpu.isApple ? 8.0 : 1.0), sy: trI.h * 0.64, seed: trI.seed, isConifer: trI.isConifer });
+        trunkItems.push({ x: trI.x, y: trI.y, z: trI.z, sx: trI.r * 0.26 * (gpu.ownVeg ? 8.0 : 1.0), sy: trI.h * 0.64, seed: trI.seed, isConifer: trI.isConifer });
       }
       var trunkCards = this.makeSpot5Cards(root, atlas5, 0, trunkItems, trunkCardMat, -0.30);
       var broadCards = this.makeSpot5Cards(root, atlas5, 1, broads, leafCardMat, 0.0);
@@ -6002,27 +6004,49 @@
       broadInst.instanceMatrix.needsUpdate = true;
       underInst.instanceMatrix.needsUpdate = true;
 
-      // 岩飛沫パーティクル (1800 -> 450個・粒子サイズ1.4倍補正)
-      var sprayCount = 450;
+      // 岩飛沫パーティクル (原本の丸い水滴・放物線運動。モバイルは900個)
+      var dc = document.createElement('canvas'); dc.width = 64; dc.height = 64;
+      var dg = dc.getContext('2d'); dg.clearRect(0, 0, 64, 64);
+      var dr = dg.createRadialGradient(32, 32, 0.5, 32, 32, 22);
+      dr.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)'); dr.addColorStop(0.35, 'rgba(235, 248, 255, 0.85)'); dr.addColorStop(0.75, 'rgba(200, 232, 248, 0.22)'); dr.addColorStop(1.0, 'rgba(180, 220, 240, 0.0)');
+      dg.fillStyle = dr; dg.fillRect(0, 0, 64, 64);
+      var dropTex = new THREE.CanvasTexture(dc); dropTex.colorSpace = THREE.SRGBColorSpace;
+      sprayMat = new THREE.MeshBasicMaterial({ map: dropTex, color: 0xffffff, transparent: true, opacity: 0.90, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      if (!gpu.ownVeg) sprayMat.blending = THREE.AdditiveBlending;
+      sprayGeo = new THREE.PlaneGeometry(1, 1);
+      var sprayCount = this.isLiteMobile ? 900 : 1800;
       var sprayInst = new THREE.InstancedMesh(sprayGeo, sprayMat, sprayCount);
-      sprayInst.frustumCulled = false;
-      var sprayData = new Array();
-      for (i = 0; i < sprayCount; i++) {
-        var bPick = boulders.at(i % boulders.length);
-        sprayData.push({
-          bx: bPick.x, bz: bPick.z - bPick.rz * 0.72,
-          ox: (fHash(i, 1.3) - 0.5) * bPick.rx * 1.8,
-          phase: fHash(i, 4.7),
-          spd: 0.45 + fHash(i, 8.9) * 0.55,
-          sc: (0.75 + fHash(i, 11.2) * 0.85) * 1.4
-        });
+      sprayInst.frustumCulled = false; sprayInst.renderOrder = 2; sprayInst.userData.soft = true;
+      var rockD = function(x, y, z) {
+        var d = 99.0; var k = 0;
+        for (k = 0; k < boulders.length; k++) { var bo = boulders.at(k); d = Math.min(d, (Math.hypot((x - bo.x) / bo.rx, (y - bo.y) / bo.ry, (z - bo.z) / bo.rz) - 1.08) * Math.min(bo.rx, bo.ry, bo.rz) * 0.74); }
+        return d;
+      };
+      var contacts = new Array(); var scan = new Array(new Array(-6.8, 16.2, 4.2, 3.6), new Array(10.8, 22.2, 5.5, 4.6), new Array(-8.2, 37.5, 5.8, 4.8)); var gx = 0; var gz = 0;
+      for (i = 0; i < scan.length; i++) {
+        var sr = scan.at(i);
+        for (gz = sr.at(1) - sr.at(3); gz <= sr.at(1) + sr.at(3); gz += 0.22) for (gx = sr.at(0) - sr.at(2); gx <= sr.at(0) + sr.at(2); gx += 0.22) {
+          var d0 = rockD(gx, 0.05, gz); if (d0 <= -0.18 || d0 >= 0.22) continue;
+          var nx = rockD(gx + 0.15, 0.05, gz) - rockD(gx - 0.15, 0.05, gz); var nz = rockD(gx, 0.05, gz + 0.15) - rockD(gx, 0.05, gz - 0.15); var nl = Math.hypot(nx, nz) || 1.0;
+          contacts.push({ x: gx, z: gz, nx: nx / nl, nz: nz / nl, power: Math.max(0.15, (-nz / nl) * 0.85 + 0.25) });
+        }
       }
+      var respawn = function(p, first) {
+        var pt = contacts.at(Math.floor(Math.random() * contacts.length)); var spd = (0.65 + Math.random() * 1.45) * pt.power;
+        p.x = pt.x + (Math.random() - 0.5) * 0.22; p.z = pt.z + (Math.random() - 0.5) * 0.22; p.y = 0.02 + Math.random() * 0.08;
+        p.vx = pt.nx * spd + (Math.random() - 0.5) * 0.55; p.vy = (1.1 + Math.random() * 2.1) * Math.sqrt(pt.power); p.vz = pt.nz * spd * 0.6 + 0.45 + (Math.random() - 0.5) * 0.45;
+        p.life = 0.28 + Math.random() * 0.34; p.age = first ? Math.random() * p.life : 0.0;
+        p.size = 0.014 + Math.pow(Math.random(), 2.2) * 0.032; p.rot = Math.random() * 6.283; p.glint = 0.72 + Math.random() * 0.45;
+        return p;
+      };
+      var sprayData = new Array(); var white8 = new THREE.Color(0xffffff);
+      for (i = 0; i < sprayCount; i++) { sprayData.push(respawn({}, true)); sprayInst.setColorAt(i, white8); }
 
       root.add(trunkInst, conifInst, conifSnowInst, broadInst, underInst, sprayInst);
       this.spot8VegCache = {
         root: root, conifMat: conifMat, conifSnowInst: conifSnowInst,
         broadInst: broadInst, broads: broads, underMat: underMat,
-        sprayInst: sprayInst, sprayMat: sprayMat, sprayData: sprayData
+        sprayInst: sprayInst, sprayMat: sprayMat, sprayData: sprayData, sprayRespawn: respawn, sprayRock: rockD, sprayTime: -1
       };
       this.vegGroup.add(root);
     },
@@ -6049,28 +6073,31 @@
       if (c.broadInst.instanceColor) c.broadInst.instanceColor.needsUpdate = true;
     },
 
-    updateSpot8Spray: function(timeSec, waveAmp, timeMode) {
+    updateSpot8Spray: function(timeSec, waveAmp, timeMode, windX) {
       var c = this.spot8VegCache;
       if (!c) return;
-      var THREE = this.THREE;
-      var dummy = new THREE.Object3D();
-      var ampBoost = clampNum(0.7 + waveAmp * 0.45, 0.7, 1.8);
-      c.sprayMat.opacity = timeMode > 2.5 ? 0.16 : 0.42;
-      var i = 0;
+      var THREE = this.THREE; var dummy = new THREE.Object3D(); var col = new THREE.Color(); var i = 0;
+      var dt = c.sprayTime < 0 ? 0.016 : clampNum(timeSec - c.sprayTime, 0.0, 0.05); c.sprayTime = timeSec;
+      var surge = 1.0 + Math.min(0.75, waveAmp * 0.32); var lum = timeMode > 2.5 ? 0.26 : (timeMode > 1.5 ? 0.85 : 1.08);
       for (i = 0; i < c.sprayData.length; i++) {
-        var sd = c.sprayData.at(i);
-        var age = (sd.phase + timeSec * sd.spd * ampBoost) % 1.0;
-        var y = Math.sin(age * Math.PI) * (0.95 + ampBoost * 0.65);
-        var x = sd.bx + sd.ox + Math.sin(age * 4.2 + sd.phase * 12.0) * 0.45;
-        var z = sd.bz + age * 1.4;
-        var s = sd.sc * (1.0 - age * 0.45);
-        dummy.position.set(x, y, -z);
-        dummy.scale.set(s, s, 1.0);
-        dummy.quaternion.copy(this.camera.quaternion);
+        var p = c.sprayData.at(i);
+        p.age += dt * surge;
+        if (p.age >= p.life || p.y < -0.02) c.sprayRespawn(p, false);
+        p.vy -= 8.8 * dt; p.vx += windX * 0.02 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt * surge;
+        var env = Math.sin(clampNum(p.age / p.life, 0.0, 1.0) * Math.PI);
+        var sc = c.sprayRock(p.x, p.y, p.z) < -0.12 ? 0.0001 : p.size * (0.5 + 0.7 * env) * (0.85 + waveAmp * 0.22);
+        dummy.position.set(p.x, p.y, -p.z);
+        dummy.quaternion.copy(this.camera.quaternion); dummy.rotateZ(p.rot);
+        dummy.scale.set(sc, sc * (1.0 + Math.min(1.8, Math.abs(p.vy) * 0.45)), 1.0);
         dummy.updateMatrix();
         c.sprayInst.setMatrixAt(i, dummy.matrix);
+        var b = lum * p.glint * env;
+        if (timeMode > 2.5) col.setRGB(b * 0.55, b * 0.72, b); else if (timeMode > 1.5) col.setRGB(b * 1.05, b * 0.74, b * 0.56); else col.setRGB(b * 0.94, b * 0.98, b * 1.05);
+        c.sprayInst.setColorAt(i, col);
       }
       c.sprayInst.instanceMatrix.needsUpdate = true;
+      c.sprayInst.instanceColor.needsUpdate = true;
     },
 
     dispose: function() {
@@ -6474,20 +6501,27 @@
     build: function(list) {
       this.release(this.dev === gpu.device);
       var dev = gpu.device; this.dev = dev;
-      var layers = new Array(); var i = 0; var vN = 0; var iN = 0; var nI = 0;
+      var layers = new Array(); var i = 0; var vN = 0; var iN = 0; var nI = 0; var seen = new Map();
       for (i = 0; i < list.length; i++) {
         var me = list.at(i); var geo = me.geometry; var cnt = geo.attributes.position.count; var idx = geo.index ? geo.index.count : cnt;
         var map = me.material.map; var lay = -1;
         if (map && map.name !== 'iosAtlas') { lay = layers.indexOf(map); if (lay < 0) { lay = layers.length; layers.push(map); } }
-        this.draws.push({ mesh: me, base: vN, firstIndex: iN, idx: idx, first: nI, count: me.count, mat: i, layer: lay, blend: Boolean(threeLayer.activeSpot !== 5 && me.material.transparent), posVer: 0, matVer: -1, colVer: -1 });
-        vN += cnt; iN += idx; nI += me.count;
+        var same = me.userData.real ? seen.get(geo) : null;
+        this.draws.push({ mesh: me, dup: Boolean(same), base: same ? same.base : vN, firstIndex: same ? same.firstIndex : iN, idx: idx, first: nI, count: me.count, mat: i, layer: lay, blend: Boolean(threeLayer.activeSpot !== 5 && me.material.transparent), posVer: 0, matVer: -1, colVer: -1 });
+        nI += me.count;
+        if (same) continue;
+        seen.set(geo, { base: vN, firstIndex: iN });
+        vN += cnt; iN += idx;
       }
       var vd = new Float32Array(vN * 11); var id = new Uint32Array(iN); var k = 0;
       for (i = 0; i < this.draws.length; i++) {
         var d = this.draws.at(i);
+        if (d.dup) { d.posVer = d.mesh.geometry.attributes.position.version; continue; }
         this.writeVerts(d, vd, d.base * 11);
         var gi = d.mesh.geometry.index;
-        for (k = 0; k < d.idx; k++) id[d.firstIndex + k] = gi ? gi.array[k] : k;
+        var nv = d.mesh.geometry.attributes.position.count; var broken = 0;
+        for (k = 0; k < d.idx; k++) { var iv = gi ? gi.array[k] : k; if (!(iv < nv)) { iv = 0; broken++; } id[d.firstIndex + k] = iv; }
+        if (broken > 0) iosDiag('部品番号の範囲外 ' + i, broken + ' / ' + d.idx);
       }
       var U = GPUBufferUsage;
       this.vbuf = dev.createBuffer({ label: 'iosVegV', size: vd.byteLength, usage: U.VERTEX | U.COPY_DST });
@@ -6548,7 +6582,47 @@
       });
     },
 
-    drawn: false,
+    drawn: false, probeNext: 0, probeCount: 0, probeBad: 0, probeSpot: -1, probing: false,
+    // 植物が実際に写っているかを数回だけ読み戻して確かめる。写っていなければ標準シェーダーへ切り替え、状況を画面に出す
+    probe: function(layer) {
+      var spot = layer.activeSpot; var now = performance.now(); var self = this; var i = 0; var k = 0;
+      if (this.probeSpot !== spot) { this.probeSpot = spot; this.probeCount = 0; this.probeBad = 0; this.probeNext = now + 1200; }
+      if (this.probing || this.probeCount >= 6 || now < this.probeNext || !iosReal.handles(spot)) return;
+      var F = this.uData; var I = this.instData; var seenTree = 0; var total = 0;
+      for (i = 0; i < this.draws.length; i++) {
+        var d = this.draws.at(i); if (!d.mesh.userData.real || d.mesh.userData.real.kind !== 2) continue;
+        for (k = 0; k < d.count; k++) {
+          var o = (d.first + k) * 16; var x = I[o + 3]; var y = I[o + 7] + 5.0; var z = I[o + 11]; total++;
+          var w = F[3] * x + F[7] * y + F[11] * z + F[15]; if (w < 1.0) continue;
+          if (Math.abs(F[0] * x + F[4] * y + F[8] * z + F[12]) < w && Math.abs(F[1] * x + F[5] * y + F[9] * z + F[13]) < w) seenTree++;
+        }
+      }
+      if (seenTree < 5) return;
+      this.probing = true; var dev = this.dev; var W = gpu.thW; var H = gpu.thH; var bpr = Math.ceil(W * 4 / 256) * 256; var ROWS = 14;
+      try {
+        var buf = dev.createBuffer({ label: 'iosVegProbe', size: bpr * ROWS, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        var enc = dev.createCommandEncoder({ label: 'iosVegProbe' });
+        for (i = 0; i < ROWS; i++) enc.copyTextureToBuffer({ texture: gpu.threeTex, origin: { x: 0, y: Math.floor(H * (0.12 + 0.70 * i / ROWS)), z: 0 } }, { buffer: buf, offset: bpr * i, bytesPerRow: bpr, rowsPerImage: 1 }, { width: W, height: 1, depthOrArrayLayers: 1 });
+        dev.queue.submit(new Array(enc.finish()));
+        buf.mapAsync(GPUMapMode.READ).then(function() {
+          var a = new Uint8Array(buf.getMappedRange()); var hit = 0; var r = 0; var c = 0;
+          for (r = 0; r < ROWS; r++) for (c = 0; c < W; c++) if (a[r * bpr + c * 4 + 3] > 215) hit++;
+          buf.unmap(); buf.destroy(); self.probing = false;
+          if (self.dev !== dev || layer.activeSpot !== spot) return;
+          self.judge(spot, hit / (W * ROWS), seenTree, total);
+        }).catch(function() { self.probing = false; self.probeCount = 99; });
+      } catch (e) { this.probing = false; this.probeCount = 99; }
+    },
+    judge: function(spot, ratio, seenTree, total) {
+      this.probeCount++; var now = performance.now();
+      if (ratio > 0.004) { this.probeBad = 0; this.probeNext = now + (this.probeCount < 3 ? 2500 : 12000); return; }
+      this.probeBad++; this.probeNext = now + 400;
+      if (this.probeBad < 2) return;
+      this.probeBad = 0; this.probeNext = now + 1500;
+      var st = '画面内の木 ' + seenTree + '/' + total + '本 / 写った割合 ' + (ratio * 100).toFixed(2) + '% / 描画数 ' + this.draws.length + ' / 画質 ' + iosQ.get().name + ' / ' + gpu.thW + 'x' + gpu.thH;
+      if (!iosReal.failed) { iosReal.failed = true; iosDiag('写実描画で植物が写らないため標準描画へ切替 SPOT ' + spot, st); }
+      else { this.probeCount = 99; iosDiag('標準描画でも植物が写りません SPOT ' + spot, st); }
+    },
     draw: function(layer, camera) {
       this.drawn = false;
       if (this.failed || !gpu.device || !gpu.threeView) return;
@@ -6586,7 +6660,7 @@
       put(36, fg.color.r, fg.color.g, fg.color.b, fg.density);
       for (i = 0; i < this.draws.length; i++) {
         var dm = this.draws.at(i); var m = dm.mesh.material; var o = 40 + dm.mat * 12; var ei = m.emissiveIntensity || 0;
-        var isFish = m.map === layer.fishTex || (m.map && layer.fishTex && m.map.image === layer.fishTex.image);
+        var isFish = m.map === layer.fishTex || (m.map && layer.fishTex && m.map.image === layer.fishTex.image) || Boolean(dm.mesh.userData.soft);
         put(o, m.color.r, m.color.g, m.color.b, m.colorWrite === false ? 0 : (m.transparent ? m.opacity : 1));
         put(o + 4, m.emissive ? m.emissive.r * ei : 0, m.emissive ? m.emissive.g * ei : 0, m.emissive ? m.emissive.b * ei : 0, isFish ? 0.02 : (m.alphaTest || 0) - 0.001);
         put(o + 8, dm.layer, (m.map && m.map.name === 'iosAtlas') ? 1 : 0, m.isMeshBasicMaterial ? 1 : 0, isFish ? 1 : 0);
@@ -6622,6 +6696,7 @@
       pass.end();
       q.submit(new Array(enc.finish()));
       this.drawn = true;
+      this.probe(layer);
     }
   };
 
@@ -6685,6 +6760,7 @@
       'let dx = dpdx(i.uv); let dy = dpdy(i.uv);' +
       'let px = dpdx(i.wpos); let py = dpdy(i.wpos);' +
       'let m = f.mats[i.mi]; let kind = m.prm.y; let lay = i32(max(m.prm.x, 0.0));' +
+      'let t = textureSample(t_arr, s_tex, i.uv, lay);' +
       'let v = f.cam.xyz - i.wpos; let dist = max(length(v), 0.001); let vd = v / dist;' +
       'let day = f.wind.y;' +
       'if (kind > 3.5) {' + // 見えない地形・岩: 奥行きと木の影だけを背景へ重ねる
@@ -6692,7 +6768,6 @@
         'if (above <= 0.0) { return vec4<f32>(0.0); }' +
         'return vec4<f32>(0.0, 0.0, 0.0, (1.0 - sunVis(i.wpos, 0.18)) * day * above * exp(-dist * 0.010));' +
       '}' +
-      'let t = textureSampleGrad(t_arr, s_tex, i.uv, lay, dx, dy);' +
       'let lod = max(0.0, 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)) * 262144.0, 0.000001)));' +
       'if (kind != 2.0 && t.a * (1.0 + lod * 0.24) <= m.emis.w) { discard; }' + // 遠くでも葉が痩せない補正
       'var alb = t.rgb * i.col * m.color.rgb * (0.86 + 0.28 * mottle(i.wpos * 0.6));' +
@@ -6702,7 +6777,7 @@
       'var c = vec3<f32>(0.0);' +
       'if (kind == 2.0) {' + // 樹皮: 縦割れの凹凸・日陰側の苔・枝上の雪
         'let h0 = lum(t.rgb);' +
-        'let hx = (lum(textureSampleGrad(t_arr, s_tex, i.uv + dx, lay, dx, dy).rgb) - h0) * 0.10; let hy = (lum(textureSampleGrad(t_arr, s_tex, i.uv + dy, lay, dx, dy).rgb) - h0) * 0.10;' +
+        'let hx = (lum(textureSampleLevel(t_arr, s_tex, i.uv + dx, lay, lod).rgb) - h0) * 0.10; let hy = (lum(textureSampleLevel(t_arr, s_tex, i.uv + dy, lay, lod).rgb) - h0) * 0.10;' +
         'let r1 = cross(py, n); let r2 = cross(n, px); let det = dot(px, r1);' +
         'let g = (r1 * hx + r2 * hy) * sign(det);' +
         'let nb = abs(det) * n - g; n = select(n, normalize(nb), dot(nb, nb) > 0.0000000001);' +
@@ -6742,13 +6817,15 @@
     ubuf: null, texArr: null, shadowTex: null, bind0: null, bind1: null, buildKey: '', shadowKey: '',
     uData: new Float32Array(68 + 64 * 12), sets: {}, waitStart: {}, tex: {},
 
-    handles: function(spot) { return Boolean(gpu.isApple) && (spot === 4 || spot === 8); },
+    handles: function(spot) { return gpu.ownVeg ? (spot === 4 || spot === 8) : spot === 8; },
+    // PC (Three.js描画) で原本の木を表示中か
+    nativeOn: function() { var s = this.sets[8]; return !gpu.ownVeg && Boolean(s && s.state === 'ready' && threeLayer.activeSpot === 8); },
 
     // 入場時のロード画面を、植物が描けるまで維持するかどうか (最大12秒)
     waiting: function(spot) {
-      if (!this.handles(spot) || this.failed || iosVeg.failed) return false;
+      if (!this.handles(spot) || iosVeg.failed) return false;
       var st = this.sets[spot];
-      if (st && (st.state === 'failed' || (st.state === 'ready' && st.shown))) return false;
+      if (st && (st.state === 'failed' || (st.state === 'ready' && (st.shown || (this.failed && gpu.threeHasValidTex))))) return false;
       if (!this.waitStart[spot]) this.waitStart[spot] = performance.now();
       return performance.now() - this.waitStart[spot] < 12000;
     },
@@ -6806,8 +6883,9 @@
 
     // 枝葉テクスチャ 512px。kind 0:杉・檜・樅 (原本SPOT 8) / 1:松 (原本SPOT 4) / 2:広葉樹 (原本SPOT 8)
     leafTex: function(THREE, kind) {
-      var c = document.createElement('canvas'); c.width = 512; c.height = 512;
-      var g = c.getContext('2d'); g.clearRect(0, 0, 512, 512);
+      var px = gpu.ownVeg ? 512 : 1024; // PCは高解像度
+      var c = document.createElement('canvas'); c.width = px; c.height = px;
+      var g = c.getContext('2d'); g.clearRect(0, 0, px, px); g.scale(px / 512, px / 512);
       var rnd = function(a, b) { var v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
       var twigs = new Array(); var steps = kind === 2 ? 7 : 8;
       var grow = function(x0, y0, ang, len, wid, depth) {
@@ -6866,12 +6944,13 @@
     // 樹皮 (原本 createCedarBarkTexture)。左右・上下とも継ぎ目なし
     barkTex: function(THREE) {
       var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d');
-      g.fillStyle = '#7a5038'; g.fillRect(0, 0, 512, 512);
+      var org = !gpu.ownVeg; // PCは原本の樹皮色
+      g.fillStyle = org ? '#5a3622' : '#7a5038'; g.fillRect(0, 0, 512, 512);
       var rnd = function(a, b) { var v = Math.sin(a * 91.7 + b * 271.3) * 43758.5453; return v - Math.floor(v); };
       var s = 0; var ox = 0; var oy = 0;
       for (s = 0; s < 460; s++) {
         var x = rnd(s, 1.3) * 512; var y = rnd(s, 4.7) * 512; var w = 2.5 + rnd(s, 7.1) * 7.5; var h = 40.0 + rnd(s, 9.3) * 110.0; var tone = rnd(s, 12.5);
-        g.fillStyle = tone > 0.55 ? 'rgba(176, 124, 88, 0.55)' : (tone > 0.25 ? 'rgba(84, 52, 34, 0.62)' : 'rgba(40, 24, 15, 0.72)');
+        g.fillStyle = tone > 0.55 ? (org ? 'rgba(138, 86, 54, 0.55)' : 'rgba(176, 124, 88, 0.55)') : (tone > 0.25 ? (org ? 'rgba(64, 36, 20, 0.65)' : 'rgba(84, 52, 34, 0.62)') : (org ? 'rgba(34, 18, 10, 0.72)' : 'rgba(40, 24, 15, 0.72)'));
         for (ox = -512; ox <= 0; ox += 512) for (oy = -512; oy <= 0; oy += 512) {
           g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + w * 0.6, y + oy + h * 0.35); g.lineTo(x + ox + w * 0.2, y + oy + h * 0.75); g.lineTo(x + ox - w * 0.3, y + oy + h); g.lineTo(x + ox - w * 0.7, y + oy + h * 0.5); g.closePath(); g.fill();
         }
@@ -6913,7 +6992,7 @@
 
     // 原本の葉配置から一部の葉だけを残し、残した葉を少し大きくして密度を保つ (1枚=8頂点の十字板)
     leaves: function(THREE, src, keep, grow, cfg) {
-      var P = src.attributes.position.array; var N = src.attributes.normal.array; var U = src.attributes.uv.array; var I = src.index.array;
+      var P = src.attributes.position.array; var N = src.attributes.normal.array; var U = src.attributes.uv.array; var I = src.index.array; // 先頭1枚(12個)だけを型紙に使う。2枚目以降は16bitの桁あふれで壊れていることがある
       src.computeBoundingBox(); var bb = src.boundingBox; var sz = bb.getSize(new THREE.Vector3()); var ce = bb.getCenter(new THREE.Vector3());
       var R = Math.max(0.5, sz.length() * 0.5); var nL = Math.floor(P.length / 24); var k = 0; var j = 0; var i = 0; var kept = new Array();
       for (k = 0; k < nL; k++) if (this.hash(k * 0.317 + 1.3, cfg.seed * 0.011) < keep) kept.push(k);
@@ -6924,6 +7003,7 @@
         k = kept.at(i); var b = k * 24; var cx = 0; var cy = 0; var cz = 0;
         for (j = 0; j < 8; j++) { cx += P[b + j * 3] * 0.125; cy += P[b + j * 3 + 1] * 0.125; cz += P[b + j * 3 + 2] * 0.125; }
         var h1 = this.hash(k * 0.71, 3.3); var br = 0.84 + h1 * 0.32; var yl = this.hash(k * 0.37, 8.1) - 0.5;
+        if (!gpu.ownVeg) { br = 1.0; yl = 0.0; } // PCは原本の陰影のまま
         for (j = 0; j < 8; j++) {
           var x = cx + (P[b + j * 3] - cx) * grow - ce.x; var y = cy + (P[b + j * 3 + 1] - cy) * grow; var z = cz + (P[b + j * 3 + 2] - cz) * grow - ce.z;
           var vy = y - ce.y; var d = Math.max(0.001, Math.hypot(x, vy, z)); var hr = clampNum((y - bb.min.y) / Math.max(0.1, sz.y), 0.0, 1.0); var o = i * 24 + j * 3; var ao = 1.0; var tp = 1.0;
@@ -6938,9 +7018,9 @@
           p[o] = x * tp / sz.x; p[o + 1] = (cfg.mode === 'pad' ? vy : y - bb.min.y) / sz.y; p[o + 2] = z * tp / sz.z;
           q[o] = mx / ml; q[o + 1] = my / ml; q[o + 2] = mz / ml;
           uv[i * 16 + j * 2] = U[k * 16 + j * 2]; uv[i * 16 + j * 2 + 1] = U[k * 16 + j * 2 + 1];
-          ao = Math.max(0.06, ao) * br; col[o] = ao * (1.0 + yl * 0.26); col[o + 1] = ao * (1.0 + yl * 0.08); col[o + 2] = ao * (1.0 - yl * 0.22);
+          ao = (gpu.ownVeg ? Math.max(0.06, ao) : ao) * br; col[o] = ao * (1.0 + yl * 0.26); col[o + 1] = ao * (1.0 + yl * 0.08); col[o + 2] = ao * (1.0 - yl * 0.22);
         }
-        for (j = 0; j < 12; j++) id[i * 12 + j] = I[k * 12 + j] - k * 8 + i * 8;
+        for (j = 0; j < 12; j++) id[i * 12 + j] = I[j] + i * 8;
       }
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(id, 1));
@@ -6964,12 +7044,183 @@
       return g;
     },
 
+    // ---------- iOS系専用: EZTreeを使わない自作の樹木 ----------
+    rng: function(seed) { var s = (seed * 2654435761) >>> 0; return function() { s = (s + 0x6D2B79F5) >>> 0; var t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; },
+
+    // 枝先の葉 512px。0:杉(房状) 1:檜(うろこ状の扇) 2:樅(平たい二列) 3:広葉樹
+    sprayTex: function(THREE, kind) {
+      var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d'); g.clearRect(0, 0, 512, 512); g.lineCap = 'round';
+      var R = this.rng(kind * 97 + 11); var i = 0; var k = 0; var sd = 0;
+      var shade = function(l, warm) { return 'rgb(' + Math.floor(clampNum(l * (0.70 + warm * 0.34), 0, 255)) + ',' + Math.floor(clampNum(l, 0, 255)) + ',' + Math.floor(clampNum(l * (0.50 - warm * 0.14), 0, 255)) + ')'; };
+      var needle = function(x, y, a, len, w, l, warm) { g.fillStyle = shade(l, warm); g.beginPath(); g.moveTo(x - Math.sin(a) * w * 0.5, y + Math.cos(a) * w * 0.5); g.lineTo(x + Math.cos(a) * len * 0.75 - Math.sin(a) * w * 0.4, y + Math.sin(a) * len * 0.75 + Math.cos(a) * w * 0.4); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.lineTo(x + Math.sin(a) * w * 0.5, y - Math.cos(a) * w * 0.5); g.closePath(); g.fill(); };
+      // 1本の小枝に葉を並べる (奥→手前の2回塗りで厚みを出す)
+      var shoot = function(x, y, a, len, bend, tone) {
+        var n = Math.max(4, Math.floor(len / (kind === 1 ? 8.5 : 5.2))); var pass = 0; var s = 0;
+        g.strokeStyle = kind === 0 ? '#4d5a2c' : '#5a4228'; g.lineWidth = Math.max(1.6, len * 0.018); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * len * 0.5, y + Math.sin(a) * len * 0.5, x + Math.cos(a + bend) * len, y + Math.sin(a + bend) * len); g.stroke();
+        for (pass = 0; pass < 2; pass++) for (s = 0; s <= n; s++) {
+          var u = s / n; var b = a + bend * u; var px = x + Math.cos(a + bend * u * 0.5) * len * u; var py = y + Math.sin(a + bend * u * 0.5) * len * u; var q = 0;
+          for (q = -1; q <= 1; q += 2) {
+            var l = (pass === 0 ? 78 : 122) * tone * (0.78 + R() * 0.42) * (0.86 + u * 0.32); var warm = R() * 0.5 + u * 0.35;
+            if (kind === 0) needle(px, py, b + q * (0.34 + R() * 0.30 + pass * 0.12), 15 + R() * 8 - u * 5, 4.0, l, warm);
+            else if (kind === 2) needle(px, py, b + q * (0.92 + R() * 0.26), (17 + R() * 5) * (1.0 - u * 0.45), 4.4, l, warm * 0.6);
+            else { g.fillStyle = shade(l, warm); g.save(); g.translate(px, py); g.rotate(b + q * (0.52 + R() * 0.25)); g.beginPath(); g.ellipse(8.5 - u * 3, 0, 10.5 - u * 4, 4.3, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+          }
+        }
+      };
+      if (kind < 3) {
+        g.strokeStyle = '#4a3220'; g.lineWidth = 6; g.beginPath(); g.moveTo(256, 510); g.quadraticCurveTo(262, 300, 256, 60); g.stroke();
+        var N = kind === 0 ? 15 : (kind === 1 ? 17 : 19);
+        for (k = 0; k < 2; k++) for (i = 0; i < N; i++) for (sd = -1; sd <= 1; sd += 2) {
+          var u = (i + 0.35 + (sd > 0 ? 0.3 : 0.0)) / N; var y = 486 - u * 410; var prof = Math.pow(Math.sin(Math.PI * Math.min(1.0, 0.16 + u * 0.80)), 0.72); var L = (kind === 0 ? 205 : 225) * prof * (0.80 + R() * 0.28) * (k === 0 ? 0.82 : 1.0);
+          if (L < 14) continue;
+          var a = -Math.PI * 0.5 + sd * ((kind === 0 ? 0.72 : (kind === 1 ? 0.84 : 0.98)) - u * 0.26 + (R() - 0.5) * 0.16 + (k === 0 ? 0.13 : 0.0));
+          shoot(256 + (R() - 0.5) * 4, y, a, L, -sd * (kind === 0 ? 0.42 : 0.24), k === 0 ? 0.70 : 1.0);
+          if (kind === 1 && L > 70 && k === 1) { shoot(256 + Math.cos(a) * L * 0.42, y + Math.sin(a) * L * 0.42, a - 0.62, L * 0.40, 0.1, 0.96); shoot(256 + Math.cos(a) * L * 0.42, y + Math.sin(a) * L * 0.42, a + 0.62, L * 0.40, -0.1, 0.92); }
+        }
+        shoot(256, 96, -Math.PI * 0.5, 84, 0.05, 1.05);
+      } else {
+        var leaf = function(x, y, a, s, l) {
+          g.save(); g.translate(x, y); g.rotate(a + Math.PI * 0.5); var gr = g.createLinearGradient(-s * 0.36, 0, s * 0.36, 0); gr.addColorStop(0.0, shade(l * 1.12, 0.45)); gr.addColorStop(0.49, shade(l * 0.98, 0.35)); gr.addColorStop(0.51, shade(l * 0.80, 0.25)); gr.addColorStop(1.0, shade(l * 0.92, 0.30));
+          g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(s * 0.44, -s * 0.22, s * 0.36, -s * 0.72, 0, -s); g.bezierCurveTo(-s * 0.36, -s * 0.72, -s * 0.44, -s * 0.22, 0, 0); g.closePath(); g.fill();
+          g.strokeStyle = 'rgba(214,232,160,0.55)'; g.lineWidth = Math.max(0.8, s * 0.022); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -s * 0.94); g.stroke(); g.lineWidth = Math.max(0.5, s * 0.011); var v = 1;
+          for (v = 1; v < 6; v++) { g.beginPath(); g.moveTo(0, -s * v * 0.15); g.lineTo(s * 0.25 * Math.sin(v * 0.5), -s * (v * 0.15 + 0.13)); g.moveTo(0, -s * v * 0.15); g.lineTo(-s * 0.25 * Math.sin(v * 0.5), -s * (v * 0.15 + 0.13)); g.stroke(); }
+          g.restore();
+        };
+        var stems = new Array(new Array(256, 510, -1.57, 430), new Array(256, 410, -2.25, 250), new Array(256, 400, -0.90, 250), new Array(256, 270, -2.10, 175), new Array(256, 265, -1.04, 175));
+        for (k = 0; k < 2; k++) for (i = 0; i < stems.length; i++) {
+          var st = stems.at(i); var j = 0; g.strokeStyle = '#4e3823'; g.lineWidth = i === 0 ? 5 : 3; g.beginPath(); g.moveTo(st.at(0), st.at(1)); g.lineTo(st.at(0) + Math.cos(st.at(2)) * st.at(3), st.at(1) + Math.sin(st.at(2)) * st.at(3)); g.stroke();
+          var nl = Math.floor(st.at(3) / 17);
+          for (j = 2; j <= nl; j++) { var t = j / nl; var q = (j + k) % 2 === 0 ? 1 : -1; leaf(st.at(0) + Math.cos(st.at(2)) * st.at(3) * t, st.at(1) + Math.sin(st.at(2)) * st.at(3) * t, st.at(2) + q * (0.95 - t * 0.55 + (R() - 0.5) * 0.5) * (j === nl ? 0.2 : 1.0), 50 + R() * 22, (k === 0 ? 92 : 134) * (0.82 + R() * 0.36)); }
+        }
+      }
+      var T = new THREE.CanvasTexture(c); T.colorSpace = THREE.SRGBColorSpace; return T;
+    },
+
+    // 形状の書き込み先。wood:幹と枝(管) / card:葉(しなる2節の板)
+    maker: function(THREE) {
+      var P = new Array(); var N = new Array(); var U = new Array(); var C = new Array(); var I = new Array();
+      return {
+        tube: function(pts, sides) {
+          var b = P.length / 3; var i = 0; var j = 0; var len = 0.0;
+          for (i = 0; i < pts.length; i++) {
+            var a = pts.at(Math.max(0, i - 1)); var c = pts.at(Math.min(pts.length - 1, i + 1)); var dx = c.x - a.x; var dy = c.y - a.y; var dz = c.z - a.z; var dl = Math.hypot(dx, dy, dz) || 1.0; dx /= dl; dy /= dl; dz /= dl;
+            var hx = Math.abs(dy) > 0.9 ? 1.0 : 0.0; var hy = hx > 0.5 ? 0.0 : 1.0; var ux = hy * dz; var uy = -hx * dz; var uz = hx * dy - hy * dx; var ul = Math.hypot(ux, uy, uz) || 1.0; ux /= ul; uy /= ul; uz /= ul;
+            var vx = dy * uz - dz * uy; var vy = dz * ux - dx * uz; var vz = dx * uy - dy * ux; var p = pts.at(i); if (i > 0) { var pr = pts.at(i - 1); len += Math.hypot(p.x - pr.x, p.y - pr.y, p.z - pr.z); }
+            for (j = 0; j <= sides; j++) {
+              var t = j / sides * Math.PI * 2.0; var ca = Math.cos(t); var sa = Math.sin(t); var nx = ux * ca + vx * sa; var ny = uy * ca + vy * sa; var nz = uz * ca + vz * sa;
+              P.push(p.x + nx * p.r, p.y + ny * p.r, p.z + nz * p.r); N.push(nx, ny, nz); U.push(j / sides, len * 0.16); C.push(1, 1, 1);
+              if (i < pts.length - 1 && j < sides) { var o = b + i * (sides + 1) + j; I.push(o, o + 1, o + sides + 1, o + 1, o + sides + 2, o + sides + 1); }
+            }
+          }
+        },
+        card: function(x, y, z, d, up, len, wid, droop, cen, ao, warm) {
+          var sx = d.y * up.z - d.z * up.y; var sy = d.z * up.x - d.x * up.z; var sz = d.x * up.y - d.y * up.x; var sl = Math.hypot(sx, sy, sz) || 1.0; sx /= sl; sy /= sl; sz /= sl;
+          var nx = sy * d.z - sz * d.y; var ny = sz * d.x - sx * d.z; var nz = sx * d.y - sy * d.x; if (ny < 0.0) { nx = -nx; ny = -ny; nz = -nz; }
+          var b = P.length / 3; var s = 0; var e = 0;
+          for (s = 0; s <= 2; s++) {
+            var u = s * 0.5; var px = x + d.x * len * u; var py = y + d.y * len * u - droop * u * u * len; var pz = z + d.z * len * u;
+            var rx = px - cen.x; var ry = (py - cen.y) * cen.k + 0.35; var rz = pz - cen.z; var rl = Math.hypot(rx, ry, rz) || 1.0;
+            var mx = nx * 0.42 + rx / rl * 0.62; var my = ny * 0.42 + ry / rl * 0.62; var mz = nz * 0.42 + rz / rl * 0.62; var ml = Math.hypot(mx, my, mz) || 1.0; var q = ao * (0.72 + 0.28 * u);
+            for (e = -1; e <= 1; e += 2) { P.push(px + sx * wid * 0.5 * e, py + sy * wid * 0.5 * e, pz + sz * wid * 0.5 * e); N.push(mx / ml, my / ml, mz / ml); U.push(e * 0.5 + 0.5, u); C.push(q * (1.0 + warm * 0.22), q * (1.0 + warm * 0.06), q * (1.0 - warm * 0.18)); }
+            if (s < 2) { var o = b + s * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+          }
+        },
+        geo: function(shuffleBy) {
+          var g = new THREE.BufferGeometry(); var id = I; var i = 0;
+          if (shuffleBy) { // 1枚=12個の番号を混ぜ、先頭だけ描いても均等に間引けるようにする
+            var n = I.length / 12; var ord = new Array(); for (i = 0; i < n; i++) ord.push(i); ord.sort(function(a, b) { return shuffleBy(a, 6.7) - shuffleBy(b, 6.7); });
+            id = new Array(); ord.forEach(function(k) { var j = 0; for (j = 0; j < 12; j++) id.push(I[k * 12 + j]); });
+          }
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); if (shuffleBy) g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+          g.setIndex(new THREE.BufferAttribute(new Uint32Array(id), 1)); return g;
+        }
+      };
+    },
+
+    FORM: new Array(
+      { R: 3.7, c0: 0.13, n: 132, pow: 0.72, tip: 0.10, lo: -0.30, hi: 0.95, droop: 0.10, rise: 0.30, spray: 1.10, r0: 0.30 },
+      { R: 4.6, c0: 0.12, n: 126, pow: 0.62, tip: 0.13, lo: -0.12, hi: 0.70, droop: 0.34, rise: -0.05, spray: 1.22, r0: 0.32 },
+      { R: 5.0, c0: 0.10, n: 128, pow: 0.90, tip: 0.05, lo: -0.18, hi: 0.55, droop: 0.12, rise: 0.10, spray: 1.18, r0: 0.34 }
+    ),
+
+    // 針葉樹 (高さ20m)。幹から輪状に枝を出し、枝の両側へ葉の房を並べる
+    conifer: function(THREE, kind, seed, far) {
+      var F = this.FORM.at(kind); var R = this.rng(seed); var W = this.maker(THREE); var L = this.maker(THREE); var H = 20.0; var i = 0; var s = 0;
+      var ax = (R() - 0.5) * 0.5; var az = (R() - 0.5) * 0.5; var ph = R() * 6.28;
+      var axis = function(u) { return { x: ax * Math.sin(u * 2.6 + ph) * u, z: az * Math.sin(u * 2.1 + ph * 1.7) * u }; };
+      var trunk = new Array(); for (i = 0; i <= 15; i++) { var u0 = i / 15; var a0 = axis(u0); trunk.push({ x: a0.x, y: u0 * H, z: a0.z, r: F.r0 * Math.pow(1.0 - u0 * 0.965, 0.85) * (1.0 + 0.70 * Math.pow(Math.max(0.0, 1.0 - u0 / 0.07), 2.0)) }); }
+      W.tube(trunk, far ? 7 : 11);
+      var n = far ? Math.floor(F.n * 0.72) : F.n;
+      for (i = 0; i < n; i++) {
+        var v = Math.pow((i + R() * 0.6) / n, 0.90); var u = F.c0 + (0.985 - F.c0) * v; var a = i * 2.39996 + (R() - 0.5) * 0.55; var ac = axis(u); var y = u * H;
+        var len = F.R * (Math.pow(1.0 - v, F.pow) * (0.70 + 0.30 * Math.min(1.0, v * 6.0)) + F.tip) * (0.78 + R() * 0.40); var el = mixNum(F.lo, F.hi, Math.pow(v, 1.3)) + (R() - 0.5) * 0.20;
+        var ca = Math.cos(a); var sa = Math.sin(a); var ce = Math.cos(el); var se = Math.sin(el); var pts = new Array();
+        var at = function(t) { return { x: ac.x + ca * ce * len * t, y: y + se * len * t - F.droop * len * t * t + F.rise * len * t * t * t * 0.6, z: ac.z + sa * ce * len * t }; };
+        for (s = 0; s <= 3; s++) { var q = at(s / 3); q.r = Math.max(0.010, (0.020 + len * 0.0125) * (1.0 - s / 3 * 0.80)); pts.push(q); }
+        if (len > 0.9) W.tube(pts, 4);
+        var cen = { x: ac.x, y: y, z: ac.z, k: 0.5 }; var step = (far ? 0.50 : 0.31) * F.spray; var m = Math.max(2, Math.ceil(len / step)); var k = 0; var sd = 0;
+        for (k = 0; k <= m; k++) {
+          var t = clampNum(0.20 + 0.80 * k / m, 0.0, 1.0); var p = at(t); var p2 = at(Math.min(1.12, t + 0.12)); var dx = p2.x - p.x; var dy = p2.y - p.y; var dz = p2.z - p.z; var dl = Math.hypot(dx, dy, dz) || 1.0; dx /= dl; dy /= dl; dz /= dl;
+          var hl = Math.hypot(dx, dz) || 1.0; var bx = -dz / hl; var bz = dx / hl; var ao = clampNum(0.26 + 0.62 * t + 0.16 * v, 0.2, 1.0);
+          for (sd = -1; sd <= 1; sd++) {
+            if (sd === 0 && k < m && k % 2 === 1) continue;
+            var side = sd * (0.86 + R() * 0.30); var d = { x: dx + bx * side, y: dy + (R() - 0.42) * 0.34, z: dz + bz * side }; var nl = Math.hypot(d.x, d.y, d.z) || 1.0; d.x /= nl; d.y /= nl; d.z /= nl;
+            var roll = (R() - 0.5) * 1.1; var up = { x: bx * roll - dx * 0.2, y: 1.0, z: bz * roll - dz * 0.2 }; var sz = F.spray * (sd === 0 ? 1.05 : (1.02 - 0.34 * t)) * (0.80 + R() * 0.40) * (0.55 + 0.45 * Math.min(1.0, len / 1.8)) * (far ? 1.34 : 1.0);
+            L.card(p.x, p.y, p.z, d, up, sz, sz * 0.86, 0.14 + F.droop * 0.7 + R() * 0.12, cen, ao * (0.84 + R() * 0.32), R() - 0.5);
+          }
+        }
+      }
+      return { wood: W.geo(null), leaf: L.geo(this.hash), H: H, R: F.R };
+    },
+
+    // 広葉樹 (高さ15m)。樹冠の表面に枝先の目標点を置き、太枝→中枝→小枝の順に結ぶ
+    broadleaf: function(THREE, seed, far) {
+      var R = this.rng(seed); var W = this.maker(THREE); var L = this.maker(THREE); var H = 15.0; var CR = 5.2; var CY = 9.6; var CH = 5.2; var i = 0; var j = 0; var k = 0; var LIMB = 7; var NT = far ? 62 : 96;
+      var lx = (R() - 0.5) * 1.0; var lz = (R() - 0.5) * 1.0; var spine = function(u) { return { x: lx * u * u, y: u * 9.0, z: lz * u * u }; };
+      var tr = new Array(); for (i = 0; i <= 9; i++) { var s0 = spine(i / 9); s0.r = 0.36 * Math.pow(1.0 - i / 9 * 0.80, 0.9) * (1.0 + 0.8 * Math.pow(Math.max(0.0, 1.0 - i / 9 / 0.13), 2.0)); tr.push(s0); } W.tube(tr, far ? 7 : 11);
+      var limbs = new Array(); for (i = 0; i < LIMB; i++) { var g0 = spine(0.36 + 0.62 * i / (LIMB - 1)); var a0 = i * 2.4 + R() * 0.6; limbs.push({ b: g0, a: a0, y: CY - CH * 0.42 + CH * 1.15 * i / (LIMB - 1), pts: new Array() }); }
+      for (i = 0; i < NT; i++) {
+        var f = (i + 0.5) / NT; var cy = 1.0 - f * 1.62; var rr = Math.sqrt(Math.max(0.0, 1.0 - cy * cy)); var a = i * 2.39996 + (R() - 0.5) * 0.5; var sh = (i % 4 === 0 ? 0.58 : 0.86) + R() * 0.18; var lump = 1.0 + 0.16 * Math.sin(a * 3.0 + seed) * Math.sin(cy * 4.0 + seed * 1.3);
+        var T = { x: lx + Math.cos(a) * rr * CR * sh * lump, y: CY + cy * CH * sh, z: lz + Math.sin(a) * rr * CR * sh * lump }; var best = 0; var bd = 1e9;
+        for (j = 0; j < LIMB; j++) { var M = limbs.at(j); var dd = Math.hypot(T.x - M.b.x - Math.cos(M.a) * CR * 0.45, (T.y - M.y) * 1.1, T.z - M.b.z - Math.sin(M.a) * CR * 0.45); if (dd < bd) { bd = dd; best = j; } }
+        limbs.at(best).pts.push(T);
+      }
+      var arc = function(A, B, r0, r1, lift, sides) { var o = new Array(); var s = 0; for (s = 0; s <= 4; s++) { var u = s / 4; o.push({ x: mixNum(A.x, B.x, u), y: mixNum(A.y, B.y, u) + Math.sin(u * Math.PI) * lift, z: mixNum(A.z, B.z, u), r: mixNum(r0, r1, u) }); } W.tube(o, sides); return o; };
+      var cen = { x: lx, y: CY - 1.2, z: lz, k: 0.9 };
+      for (j = 0; j < LIMB; j++) {
+        var B = limbs.at(j); if (B.pts.length === 0) continue; var mx = 0; var my = 0; var mz = 0; B.pts.forEach(function(p) { mx += p.x; my += p.y; mz += p.z; }); mx /= B.pts.length; my /= B.pts.length; mz /= B.pts.length;
+        var E = { x: mixNum(B.b.x, mx, 0.66), y: mixNum(B.b.y, my, 0.66), z: mixNum(B.b.z, mz, 0.66) }; var limb = arc(B.b, E, 0.17, 0.075, 0.35, 6);
+        for (k = 0; k < B.pts.length; k++) {
+          var Q = B.pts.at(k); var S = limb.at(2 + k % 3); var tw = arc(S, Q, 0.055, 0.014, 0.22, 4); var q = 0; var nc = far ? 13 : 21;
+          for (q = 0; q < nc; q++) {
+            var t = 0.34 + 0.66 * (q + R() * 0.5) / nc; var ti = Math.min(3, Math.floor(t * 4)); var tf = t * 4 - ti; var A1 = tw.at(ti); var A2 = tw.at(ti + 1); var px = mixNum(A1.x, A2.x, tf); var py = mixNum(A1.y, A2.y, tf); var pz = mixNum(A1.z, A2.z, tf);
+            var ox = px - cen.x; var oy = py - cen.y; var oz = pz - cen.z; var ol = Math.hypot(ox, oy, oz) || 1.0; var d = { x: ox / ol * 0.75 + (R() - 0.5) * 1.5, y: oy / ol * 0.5 + (R() - 0.35) * 1.0, z: oz / ol * 0.75 + (R() - 0.5) * 1.5 }; var dl = Math.hypot(d.x, d.y, d.z) || 1.0; d.x /= dl; d.y /= dl; d.z /= dl;
+            var sz = (0.92 + R() * 0.42) * (far ? 1.36 : 1.0); var e = clampNum(ol / CR, 0.0, 1.1);
+            L.card(px, py, pz, d, { x: (R() - 0.5) * 1.2, y: 1.0, z: (R() - 0.5) * 1.2 }, sz, sz * 0.92, 0.16 + R() * 0.14, cen, clampNum(0.16 + 0.66 * e * e + 0.20 * clampNum(oy / CH, -0.5, 1.0), 0.16, 1.0) * (0.84 + R() * 0.32), R() - 0.5);
+          }
+        }
+      }
+      return { wood: W.geo(null), leaf: L.geo(this.hash), H: H, R: CR };
+    },
+
+    // 低木 (幅1・高さ1の箱に収まる株立ち)
+    shrub: function(THREE, seed) {
+      var R = this.rng(seed); var L = this.maker(THREE); var i = 0; var cen = { x: 0, y: 0.12, z: 0, k: 1.0 };
+      for (i = 0; i < 330; i++) {
+        var f = (i + 0.5) / 330; var cy = 1.0 - f * 1.08; var rr = Math.sqrt(Math.max(0.0, 1.0 - cy * cy)); var a = i * 2.39996; var sh = 0.45 + 0.55 * Math.pow(R(), 0.45); var x = Math.cos(a) * rr * 0.29 * sh; var y = 0.10 + Math.max(0.0, cy) * 0.66 * sh; var z = Math.sin(a) * rr * 0.29 * sh;
+        var d = { x: Math.cos(a) * rr + (R() - 0.5) * 0.9, y: 0.35 + cy * 0.8 + (R() - 0.5) * 0.5, z: Math.sin(a) * rr + (R() - 0.5) * 0.9 }; var dl = Math.hypot(d.x, d.y, d.z) || 1.0; d.x /= dl; d.y /= dl; d.z /= dl; var sz = 0.20 + R() * 0.09;
+        L.card(x, y, z, d, { x: (R() - 0.5) * 1.3, y: 1.0, z: (R() - 0.5) * 1.3 }, sz, sz * 0.92, 0.18, cen, (0.30 + 0.45 * sh + 0.25 * y) * (0.84 + R() * 0.30), R() - 0.5);
+      }
+      return L.geo(this.hash);
+    },
+
     grow: function(layer, preset, seed, opt) {
       var t = new layer.EZTree(); t.loadPreset(preset); var o = t.options; o.seed = seed; var k;
       var B = o.branch || {};
       if (B.gnarliness) for (k in B.gnarliness) B.gnarliness[k] *= opt.gnarl;
       if (opt.len !== undefined && B.length) for (k in B.length) if (Number(k) >= 1) B.length[k] *= opt.len;
-      if (opt.sect !== undefined && B.sections) for (k in B.sections) B.sections[k] = Math.max(4, Math.floor(B.sections[k] * opt.sect));
+      if (opt.sect !== undefined && B.sections) for (k in B.sections) B.sections[k] = Math.max(gpu.isAndroid ? 2 : 4, Math.floor(B.sections[k] * opt.sect));
+      if (opt.segm !== undefined && B.segments) for (k in B.segments) B.segments[k] = Math.max(3, Math.round(B.segments[k] * opt.segm));
       if (opt.force && B.force) { B.force.direction.x = opt.force.at(0); B.force.direction.y = opt.force.at(1); B.force.direction.z = opt.force.at(2); B.force.strength = opt.force.at(3); }
       if (o.leaves) { o.leaves.count = opt.leafCnt; o.leaves.size = (o.leaves.size || 2.0) * opt.leafSz; }
       t.generate(); return t;
@@ -7052,11 +7303,6 @@
         }
       }
       for (i = 0; i < 36; i++) { px = -34.0 + fr(i * 17.3) * 56.0; pz = 13.0 + fr(i * 29.1) * 28.0; if (safe(px, pz)) plant(i % 4, px, pz, 0.72 + fr(i * 7.7) * 0.46, fr(i * 3.3) * 6.28); }
-      // 写実化の追加分: 原本の下草と同じ条件の場所にだけ、小さな株を足して林床を埋める
-      for (i = 0; i < 900; i++) {
-        px = -34.0 + H(i, 41.3) * 58.0; pz = 12.0 + H(i, 47.9) * 30.0;
-        if (safe(px, pz) && this.fbm(px * 0.9 + 5.1, pz * 0.9) > 0.40) { a = H(i, 53.1); plant(a < 0.42 ? 0 : (a < 0.86 ? 3 : (a < 0.95 ? 2 : 1)), px, pz, 0.42 + H(i, 59.3) * 0.55, H(i, 61.7) * 6.28); }
-      }
       return { lists: lists, bush: bush, flora: flora };
     },
 
@@ -7097,27 +7343,40 @@
     prepare: async function(layer, spot) {
       var set = { state: 'busy', shown: false, root: new layer.THREE.Group(), groups: new Array(), bush: null, bushList: new Array(), flora: new Array(), key: '' };
       this.sets[spot] = set;
-      var THREE = layer.THREE; var S = this; var rest = function() { return new Promise(function(r) { setTimeout(r, 50); }); }; var i = 0; var j = 0; var t = null;
+      var THREE = layer.THREE; var S = this; var rest = function() { return new Promise(function(r) { setTimeout(r, gpu.isApple ? 30 : 8); }); }; var i = 0; var j = 0; var t = null; var conT = null;
       try {
-        if (!layer.EZTree) throw new Error('EZTree unavailable');
+        var own = gpu.isApple && spot === 8; // iOS系の深淵急流は EZTree を使わない
+        if (!own && !layer.EZTree) throw new Error('EZTree unavailable');
         await rest();
-        var bark = this.shared(THREE, 'bark', this.barkTex); var broadT = this.shared(THREE, 'broad', function(T3) { return S.leafTex(T3, 2); }); await rest();
+        var bark = this.shared(THREE, 'bark', this.barkTex); var broadT = this.shared(THREE, own ? 'spray3' : 'broad', function(T3) { return own ? S.sprayTex(T3, 3) : S.leafTex(T3, 2); }); await rest();
         var camX = spot === 8 ? 4.6 : 0.0; var camZ = spot === 8 ? 5.6 : 0.3;
         // 手前から順に描くと、隠れる葉の計算を減らせる
         var near = function(a, b) { return Math.hypot(a.x - camX, a.z - camZ) - Math.hypot(b.x - camX, b.z - camZ); };
-        t = this.grow(layer, 'Oak Small', 3317, spot === 8 ? { gnarl: 1.0, leafCnt: 140, leafSz: 1.65 } : { gnarl: 0.65, leafCnt: 130, leafSz: 1.45, force: new Array(0.35, -0.35, -0.25, 0.0119) });
-        var bushGeo = this.leaves(THREE, t.leavesMesh.geometry, spot === 8 ? 0.15 : 0.09, spot === 8 ? 1.75 : 2.0, { seed: 3317, mode: spot === 8 ? 'bush' : 'pad' }); await rest();
+        if (!own) t = this.grow(layer, 'Oak Small', 3317, spot === 8 ? { gnarl: 1.0, leafCnt: 140, leafSz: 1.65 } : { gnarl: 0.65, leafCnt: 130, leafSz: 1.45, force: new Array(0.35, -0.35, -0.25, 0.0119) });
+        // 葉の枚数: PCは多め、Androidは控えめ (減らした分は1枚を大きくする)
+        var kM = gpu.ownVeg ? (gpu.isAndroid ? 0.36 : 1.0) : 1.75; var gM = gpu.ownVeg ? (gpu.isAndroid ? 1.52 : 1.0) : 0.82;
+        var bushGeo = own ? this.shrub(THREE, 3317) : this.leaves(THREE, t.leavesMesh.geometry, (spot === 8 ? 0.15 : 0.09) * kM, (spot === 8 ? 1.75 : 2.0) * gM, { seed: 3317, mode: spot === 8 ? 'bush' : 'pad' }); await rest();
         if (spot === 8) {
-          var plan = this.plan8(); var conT = this.shared(THREE, 'conif', function(T3) { return S.leafTex(T3, 0); }); await rest();
-          for (i = 0; i < 4; i++) {
+          var plan = this.plan8(); if (!own) conT = this.shared(THREE, 'conif', function(T3) { return S.leafTex(T3, 0); }); await rest();
+          for (i = 0; own && i < 4; i++) {
+            // 樹種ごとに 手前2種類+遠景1種類 の木を作り、同じ形が並ばないようにする
+            var cs = this.SPECIES8.at(i); var ls = plan.lists.at(i).sort(near); var kd = i; if (ls.length === 0) continue; var tx = i === 3 ? broadT : this.shared(THREE, 'spray' + i, function(T3) { return S.sprayTex(T3, kd); }); await rest();
+            for (j = 0; j < 3; j++) {
+              var pt = ls.filter(function(o, q) { var isFar = Math.hypot(o.x - camX, o.z - camZ) >= 34.0; return j === 2 ? isFar : (!isFar && q % 2 === j); }); if (pt.length === 0) continue;
+              var md = i === 3 ? this.broadleaf(THREE, cs.seed + j * 17, j === 2) : this.conifer(THREE, i, cs.seed + j * 17, j === 2); await rest();
+              var gw = this.inst(layer, set, md.wood, bark, pt, { kind: 2, sway: 1.0 }); var gl = this.inst(layer, set, md.leaf, tx, pt, { kind: 1, cut: 0.34, trans: i === 3 ? 1.0 : 0.60, flut: i === 3 ? 0.050 : 0.028, snow: 1.0, sway: 1.0 });
+              gw.userData.real.tall = md.H; gl.userData.real.tall = md.H; set.groups.push({ cfg: cs, list: pt, trunk: gw, leaf: gl, form: md });
+            }
+          }
+          for (i = 0; !own && i < 4; i++) {
             var c = this.SPECIES8.at(i); var list = plan.lists.at(i); if (list.length === 0) continue;
-            t = this.grow(layer, c.preset, c.seed, { gnarl: 0.08, len: c.len, sect: 0.7, force: new Array(0, -1, 0, c.force), leafCnt: c.cnt, leafSz: c.sz });
+            t = this.grow(layer, c.preset, c.seed, { gnarl: 0.08, len: c.len, sect: gpu.isAndroid ? 0.38 : 0.7, segm: gpu.isAndroid ? 0.55 : undefined, force: new Array(0, -1, 0, c.force), leafCnt: c.cnt, leafSz: c.sz });
             var bg = this.trunk(THREE, t.branchesMesh.geometry, false); await rest();
             var cut = function(o) { return Math.hypot(o.x - camX, o.z - camZ) < 34.0; };
             for (j = 0; j < 2; j++) {
               var part = list.filter(function(o) { return cut(o) === (j === 0); }).sort(near); if (part.length === 0) continue;
               var lf = { seed: c.seed, mode: 'forest', tf: c.tf, ta: c.ta, tp: c.tp, tb: c.tb, te: c.te };
-              var lg = this.leaves(THREE, t.leavesMesh.geometry, j === 0 ? c.keep : c.keep * 0.42, j === 0 ? 1.34 : 1.85, lf); await rest();
+              var lg = this.leaves(THREE, t.leavesMesh.geometry, (j === 0 ? c.keep : c.keep * (gpu.ownVeg ? 0.42 : 0.56)) * kM, (j === 0 ? 1.34 : 1.85) * gM, lf); await rest();
               set.groups.push({ cfg: c, list: part, trunk: this.inst(layer, set, bg, bark, part, { kind: 2, sway: 1.0 }), leaf: this.inst(layer, set, lg, c.broad ? broadT : conT, part, { kind: 1, cut: c.broad ? 0.34 : 0.30, trans: c.broad ? 1.0 : 0.55, flut: c.broad ? 0.060 : 0.030, snow: 1.0, sway: 1.0 }) });
             }
           }
@@ -7145,19 +7404,80 @@
           var p4 = this.plan4(); var pineT = this.shared(THREE, 'pine', function(T3) { return S.leafTex(T3, 1); }); await rest();
           var bend = new Array(0.85, -0.35, -0.25, 0.042);
           t = this.grow(layer, 'Pine Large', 8812, { gnarl: 1.35, leafCnt: 1, leafSz: 1.45, force: bend }); var tg = this.trunk(THREE, t.branchesMesh.geometry, true); await rest();
-          t = this.grow(layer, 'Pine Small', 1934, { gnarl: 1.35, leafCnt: 125, leafSz: 1.45, force: bend }); var pad = this.leaves(THREE, t.leavesMesh.geometry, 0.13, 2.05, { seed: 1934, mode: 'pad' }); await rest();
+          t = this.grow(layer, 'Pine Small', 1934, { gnarl: 1.35, leafCnt: 125, leafSz: 1.45, force: bend }); var pad = this.leaves(THREE, t.leavesMesh.geometry, 0.13 * kM, 2.05 * gM, { seed: 1934, mode: 'pad' }); await rest();
           var tl = p4.tree.sort(near); var pads = tl.concat(tl);
           set.groups.push({ cfg: null, list: tl, trunk: this.inst(layer, set, tg, bark, tl, { kind: 2 }), leaf: this.inst(layer, set, pad, pineT, pads, { kind: 1, cut: 0.32, trans: 0.5, flut: 0.035, snow: 1.0 }) });
           set.bushList = p4.bush.sort(near); set.bush = this.inst(layer, set, bushGeo, broadT, set.bushList, { kind: 1, cut: 0.34, trans: 0.9, flut: 0.045, snow: 0.9 });
           this.ground(layer, set, -62.0, 14.0, 14.0, 132.0, 1.0, 0.28, this.groundY4);
         }
         this.placeStill(layer, spot, set);
+        if (!gpu.ownVeg) this.dress(layer, set, bark, conT, broadT);
         set.state = 'ready';
       } catch (e) {
         set.state = 'failed';
         iosDiag('写実植生の生成失敗 SPOT ' + spot, e);
       }
     },
+
+    // PC: 原本と同じ標準マテリアル・影・雪・見えない地形へ仕立てる
+    dress: function(layer, set, bark, conT, broadT) {
+      var THREE = layer.THREE; var R = layer.renderer; var S = this; var i = 0; var sun = layer.sunLight;
+      var normalOf = function(tex, k) {
+        var im = tex.image; var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d');
+        g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, 512, 512); g.drawImage(im, 0, 0, 512, 512);
+        var id = g.getImageData(0, 0, 512, 512); var d = id.data; var L = new Float32Array(512 * 512); var x = 0; var y = 0; var o = 0;
+        for (o = 0; o < L.length; o++) L[o] = (d[o * 4] * 0.3 + d[o * 4 + 1] * 0.59 + d[o * 4 + 2] * 0.11) / 255;
+        for (y = 0; y < 512; y++) for (x = 0; x < 512; x++) { o = y * 512 + x; d[o * 4] = clampNum(128 + (L[o] - L[y * 512 + ((x + 1) & 511)]) * k, 0, 255); d[o * 4 + 1] = clampNum(128 + (L[o] - L[((y + 1) & 511) * 512 + x]) * k, 0, 255); d[o * 4 + 2] = 238; d[o * 4 + 3] = 255; }
+        g.putImageData(id, 0, 0);
+        var t = new THREE.CanvasTexture(c); t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.repeat.copy(tex.repeat); return t;
+      };
+      var snowOf = function(tex) {
+        var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d'); g.clearRect(0, 0, 512, 512); g.drawImage(tex.image, 0, 0, 512, 512);
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(244,248,255,0.90)'; g.fillRect(0, 0, 512, 512);
+        var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      };
+      var cap = function(src, minNy, lift, grow) {
+        var p = src.attributes.position; var n = src.attributes.normal; var u = src.attributes.uv; var ix = src.index; var P = new Array(); var N = new Array(); var U = new Array(); var t = 0; var k = 0;
+        for (t = 0; t < ix.count; t += 3) {
+          if ((n.getY(ix.getX(t)) + n.getY(ix.getX(t + 1)) + n.getY(ix.getX(t + 2))) / 3.0 < minNy) continue;
+          for (k = 0; k < 3; k++) { var v = ix.getX(t + k); P.push(p.getX(v) * grow, p.getY(v) + lift, p.getZ(v) * grow); N.push(n.getX(v) * 0.4, Math.max(0.75, n.getY(v)), n.getZ(v) * 0.4); U.push(u.getX(v), u.getY(v)); }
+        }
+        var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g;
+      };
+      var barkN = normalOf(bark, 280); var conN = normalOf(conT, 320); var snowT = snowOf(conT);
+      conT.anisotropy = 8; broadT.anisotropy = 8; bark.anisotropy = 8;
+      for (i = 0; i < set.groups.length; i++) {
+        var G = set.groups.at(i); var tm = G.trunk.material; var lm = G.leaf.material; var br = G.cfg.broad;
+        tm.normalMap = barkN; tm.normalScale.set(1.8, 1.8); tm.roughness = 0.84; tm.metalness = 0.02;
+        lm.normalMap = conN; lm.normalScale.set(br ? 1.15 : 1.45, br ? 1.15 : 1.45); lm.roughness = br ? 0.78 : 0.86;
+        G.trunk.castShadow = true; G.trunk.receiveShadow = true; G.trunk.renderOrder = 1; G.leaf.renderOrder = 1;
+        G.trunkSnow = new THREE.InstancedMesh(cap(G.trunk.geometry, 0.38, 0.012, 1.06), new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.68, metalness: 0.02 }), G.list.length);
+        G.trunkSnow.instanceMatrix = G.trunk.instanceMatrix; G.trunkSnow.frustumCulled = false; G.trunkSnow.renderOrder = 1; G.trunkSnow.visible = false; set.root.add(G.trunkSnow);
+        if (!br) {
+          G.leafSnow = new THREE.InstancedMesh(cap(G.leaf.geometry, 0.24, 0.022, 1.03), new THREE.MeshStandardMaterial({ map: snowT, alphaTest: 0.30, side: THREE.DoubleSide, roughness: 0.68 }), G.list.length);
+          G.leafSnow.instanceMatrix = G.leaf.instanceMatrix; G.leafSnow.frustumCulled = false; G.leafSnow.renderOrder = 1; G.leafSnow.visible = false; set.root.add(G.leafSnow);
+        }
+      }
+      if (set.bush) { set.bush.receiveShadow = true; set.bush.renderOrder = 1; set.bush.material.roughness = 0.78; }
+      for (i = 0; i < set.flora.length; i++) { set.flora.at(i).mesh.receiveShadow = true; set.flora.at(i).mesh.renderOrder = 1; }
+      set.root.children.forEach(function(o) { if (o.userData.real && o.userData.real.kind === 4) o.renderOrder = -1; });
+      R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+      var sh = sun.shadow; sh.mapSize.set(2048, 2048); sh.camera.near = 2.0; sh.camera.far = 160.0; sh.camera.left = -48.0; sh.camera.right = 48.0; sh.camera.top = 48.0; sh.camera.bottom = -48.0; sh.bias = -0.00035; sh.normalBias = 0.02; sh.autoUpdate = false;
+    },
+
+    // PC: 原本の時間帯・天候ライト (updateCedarForest)
+    light: function(layer, set, env, w) {
+      var tm = env.timeMode; var L = this.LIGHT[8].at(tm > 2.5 ? 3 : (tm > 1.5 ? 2 : (tm > 0.5 ? 1 : 0))); var sun = layer.sunLight; var hm = layer.hemiLight; var p = L.at(0);
+      var sunK = w.storm ? 0.14 : (w.rain ? 0.32 : (w.fog ? 0.26 : (w.snow ? 0.42 : 1.0))); var hemK = w.storm ? 0.42 : (w.rain ? 0.62 : (w.fog ? 0.72 : (w.snow ? 0.85 : 1.0))); var bad = w.storm || w.rain; var night = tm > 2.5;
+      if (!sun.target.parent) layer.scene.add(sun.target);
+      sun.castShadow = true; sun.position.set(p.at(0), p.at(1), p.at(2)); sun.target.position.set(-14.0, 2.0, -34.0); sun.color.setHex(L.at(1)); sun.intensity = L.at(2) * sunK;
+      hm.color.setHex(tm < 0.5 && bad ? 0x5c6e80 : L.at(3)); hm.groundColor.setHex(L.at(4)); hm.intensity = L.at(5) * hemK;
+      var f = layer.scene.fog; f.color.setHex(w.fog ? new Array(0xb4bec6, 0xa6b2bc, 0x8e7c7e, 0x0b131e).at(night ? 3 : (tm > 1.5 ? 2 : (tm > 0.5 ? 1 : 0))) : (bad && !night ? 0x46525e : L.at(6)));
+      f.density = w.fog ? 0.026 : (w.storm ? 0.012 : (w.rain ? 0.0075 : (w.snow && !night ? 0.0085 : L.at(7))));
+      layer.scene.environmentIntensity = night ? 0.22 : (bad ? 0.42 : 0.68);
+    },
+    // 影の有無は切り替えない (切替時に影の画像が破棄され、再入場で壊れるため)。影は描き直さないので他マップの負荷は増えない
+    lightOff: function(layer) { layer.sunLight.target.position.set(0, 0, 0); },
 
     placeStill: function(layer, spot, set) {
       var d = new layer.THREE.Object3D(); var i = 0; var k = 0;
@@ -7184,8 +7504,8 @@
           var tr = G.list.at(i);
           if (spot === 8) {
             var base = s === 3 ? c.win : (s === 2 ? c.aut : c.leaf); var h = (this.fr(tr.seed * 2.71) - 0.5) * (c.broad && s === 2 ? 0.16 : 0.035);
-            col.setHex(c.bark).multiplyScalar(dim * tr.shade * 2.2); G.trunk.setColorAt(i, col);
-            col.setRGB(Math.max(0.01, (base.at(0) + h) * tr.shade), Math.max(0.01, (base.at(1) + h * 0.4) * tr.shade), Math.max(0.01, (base.at(2) - h * 0.5) * tr.shade)).multiplyScalar(dim * (c.broad ? 1.0 : 1.7)); G.leaf.setColorAt(i, col);
+            col.setHex(c.bark).multiplyScalar(dim * tr.shade * (gpu.ownVeg ? 2.2 : 1.0)); G.trunk.setColorAt(i, col);
+            col.setRGB(Math.max(0.01, (base.at(0) + h) * tr.shade), Math.max(0.01, (base.at(1) + h * 0.4) * tr.shade), Math.max(0.01, (base.at(2) - h * 0.5) * tr.shade)).multiplyScalar(dim * (gpu.isApple ? (c.broad ? 2.4 : 2.7) : (c.broad ? 1.0 : (gpu.ownVeg ? 1.7 : 1.0)))); G.leaf.setColorAt(i, col);
           } else {
             col.setRGB(0.92, 0.62, 0.50).multiplyScalar(dim * tr.shade); G.trunk.setColorAt(i, col);
             var tier = 0;
@@ -7198,12 +7518,18 @@
         }
         G.trunk.instanceColor.needsUpdate = true; G.leaf.instanceColor.needsUpdate = true;
         G.leaf.visible = !(c && c.broad && s === 3);
+        if (G.trunkSnow) G.trunkSnow.visible = s === 3;
+        if (G.leafSnow) G.leafSnow.visible = s === 3;
+        if (!gpu.ownVeg) {
+          var ec = G.leaf.material; ec.emissive.setHex(tm > 2.5 ? 0x040c16 : (tm > 1.5 ? 0x261606 : (w.storm || w.rain ? 0x081806 : 0x14300a))); ec.emissiveIntensity = tm > 2.5 ? 0.06 : (tm > 1.5 ? 0.22 : (w.storm || w.rain ? 0.10 : 0.18));
+          G.trunk.material.color.setHex(s === 3 ? 0x8a827c : 0xffffff);
+        }
       }
       if (set.bush) {
         for (i = 0; i < set.bushList.length; i++) {
           var v = 0.86 + 0.28 * this.fr(set.bushList.at(i).seed * 7.7);
           if (s === 0) col.setRGB(0.26, 0.52, 0.14); else if (s === 2) col.setRGB(0.76, 0.34, 0.08); else if (s === 3) col.setRGB(0.22, 0.26, 0.20); else col.setRGB(0.16, 0.38, 0.11);
-          set.bush.setColorAt(i, col.multiplyScalar(dim * v));
+          set.bush.setColorAt(i, col.multiplyScalar(dim * v * (gpu.isApple && spot === 8 ? 2.4 : 1.0)));
         }
         set.bush.instanceColor.needsUpdate = true; this.placeBush(layer, spot, set, s === 3 ? (spot === 4 ? 0.45 : 0.55) : 1.0);
       }
@@ -7220,7 +7546,8 @@
     // 幹と樹冠の配置。SPOT 8 は1回だけ (揺れはシェーダー側)、SPOT 4 は傾いた幹と枝葉を同じ角度で揺らす
     sway: function(layer, spot, set, env) {
       var d = this.dummy || (this.dummy = new layer.THREE.Object3D()); var t = env.timeSec; var aw = Math.abs(env.windX); var g = 0; var i = 0; var tier = 0;
-      if (spot === 8 && set.placed) return;
+      if (spot === 8 && set.placed && gpu.ownVeg) return;
+      var wA = clampNum(aw / 14.0, 0.04, 1.8); var sg = env.windX < 0 ? -1.0 : 1.0;
       set.placed = true;
       var wN = Math.min(1.0, aw / 18.0);
       for (g = 0; g < set.groups.length; g++) {
@@ -7229,7 +7556,13 @@
           var tr = G.list.at(i);
           if (spot === 8) {
             var H = tr.h * 1.65; var R = tr.r * 1.4;
-            d.position.set(tr.x, tr.y, -tr.z); d.rotation.set(0.0, tr.rot, 0.0); d.scale.set(R * 0.52 * tr.mul, H * 0.94, R * 0.52 * tr.mul); d.updateMatrix(); G.trunk.setMatrixAt(i, d.matrix);
+            if (G.form) {
+              // 自作の木: 原本の樹冠の幅と高さに合わせて拡大し、幹と葉を同じ行列で置く
+              var wd = R * (1.82 + Math.min(0.40, Math.max(0.0, (tr.z - 16.0) * 0.016))) * 0.5 * G.cfg.tb * 0.80 / G.form.R;
+              d.position.set(tr.x, tr.y, -tr.z); d.rotation.set(0.0, tr.rot, 0.0); d.scale.set(wd, H / G.form.H, wd); d.updateMatrix(); G.trunk.setMatrixAt(i, d.matrix); G.leaf.setMatrixAt(i, d.matrix);
+              continue;
+            }
+            d.position.set(tr.x, tr.y, -tr.z); d.rotation.set(0.0, tr.rot, gpu.ownVeg ? 0.0 : -Math.atan2(sg * wA * 0.65 * (0.62 + 0.38 * Math.sin(t * (0.72 + wA * 0.45) + tr.seed * 1.35)) + Math.sin(t * 0.65 + tr.seed) * 0.18, tr.h), 'ZYX'); d.scale.set(R * 0.52 * tr.mul, H * 0.94, R * 0.52 * tr.mul); d.updateMatrix(); G.trunk.setMatrixAt(i, d.matrix);
             var vol = 1.82 + Math.min(0.40, Math.max(0.0, (tr.z - 16.0) * 0.016));
             d.position.set(tr.x, tr.y + H * 0.08, -tr.z); d.scale.set(R * vol, H * 0.92, R * vol); d.updateMatrix(); G.leaf.setMatrixAt(i, d.matrix);
           } else {
@@ -7244,6 +7577,16 @@
           }
         }
         G.trunk.instanceMatrix.needsUpdate = true; G.leaf.instanceMatrix.needsUpdate = true;
+      }
+      if (gpu.ownVeg) return;
+      // PC: 低木と下草も原本どおり揺らす
+      var am = Math.min(0.22, aw * 0.011); var k = 0; var wk = Math.round(env.season) === 3 ? 0.55 : 1.0;
+      for (i = 0; i < set.bushList.length; i++) { var b = set.bushList.at(i); var s1 = Math.sin(t * 1.6 + b.seed) * am * 0.5; d.position.set(b.x, b.y, -b.z); d.rotation.set(s1 * 0.4, b.rot, s1, 'XYZ'); d.scale.set(b.sx * wk, b.sy * wk, b.sx * wk); d.updateMatrix(); set.bush.setMatrixAt(i, d.matrix); }
+      if (set.bush) set.bush.instanceMatrix.needsUpdate = true;
+      for (k = 0; k < set.flora.length; k++) {
+        var fl = set.flora.at(k); if (!fl.mesh.visible) continue;
+        for (i = 0; i < fl.list.length; i++) { var it = fl.list.at(i); var s2 = Math.sin(t * 2.1 + it.x + it.z) * am; d.position.set(it.x, it.y, -it.z); d.rotation.set(s2 * 0.6, it.rot, s2, 'XYZ'); d.scale.set(it.sc, it.sc, it.sc); d.updateMatrix(); fl.mesh.setMatrixAt(i, d.matrix); }
+        fl.mesh.instanceMatrix.needsUpdate = true;
       }
     },
 
@@ -7260,7 +7603,7 @@
 
     // updateAndRender から毎回呼ぶ。準備が済みしだい植物を加える
     step: function(layer, env) {
-      var spot = env.spotIdx; if (!this.handles(spot) || this.failed) return;
+      var spot = env.spotIdx; if (!this.handles(spot)) return;
       var set = this.sets[spot];
       if (!set) { this.prepare(layer, spot); return; }
       var old = spot === 8 ? layer.spot8VegCache : null;
@@ -7274,8 +7617,13 @@
       var w = { storm: env.thunder > 0.45, rain: env.rain > 0.35, fog: env.pureFog > 0.45, snow: env.snow > 0.45 };
       var key = Math.round(env.season) + '_' + (env.timeMode > 2.5 ? 3 : (env.timeMode > 1.5 ? 2 : (env.timeMode > 0.5 ? 1 : 0))) + '_' + (w.storm ? 's' : (w.rain ? 'r' : (w.fog ? 'f' : (w.snow ? 'n' : 'c'))));
       set.env = env; set.w = w;
-      if (set.key !== key) { set.key = key; this.paint(layer, spot, set, env, w); }
+      if (!gpu.ownVeg) {
+        this.light(layer, set, env, w);
+        if (set.leafLevel !== pace.level) { set.leafLevel = pace.level; set.root.children.forEach(function(o) { var R = o.userData.real; if (R && R.kind === 1 && o.geometry.index) o.geometry.setDrawRange(0, Math.floor(o.geometry.index.count * pace.of('leaf') / 12) * 12); }); }
+      }
+      if (set.key !== key) { set.key = key; this.paint(layer, spot, set, env, w); if (!gpu.ownVeg) layer.sunLight.shadow.needsUpdate = true; }
       if (env.threeTick !== false || !set.shown) this.sway(layer, spot, set, env);
+      if (!gpu.ownVeg) set.shown = true;
     },
 
     // iosVeg.draw から呼ぶ。true:専用描画の準備完了 / false:まだ / null:専用描画なし
@@ -7328,7 +7676,7 @@
       this.ubuf = dev.createBuffer({ label: 'iosRealU', size: this.uData.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.bind0 = dev.createBindGroup({ layout: this.bgl0, entries: new Array(
         { binding: 0, resource: { buffer: this.ubuf } }, { binding: 1, resource: { buffer: iosVeg.inst } }, { binding: 2, resource: this.texArr.createView({ dimension: '2d-array' }) },
-        { binding: 3, resource: dev.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 4 }) }) });
+        { binding: 3, resource: dev.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }) }) });
       this.bind1 = dev.createBindGroup({ layout: this.bgl1, entries: new Array(
         { binding: 0, resource: this.shadowTex.createView() }, { binding: 1, resource: dev.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' }) }) });
       this.buildKey = iosVeg.key; this.instBuf = iosVeg.inst;
@@ -7369,7 +7717,7 @@
       for (i = 0; i < draws.length; i++) {
         var d = draws.at(i); var R = d.mesh.userData.real; if (!R) continue; var m = d.mesh.material; var o = 68 + d.mat * 12;
         put(o, m.color.r, m.color.g, m.color.b, R.trans);
-        put(o + 4, R.sway, R.kind === 2 ? 1.0 / 0.94 : 1.0 / 0.92, R.kind === 2 ? 0.0 : 0.08, m.alphaTest || 0.0);
+        put(o + 4, R.sway, R.tall ? R.tall : (R.kind === 2 ? 1.0 / 0.94 : 1.0 / 0.92), (R.tall || R.kind === 2) ? 0.0 : 0.08, m.alphaTest || 0.0);
         put(o + 8, R.lay, R.kind, R.flut, R.snow);
       }
       this.dev.queue.writeBuffer(this.ubuf, 0, F);
@@ -7378,8 +7726,9 @@
 
     // 描画が重くて画質の上限が「標準」になった端末だけ、葉の枚数を6割にする
     leafCount: function(d, spot) {
-      var low = iosQ.forcedLow || iosQ.capOf(spot) === 0;
-      return (low && d.mesh.userData.real.kind === 1) ? Math.floor(d.idx * 0.6 / 12) * 12 : d.idx;
+      if (d.mesh.userData.real.kind !== 1) return d.idx;
+      var f = spot === 8 ? pace.of('leaf') : ((iosQ.forcedLow || iosQ.capOf(spot) === 0) ? 0.6 : 1.0);
+      return f < 1.0 ? Math.floor(d.idx * f / 12) * 12 : d.idx;
     },
 
     // 影の下書きは、季節・時間帯・天候が変わった時だけ描き直す
@@ -7408,7 +7757,7 @@
     ),
     tier: 0, spot: -1, caps: {}, forcedLow: false,
     winStart: 0, calls: 0, frames: 0, latSum: 0, latN: 0, settleUntil: 0, goodWins: 0,
-    maxTier: function() { return /iPhone|iPod/i.test(String(navigator.userAgent)) ? 1 : 2; },
+    maxTier: function() { return /iPhone|iPod|Android/i.test(String(navigator.userAgent)) ? 1 : 2; },
     get: function() { return this.TIERS.at(this.tier); },
     capOf: function(spot) { var c = this.caps[spot]; return Math.min(this.maxTier(), c === undefined ? 2 : c); },
     restart: function(now, wait) {
@@ -7443,7 +7792,7 @@
         this.setTier(this.tier - 1, now);
         return;
       }
-      if (!this.forcedLow && this.tier < this.capOf(spot) && fps >= 28 && fps > callFps * 0.85 && lat < 26) {
+      if (!this.forcedLow && pace.level === 0 && this.tier < this.capOf(spot) && fps >= 28 && fps > callFps * 0.85 && lat < 26) {
         this.goodWins++;
         if (this.goodWins >= 2) this.setTier(this.tier + 1, now);
       } else this.goodWins = 0;
@@ -7459,6 +7808,7 @@
     lat: function(ms) { if (this.on && performance.now() > this.start) { this.sum += ms; this.n++; } },
     step: function(mobile, busy) {
       var now = performance.now();
+      if (pace.level > 0) { this.level = 0; this.cap = 0; }
       if (!this.on) { this.on = true; this.good = 0; this.reset(now, 2000); return; }
       if (busy) { this.reset(now, 1000); this.good = 0; return; }
       if (now - this.start < 2000) return;
@@ -7474,7 +7824,7 @@
   function iosDiag(stage, msg) {
     var txt = String(msg && msg.message ? msg.message : msg);
     console.error('[NogaminWebGPU] ' + stage + ':', txt);
-    if (!gpu.isApple || iosDiagSeen.has(stage) || iosDiagSeen.size >= 4) return;
+    if (!gpu.ownVeg || iosDiagSeen.has(stage) || iosDiagSeen.size >= 4) return;
     iosDiagSeen.add(stage);
     try {
       var box = document.getElementById('nogaminGpuDiag');
@@ -7483,7 +7833,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第13弾】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第15弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -7702,6 +8052,62 @@
   };
 
   /* ==========================================================================
+   * 9-A. 機種別の構成 (1ファイル内で PC / iOS系 / Android を分ける)
+   *      pc     : Three.js + EZTree (原本の木)              目標60fps
+   *      ios    : 専用レンダラー + 自作の木 (EZTree不使用)    目標30fps以上
+   *      android: 専用レンダラー + 軽量化したEZTreeの木      目標30fps
+   * ========================================================================== */
+  var PROFILES = {
+    pc: { name: 'PC', goal: 60, floor: 54, latMax: 14, leaf: new Array(1.0, 0.75, 0.55, 0.40), px: new Array(1.0, 1.0, 0.85, 0.72), layer: new Array(1.0, 0.85, 0.72, 0.60), every: new Array(2, 2, 3, 4) },
+    ios: { name: 'iOS', goal: 30, floor: 27, latMax: 28, leaf: new Array(1.0, 0.80, 0.62, 0.48), px: new Array(1.0, 0.90, 0.80, 0.70), layer: new Array(1.0, 0.90, 0.80, 0.70), every: new Array(2, 2, 3, 3) },
+    android: { name: 'Android', goal: 30, floor: 28, latMax: 28, leaf: new Array(1.0, 0.76, 0.56, 0.40), px: new Array(1.0, 0.82, 0.66, 0.52), layer: new Array(0.86, 0.74, 0.62, 0.52), every: new Array(2, 3, 4, 5) }
+  };
+  function detectProfile() {
+    var ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || ''); var touch = Number(navigator.maxTouchPoints) || 0;
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touch > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    // Androidの「PC版サイト」表示は Linux のPCと名乗るため、指操作の端末かどうかで見分ける
+    if (/Linux|CrOS/i.test(ua) && touch > 1 && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) return 'android';
+    return 'pc';
+  }
+
+  // 実測fpsが目標を下回り続けたら、葉の枚数・解像度・更新間隔を1段ずつ軽くする (深淵急流)
+  var pace = {
+    level: 0, on: false, start: 0, calls: 0, frames: 0, latSum: 0, latN: 0, fps: 0, lat: 0, low: 0, high: 0, raised: false, box: null, boxAt: 0,
+    P: function() { return PROFILES[gpu.profile]; },
+    of: function(name) { return this.P()[name].at(this.level); },
+    reset: function(now, wait) { this.start = now + wait; this.calls = 0; this.frames = 0; this.latSum = 0; this.latN = 0; },
+    painted: function() { this.frames++; },
+    landed: function(ms) { this.latSum += ms; this.latN++; },
+    step: function(spot, busy) {
+      var now = performance.now(); this.calls++; this.show(now, spot);
+      if (this.spot !== spot || busy) { this.spot = spot; this.low = 0; this.high = 0; this.reset(now, busy ? 1500 : 2500); return; }
+      if (now < this.start) { this.calls = 0; this.frames = 0; this.latSum = 0; this.latN = 0; return; }
+      var span = now - this.start; if (span < 1500) return;
+      var p = this.P(); var fps = this.frames * 1000 / span; var calls = this.calls * 1000 / span; var lat = this.latN > 0 ? this.latSum / this.latN : 0;
+      this.fps = fps; this.lat = lat; this.reset(now, 0);
+      if (spot !== 8 || calls < 12 || document.hidden) return;
+      // GPUが詰まっている時だけ軽くする (30Hz表示や省電力で呼び出し自体が少ない場合は対象外)
+      if (fps < p.floor && (lat > p.latMax || fps < calls * 0.85)) {
+        this.high = 0; this.low++;
+        if (this.low >= 2 && this.level < 3) { this.level++; this.low = 0; this.reset(now, 1200); }
+      } else {
+        this.low = 0;
+        // 余裕が15秒ほど続いたら1度だけ1段戻す
+        if (this.level > 0 && !this.raised && fps >= p.goal * 0.96 && lat < p.latMax * 0.45) { this.high++; if (this.high >= 10) { this.level--; this.high = 0; this.raised = true; this.reset(now, 1200); } } else this.high = 0;
+      }
+    },
+    // fps表示: PCは F8 キー、スマホ・タブレットは3本指タップで切り替え
+    toggle: function() { if (this.box) { this.box.remove(); this.box = null; return; } this.box = document.createElement('div'); this.box.style.cssText = 'position:fixed;left:6px;top:6px;z-index:99998;background:rgba(4,14,28,0.82);color:#a7f3d0;border-radius:6px;padding:4px 8px;font:12px/1.4 monospace;pointer-events:none;white-space:pre;'; document.body.appendChild(this.box); },
+    show: function(now, spot) {
+      if (!this.box || now - this.boxAt < 500) return; this.boxAt = now;
+      this.box.textContent = this.P().name + '版  ' + this.fps.toFixed(0) + 'fps  GPU ' + this.lat.toFixed(0) + 'ms\n背景 ' + gpu.bgW + 'x' + gpu.bgH + '  植物 ' + gpu.thW + 'x' + gpu.thH + '\n軽量化 ' + this.level + '段' + (gpu.ownVeg ? '  画質 ' + iosQ.get().name : '') + '  SPOT ' + spot;
+    }
+  };
+  window.addEventListener('keydown', function(e) { if (e.key === 'F8') pace.toggle(); });
+  window.addEventListener('touchstart', function(e) { if (e.touches && e.touches.length === 3) pace.toggle(); }, { passive: true });
+
+  /* ==========================================================================
    * 9. WebGPU 4段階HDRパイプライン管理状態
    * ========================================================================== */
   var gpu = {
@@ -7757,6 +8163,9 @@
     inFlight: 0,
     isMobile: false,
     isApple: false,
+    isAndroid: false,
+    profile: 'pc', // 'pc' / 'ios' / 'android'
+    ownVeg: false, // 植物・魚を同じGPU接続の専用レンダラーで描く端末 (iOS系・Android)
     safeMode: false,
     watchFrom: 0,
     disabled: false,
@@ -7775,9 +8184,9 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v14',
+    KEY: 'nogaminFishingGpuBoot_v16',
     SAFE_MS: 24 * 60 * 60 * 1000,
-    STABLE_MS: 120000,
+    STABLE_MS: 30000,
     read: function() {
       try { return JSON.parse(window.localStorage.getItem(this.KEY) || 'null') || {}; } catch (e) { return {}; }
     },
@@ -7792,10 +8201,12 @@
       var lowUntil = Number(rec.lowUntil) || 0;
       if (rec.booting && now - Number(rec.t || 0) < 10 * 60 * 1000) {
         // 高画質中に落ちた場合は木を残し、画質だけを標準へ下げる
-        if (rec.hq) lowUntil = now + this.SAFE_MS;
-        else safeUntil = now + this.SAFE_MS;
+        // 1回目は画質だけ下げる。下げた状態で再び落ちた時だけ、30分間だけ植物を省く
+        if (rec.hq || lowUntil <= now) lowUntil = now + this.SAFE_MS;
+        else safeUntil = Math.min(now + 30 * 60 * 1000, now + this.SAFE_MS);
       }
-      if (safeUntil > now) gpu.safeMode = true;
+      safeUntil = Math.min(safeUntil, now + 30 * 60 * 1000);
+      if (safeUntil > now) { gpu.safeMode = true; iosDiag('植物を省略中', '前回の描画が2回続けて異常終了したため、30分間だけ植物なしで表示します'); }
       if (lowUntil > now) iosQ.forcedLow = true;
       gpu.bootWatching = true;
       this.write({ booting: true, t: now, safeUntil: safeUntil, lowUntil: lowUntil, hq: false });
@@ -7804,7 +8215,7 @@
       var rec = this.read();
       rec.hq = hq;
       // 画質を上げた直後は、安定確認が済むまで監視を延長する
-      if (hq && gpu.isApple) { rec.booting = true; rec.t = Date.now(); gpu.bootWatching = true; gpu.watchFrom = performance.now(); }
+      if (hq && gpu.ownVeg) { rec.booting = true; rec.t = Date.now(); gpu.bootWatching = true; gpu.watchFrom = performance.now(); }
       this.write(rec);
     },
     lowQualityFor24h: function() {
@@ -7839,8 +8250,10 @@
     resetGpuState();
     if (planned) return;
     console.warn('WebGPU device lost:', info && info.message);
-    if (gpu.isApple) iosDiag('GPU停止 (device lost)', (info && (info.reason + ' ' + info.message)) || 'unknown');
-    if (gpu.isApple && iosQ.tier > 0) {
+    if (gpu.ownVeg) iosDiag('GPU停止 (device lost)', (info && (info.reason + ' ' + info.message)) || 'unknown');
+    var firstLoss = gpu.ownVeg && !gpu.lostTimes.some(function(t) { return performance.now() - t < 60000; });
+    if (gpu.isApple && iosQ.tier > 0 || firstLoss) {
+      gpu.lostTimes.push(performance.now());
       // 高画質が原因とみなし、木を残したまま標準画質で復帰する
       bootGuard.lowQualityFor24h();
       return;
@@ -7930,7 +8343,7 @@
     var bh = Math.max(1, bgH >> 1);
     var dev = gpu.device;
     var rtUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
-    var extUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
+    var extUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC;
 
     gpu.hdrBgTex = dev.createTexture({ size: new Array(bgW, bgH, 1), format: 'rgba16float', usage: rtUsage });
     gpu.hdrMergedTex = dev.createTexture({ size: new Array(outW, outH, 1), format: 'rgba16float', usage: rtUsage });
@@ -8049,7 +8462,7 @@
     }).catch(function(err) {
       gpu.pendingSpots.delete(spotKey);
       console.error('WebGPU spot pipeline failed:', spotKey, err);
-      if (gpu.isApple) iosDiag('背景pipeline失敗 SPOT ' + spotKey, err);
+      if (gpu.ownVeg) iosDiag('背景pipeline失敗 SPOT ' + spotKey, err);
       if (!isWarmup && gpu.activeSpotKey === spotKey && typeof window.setFishingGpuLoading === 'function') {
         window.setFishingGpuLoading(false);
       }
@@ -8068,7 +8481,7 @@
     var adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) { hideLoad(); return; }
     var device = await adapter.requestDevice();
-    device.addEventListener('uncapturederror', function(ev) { if (gpu.isApple) iosDiag('GPU検証エラー', ev.error); });
+    device.addEventListener('uncapturederror', function(ev) { if (gpu.ownVeg) iosDiag('GPU検証エラー', ev.error); });
     device.lost.then(function(info) { handleDeviceLost(device, info); });
     var ctx = canvas.getContext('webgpu');
     if (!ctx) { hideLoad(); return; }
@@ -8076,10 +8489,12 @@
     ctx.configure({ device: device, format: format, alphaMode: 'opaque' });
 
     var initSpotKey = clampNum(Math.round(Number(initialSpotIdx) || 0), 0, 10);
-    var uaInit = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
-    var isMobInit = /Android|iPhone|iPad|iPod|Mobile/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1) || (window.innerWidth < 820);
+    gpu.profile = detectProfile();
+    var isMobInit = gpu.profile !== 'pc';
     gpu.isMobile = isMobInit;
-    gpu.isApple = /iPhone|iPad|iPod/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1);
+    gpu.isApple = gpu.profile === 'ios';
+    gpu.isAndroid = gpu.profile === 'android';
+    gpu.ownVeg = gpu.isApple || gpu.isAndroid;
     if (isMobInit) bootGuard.begin();
     // Three.js は PC=WebGPURenderer / モバイル=軽量WebGLRenderer で有効マップのみ遅延ロード
     // iPad/iPhone は背景が安定してから読み込む (render側で開始)
@@ -8250,7 +8665,7 @@
     gpu.initStarted = true;
     initWebGpuCore(canvas, spotIdx).catch(function(err) {
       console.error('WebGPU unified warmup failed:', err);
-      if (gpu.isApple) iosDiag('初期化失敗', err);
+      if (gpu.ownVeg) iosDiag('初期化失敗', err);
       gpu.initStarted = false;
     });
   };
@@ -8258,7 +8673,8 @@
   window.disposeNogaminFishingWebGPU = function() {
     bootGuard.end();
     resetGpuState();
-    threeLayer.dispose();
+    // PC: Three.jsは同じページ内で描画装置を作り直すと環境光の生成で必ず失敗するため、破棄せず次の入場で使い回す
+    if (gpu.ownVeg) threeLayer.dispose();
   };
 
   window.renderNogaminFishingWebGPU = function(canvas, params) {
@@ -8274,7 +8690,7 @@
       }
       initWebGpuCore(canvas, spotKey).catch(function(err) {
         console.error('WebGPU unified init failed:', err);
-        if (gpu.isApple) iosDiag('初期化失敗', err);
+        if (gpu.ownVeg) iosDiag('初期化失敗', err);
         if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(false);
       });
       return;
@@ -8300,12 +8716,10 @@
       gpu.canvas = canvas;
     }
 
-    var uaGpu = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
-    var isTouchMacGpu = (/Macintosh/i.test(uaGpu) && Number(navigator.maxTouchPoints) > 1);
-    var isMobileOrTabletGpu = /Android|iPhone|iPad|iPod|Mobile/i.test(uaGpu) || isTouchMacGpu || (window.innerWidth < 820);
+    var isMobileOrTabletGpu = gpu.profile !== 'pc'; // 画面幅では判定しない (PCの狭い枠がスマホ扱いになるのを防ぐ)
     var cssW = (params.cssW > 15) ? params.cssW : (canvas.clientWidth || 420);
     var cssH = (params.cssH > 15) ? params.cssH : (canvas.clientHeight || 270);
-    var hq = gpu.isApple ? iosQ.get() : null;
+    var hq = gpu.ownVeg ? iosQ.get() : null;
     var dprOut = Math.min(window.devicePixelRatio || 1, hq ? hq.dpr : (isMobileOrTabletGpu ? 1.15 : 1.25));
     var outW = Math.max(1, Math.round(cssW * dprOut));
     var outH = Math.max(1, Math.round(cssH * dprOut));
@@ -8321,7 +8735,8 @@
     // SPOT 8: 地形探しの廃止で浮いた分を背景の解像度へ回す。植物・魚の層の大きさ(thW)は変えない
     var fit8 = Math.min(1.0, Math.sqrt(maxBgPixels / (outW * outH)));
     var layW = Math.max(1, Math.round(outW * fit8)); var layH = Math.max(1, Math.round(outH * fit8));
-    if (spotKey === 8) maxBgPixels = hq ? (iosQ.forcedLow ? hq.bg : hq.bg8) : abyssQ.px(isMobileOrTabletGpu);
+    if (spotKey !== 8 && pace.level > 0 && !gpu.ownVeg) pace.level = 0;
+    if (spotKey === 8) maxBgPixels = pace.of('px') * pace.of('px') * (hq ? (iosQ.forcedLow || (gpu.isAndroid && iosQ.tier === 0) ? hq.bg : hq.bg8) : abyssQ.px(isMobileOrTabletGpu));
     else abyssQ.leave();
     if (bgW * bgH > maxBgPixels) {
       var fitBg = Math.sqrt(maxBgPixels / (bgW * bgH));
@@ -8334,9 +8749,10 @@
     }
     if (document.hidden) return;
     // SPOT 5 モバイル: GPU処理が2フレーム分たまったら描画を見送り、操作への遅延蓄積を防ぐ
-    if (gpu.isApple) iosQ.step(spotKey, gpu.paintedFrames < 12 || (getPreset(spotKey).useThreeLayer && !gpu.safeMode && !threeLayer.failed && !iosVeg.failed && !gpu.threeHasValidTex));
-    if (spotKey === 8 && !gpu.isApple) abyssQ.step(isMobileOrTabletGpu, gpu.paintedFrames < 60 || !gpu.firstFramePainted);
-    if ((spotKey === 5 || spotKey === 8 || gpu.isApple) && isMobileOrTabletGpu && gpu.inFlight >= 2) return;
+    if (gpu.ownVeg) iosQ.step(spotKey, gpu.paintedFrames < 12 || (getPreset(spotKey).useThreeLayer && !gpu.safeMode && !threeLayer.failed && !iosVeg.failed && !gpu.threeHasValidTex));
+    if (spotKey === 8 && !gpu.ownVeg) abyssQ.step(isMobileOrTabletGpu, gpu.paintedFrames < 60 || !gpu.firstFramePainted);
+    pace.step(spotKey, !gpu.firstFramePainted || (spotKey === 8 && iosReal.waiting(8)));
+    if ((spotKey === 5 || spotKey === 8 || gpu.ownVeg) && isMobileOrTabletGpu && gpu.inFlight >= 2) return;
 
     var swapView = null;
     try {
@@ -8350,13 +8766,16 @@
     var isLite5 = spotKey === 5 && isMobileOrTabletGpu;
     // iOS系は1.4倍で描いて縮小合成し、なめらか処理(MSAA)の代わりにする
     var ssK = hq ? hq.ss : 1.0;
-    var thW = (isLite5 || gpu.isApple) ? Math.round(outW * ssK) : layW;
-    var thH = (isLite5 || gpu.isApple) ? Math.round(outH * ssK) : layH;
+    if (spotKey === 8) ssK = ssK * pace.of('layer');
+    var thW = (isLite5 || gpu.ownVeg) ? Math.round(outW * ssK) : (spotKey === 8 ? Math.round(outW * ssK) : layW);
+    var thH = (isLite5 || gpu.ownVeg) ? Math.round(outH * ssK) : (spotKey === 8 ? Math.round(outH * ssK) : layH);
     ensureRenderTargets(outW, outH, bgW, bgH, thW, thH);
     ensureBakeUploaded(spotKey);
 
     params.isMobile = isMobileOrTabletGpu;
     var env = bakeMgr.computeEnvState(params, outW, outH);
+    var native8 = spotKey === 8 && iosReal.nativeOn();
+    bakeMgr.uData[115] = native8 ? 1.0 : 0.0;
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
     // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード (PC:30fps / モバイル:WebGLRenderer 15fps間引き)
@@ -8368,21 +8787,22 @@
       if (!threeLayer.started && !threeLayer.failed && threeStartOk) {
         threeLayer.loadDeps(isMobileOrTabletGpu);
       }
-      var threeInterval = isMobileOrTabletGpu ? (spotKey === 5 ? 3 : (gpu.isApple ? 2 : 4)) : 2;
+      var threeInterval = isMobileOrTabletGpu ? (spotKey === 5 ? 3 : (gpu.ownVeg ? 2 : 4)) : 2;
+      if (spotKey === 8) threeInterval = pace.of('every');
       var threeTick = (gpu.threeLastSpot !== spotKey) || !gpu.threeHasValidTex || ((gpu.threeFrameCounter % threeInterval) === 0);
       // SPOT 5: 視点が動いたフレームは必ず背景と同時に描画し、植生の遅れ・滑りをゼロにする
       var camKey5 = env.camX.toFixed(4) + '_' + env.camY.toFixed(4) + '_' + env.camPanYaw.toFixed(5) + '_' + env.basePitch.toFixed(5);
-      var needThreeUpdate = threeTick || ((spotKey === 5 || gpu.isApple) && gpu.threeCamKey !== camKey5);
+      var needThreeUpdate = threeTick || ((spotKey === 5 || spotKey === 8 || gpu.ownVeg) && gpu.threeCamKey !== camKey5);
       env.threeTick = threeTick;
       gpu.threeFrameCounter = gpu.threeFrameCounter + 1;
       if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, thW, thH)) {
         try {
-          if (gpu.isApple) {
+          if (gpu.ownVeg) {
             if (!iosVeg.drawn) throw new Error('iosVeg not ready');
           } else {
             gpu.device.queue.copyExternalImageToTexture(
               { source: threeLayer.canvas },
-              { texture: gpu.threeTex },
+              { texture: gpu.threeTex, premultipliedAlpha: native8 },
               new Array(thW, thH)
             );
           }
@@ -8408,7 +8828,7 @@
     // SPOT 5 モバイル: 視点静止中の背景は約30fpsで更新し、前回結果を再利用 (竿・ウキ・雨は毎フレーム)
     var camKeyBg = env.camX.toFixed(4) + '_' + env.camY.toFixed(4) + '_' + env.camPanYaw.toFixed(5) + '_' + env.basePitch.toFixed(5);
     var nowBg = performance.now();
-    var bg30 = isLite5 || gpu.isApple || (spotKey === 8 && isMobileOrTabletGpu);
+    var bg30 = isLite5 || gpu.ownVeg || (spotKey === 8 && isMobileOrTabletGpu);
     var needBg = !bg30 || gpu.bgCamKey !== camKeyBg + '_' + spotKey || (nowBg - gpu.bgLastTime) >= 30;
     if (needBg) {
       gpu.bgCamKey = bg30 ? camKeyBg + '_' + spotKey : '';
@@ -8477,11 +8897,12 @@
     p5.end();
 
     gpu.device.queue.submit(new Array(enc.finish()));
-    if (isLite5 || gpu.isApple || spotKey === 8) {
+    pace.painted();
+    if (isLite5 || gpu.ownVeg || spotKey === 8) {
       var flightAt = performance.now();
       iosQ.painted();
       var flightDev = gpu.device;
-      var landed = function() { iosQ.lat(performance.now() - flightAt); if (spotKey === 8) abyssQ.lat(performance.now() - flightAt); if (gpu.device === flightDev) gpu.inFlight = Math.max(0, gpu.inFlight - 1); };
+      var landed = function() { iosQ.lat(performance.now() - flightAt); pace.landed(performance.now() - flightAt); if (spotKey === 8) abyssQ.lat(performance.now() - flightAt); if (gpu.device === flightDev) gpu.inFlight = Math.max(0, gpu.inFlight - 1); };
       gpu.inFlight = gpu.inFlight + 1;
       flightDev.queue.onSubmittedWorkDone().then(landed, landed);
     }
@@ -8492,7 +8913,7 @@
 
     // SPOT 5: 植生の生成はロード画面中に済ませる (失敗時・12秒超過時は背景のみで開始)
     if (spotKey === 5 && gpu.spot5WaitStart === 0) gpu.spot5WaitStart = performance.now();
-    var waitVeg5 = spotKey === 5 && useThree && !threeLayer.failed && (gpu.isApple ? !gpu.threeHasValidTex && !iosVeg.failed : !threeLayer.spot5VegCache) && (performance.now() - gpu.spot5WaitStart) < 12000;
+    var waitVeg5 = spotKey === 5 && useThree && !threeLayer.failed && (gpu.ownVeg ? !gpu.threeHasValidTex && !iosVeg.failed : !threeLayer.spot5VegCache) && (performance.now() - gpu.spot5WaitStart) < 12000;
     if (waitVeg5) {
       if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(true, '森と水辺を生成中…');
     } else if (useThree && !threeLayer.failed && iosReal.waiting(spotKey)) {
