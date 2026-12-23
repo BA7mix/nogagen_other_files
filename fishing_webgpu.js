@@ -2306,17 +2306,17 @@
     ' }var dTetra = 99.0; var bakedAoBest = 1.0;let pitch = 2.08; let unitSc = 1.34;if (p.y > -0.55 && p.y < 3.45 && p.z > 2.95 && p.z < 6.45) {let topCell = floor(p.x / pitch);' +
     'for (var dx0: i32 = -1; dx0 <= 1; dx0 = dx0 + 1) {let cid0 = topCell + f32(dx0);if (abs(p.x - (cid0 + 0.5) * pitch) > 2.45) { continue; }let r0a = hash21(vec2<f32>(cid0, 8.9));' +
     'let r0b = hash21(vec2<f32>(cid0, 12.1));let r0c = hash21(vec2<f32>(cid0, 15.7));let c0 = vec3<f32>((cid0 + 0.5) * pitch + (r0a - 0.5) * 0.34, 1.34 + (r0b - 0.5) * 0.28, 4.58 + (r0c - 0.5) * 0.36);' +
-    'let dp0 = p - c0; let dpSq0 = dot(dp0, dp0);if (dpSq0 > 5.0625) { let dCull0 = sqrt(dpSq0) - 1.66; if (dCull0 < dTetra) { dTetra = dCull0; } continue;' +
+    'let dp0 = p - c0; let dpSq0 = dot(dp0, dp0);if (dpSq0 > 3.25) { if (0.38 < dTetra) { dTetra = 0.38; } continue;' +
     ' }let tilt0 = select(0.18, 0.96, fract(cid0 * 0.5) > 0.25) + (r0b - 0.5) * 0.34;let rot0 = rotY3(r0a * 6.283185 + cid0 * 2.094) * rotX3(tilt0) * rotZ3((r0c - 0.5) * 0.65);' +
     'let res0 = sampleBakedTetra(rot0 * dp0, unitSc, exact);if (res0.x < dTetra) { dTetra = res0.x; bakedAoBest = res0.y; }}}if (p.y > -1.45 && p.y < 2.45 && p.z > 4.05 && p.z < 8.15) {' +
     'let midCell = floor((p.x + pitch * 0.5) / pitch);for (var dx1: i32 = -1; dx1 <= 1; dx1 = dx1 + 1) {let cid1 = midCell + f32(dx1);if (abs(p.x - cid1 * pitch) > 2.45) {' +
     ' continue; }let r1a = hash21(vec2<f32>(cid1, 1.7));let r1b = hash21(vec2<f32>(cid1, 4.3));let r1c = hash21(vec2<f32>(cid1, 6.9));let c1 = vec3<f32>(cid1 * pitch + (r1a - 0.5) * 0.36, 0.32 + (r1b - 0.5) * 0.26, 6.02 + (r1c - 0.5) * 0.38);' +
-    'let dp1 = p - c1; let dpSq1 = dot(dp1, dp1);if (dpSq1 > 5.0625) { let dCull1 = sqrt(dpSq1) - 1.66; if (dCull1 < dTetra) { dTetra = dCull1; } continue;' +
+    'let dp1 = p - c1; let dpSq1 = dot(dp1, dp1);if (dpSq1 > 3.25) { if (0.38 < dTetra) { dTetra = 0.38; } continue;' +
     ' }let tilt1 = select(0.22, 1.04, fract((cid1 + 1.0) * 0.5) > 0.25) + (r1b - 0.5) * 0.36;let rot1 = rotY3(r1a * 6.283185 + cid1 * 2.094) * rotX3(tilt1) * rotZ3((r1c - 0.5) * 0.70);' +
     'let res1 = sampleBakedTetra(rot1 * dp1, unitSc, exact);if (res1.x < dTetra) { dTetra = res1.x; bakedAoBest = res1.y; }}}if (p.y < 1.50 && p.z > 5.35 && p.z < 9.85) {' +
     'let botCell = floor((p.x + 0.25) / pitch);for (var dx2: i32 = -1; dx2 <= 1; dx2 = dx2 + 1) {let cid2 = botCell + f32(dx2);if (abs(p.x - (cid2 + 0.25) * pitch) > 2.45) {' +
     ' continue; }let r2a = hash21(vec2<f32>(cid2, 19.3));let r2b = hash21(vec2<f32>(cid2, 23.7));let r2c = hash21(vec2<f32>(cid2, 29.1));let c2 = vec3<f32>((cid2 + 0.25) * pitch + (r2a - 0.5) * 0.38, -0.66 + (r2b - 0.5) * 0.24, 7.48 + (r2c - 0.5) * 0.40);' +
-    'let dp2 = p - c2; let dpSq2 = dot(dp2, dp2);if (dpSq2 > 5.0625) { let dCull2 = sqrt(dpSq2) - 1.66; if (dCull2 < dTetra) { dTetra = dCull2; } continue;' +
+    'let dp2 = p - c2; let dpSq2 = dot(dp2, dp2);if (dpSq2 > 3.25) { if (0.38 < dTetra) { dTetra = 0.38; } continue;' +
     ' }let tilt2 = select(0.16, 1.08, fract(cid2 * 0.5) > 0.25) + (r2b - 0.5) * 0.36;let rot2 = rotY3(r2a * 6.283185 + cid2 * 2.094) * rotX3(tilt2) * rotZ3((r2c - 0.5) * 0.68);' +
     'let res2 = sampleBakedTetra(rot2 * dp2, unitSc, exact);if (res2.x < dTetra) { dTetra = res2.x; bakedAoBest = res2.y; }}}var dRubble = 99.0;if (p.y < 0.25 && p.z > 3.2 && p.z < 9.2) {' +
     'let rWave = ridgedFbm(p.xz * 2.2) * 0.34 + fbm(p.xz * 5.5) * 0.14;dRubble = p.y - (-0.68 + (p.z - 3.5) * -0.11 + rWave);}if (dTetra < dWall && dTetra < dRubble) {' +
@@ -2467,9 +2467,9 @@
     ' var preTBw = 1.20; var preBwMat = 0.0; var preBwHighOpaque = false;if (dir.y < 0.0005 && uv.y < 0.92 && dir.z > 0.04) {let invBwD = 1.0 / select(dir, vec3<f32>(1e-5), abs(dir) < vec3<f32>(1e-5));' +
     'let bwT1 = (vec3<f32>(-24.0, -3.5, 0.25) - ori) * invBwD;let bwT2 = (vec3<f32>(24.0, 3.65, 10.6) - ori) * invBwD;let bwNear = max(max(min(bwT1.x, bwT2.x), min(bwT1.y, bwT2.y)), min(bwT1.z, bwT2.z));' +
     'let bwFar = min(min(max(bwT1.x, bwT2.x), max(bwT1.y, bwT2.y)), max(bwT1.z, bwT2.z));preTBw = max(0.35, bwNear); var prevTBw = preTBw;let maxTBw = min(20.5, bwFar);' +
-    'if (maxTBw >= preTBw) {for (var i: i32 = 0; i < 80; i = i + 1) {let bpBw = ori + dir * preTBw; if (bpBw.y > 3.70 && dir.y >= 0.0) { break; } let bd = mapBreakwaterScene(bpBw, &preBwMat);' +
-    'if (bd < 0.0006) {preHitBw = true; var tLo = prevTBw; var tHi = preTBw;for (var bi: i32 = 0; bi < 5; bi = bi + 1) {let tMid = (tLo + tHi) * 0.5;if (mapBreakwaterScene(ori + dir * tMid, &preBwMat) < 0.0) {' +
-    ' tHi = tMid; } else { tLo = tMid; }}preTBw = (tLo + tHi) * 0.5; break;}prevTBw = preTBw; preTBw = preTBw + max(0.007, bd * 0.78);if (preTBw > maxTBw) {' +
+    'if (maxTBw >= preTBw) {for (var i: i32 = 0; i < 48; i = i + 1) {let bpBw = ori + dir * preTBw; if (bpBw.y > 3.70 && dir.y >= 0.0) { break; } let bd = mapBreakwaterScene(bpBw, &preBwMat);' +
+    'if (bd < 0.0012) {preHitBw = true; var tLo = prevTBw; var tHi = preTBw;for (var bi: i32 = 0; bi < 4; bi = bi + 1) {let tMid = (tLo + tHi) * 0.5;if (mapBreakwaterScene(ori + dir * tMid, &preBwMat) < 0.0) {' +
+    ' tHi = tMid; } else { tLo = tMid; }}preTBw = (tLo + tHi) * 0.5; break;}prevTBw = preTBw; preTBw = preTBw + max(0.012, bd * 0.86);if (preTBw > maxTBw) {' +
     ' break; }}}if (preHitBw) {let hpBwPre = ori + dir * preTBw;if (hpBwPre.y > 0.25) { preBwHighOpaque = true; }}}var n = vec3<f32>(0.0, 1.0, 0.0);' +
     ' var waveH = -0.18; var fresnel = 0.0; var refl = horSky;let baseDeepWater = select(vec3<f32>(0.002, 0.018, 0.052), vec3<f32>(0.0005, 0.004, 0.016) * nightMoonMul, u.u_timeMode > 2.5);' +
     'let baseSssCol = select(vec3<f32>(0.008, 0.135, 0.195), vec3<f32>(0.003, 0.032, 0.075) * nightMoonMul, u.u_timeMode > 2.5);var deepWater = baseDeepWater;' +
@@ -2596,13 +2596,14 @@
     'let splashZone = smoothstep(permReachY + 0.65, permReachY - 0.06, hp.y);let tipWearMask = select(0.0, smoothstep(0.42, 0.92, geomN.y) * smoothstep(0.28, 0.72, concMacro + erodePatch * 0.35), matId > 1.5 && matId < 2.95 && hp.y > permReachY + 0.06);' +
     'var aggSample = vec3<f32>(0.0, 0.5, 1.0);if (tBw <= 8.5) { aggSample = gravelAggregateBw(uvTriXZ * 36.0 + vec2<f32>(hp.y * 16.0, -hp.y * 13.0)); }var aggFine = vec3<f32>(0.0, 0.5, 1.0);' +
     'if (tBw <= 5.2) { aggFine = gravelAggregateBw(uvTriXY * 78.0 - vec2<f32>(hp.z * 21.0, hp.y * 19.0)); }let aggMask = clamp(tipWearMask * 0.88 + erodePatch * 0.42 * distFadeBw + 0.14 * distFadeBw, 0.0, 1.0);' +
-    'let effloStreak = smoothstep(0.56, 0.88, fbm(vec2<f32>(hp.x * 5.2 + hp.z * 3.8, hp.y * 1.35)));let efflorescence = effloStreak * smoothstep(permReachY + 0.06, permReachY + 0.72, hp.y) * 0.24;' +
-    'let crackField = ridgedFbm(uvTriXZ * 2.8 + uvTriXY * 2.2 + vec2<f32>(1.7, 4.3));let crackPatch = smoothstep(0.55, 0.82, warmShiftOrg);let crackLine = smoothstep(0.92, 0.985, crackField) * crackPatch * distFadeBw;' +
-    'let crevicePour = select(0.0, smoothstep(0.18, 0.68, fract(matId)) * smoothstep(0.45, 0.88, ridgedFbm(vec2<f32>(hp.x * 12.0, hp.y * 2.4 + u.u_time * 1.65))), matId >= 2.0);' +
-    'let drainRill = max(smoothstep(0.62, 0.90, ridgedFbm(vec2<f32>(hp.x * 9.5 + concMacro * 2.5, hp.y * 1.8))), crevicePour * 0.92) * smoothstep(wetReachY + 0.58, wetReachY - 0.02, hp.y) * (1.0 - permWetBand) * calmScaleBw;' +
+    'let effloStreak = smoothstep(0.56, 0.88, noise(vec2<f32>(hp.x * 5.2 + hp.z * 3.8, hp.y * 1.35)) * 0.65 + concMacro * 0.35);let efflorescence = effloStreak * smoothstep(permReachY + 0.06, permReachY + 0.72, hp.y) * 0.24;' +
+    'let crackField = 1.0 - abs(noise(uvTriXZ * 2.8 + uvTriXY * 2.2 + vec2<f32>(1.7, 4.3)) * 2.0 - 1.0);let crackPatch = smoothstep(0.55, 0.82, warmShiftOrg);let crackLine = smoothstep(0.92, 0.985, crackField) * crackPatch * distFadeBw;' +
+    'let rillWave = 1.0 - abs(noise(vec2<f32>(hp.x * 10.5 + concMacro * 2.5, hp.y * 2.1 + u.u_time * 1.25)) * 2.0 - 1.0);' +
+    'let crevicePour = select(0.0, smoothstep(0.18, 0.68, fract(matId)) * smoothstep(0.55, 0.92, rillWave), matId >= 2.0);' +
+    'let drainRill = max(smoothstep(0.68, 0.94, rillWave), crevicePour * 0.92) * smoothstep(wetReachY + 0.58, wetReachY - 0.02, hp.y) * (1.0 - permWetBand) * calmScaleBw;' +
     'splashWetBand = clamp(max(splashWetBand, drainRill * 0.84), 0.0, 1.0);wetBand = max(permWetBand, splashWetBand);let moldSeam = crackLine * 0.55;let wallJoint = select(smoothstep(0.022, 0.0, abs(fract(hp.x * 0.50) - 0.5)) * 0.42, 0.0, matId > 1.5);' +
     'let pConGrid = vec2<f32>(fract(hp.x * 1.50) - 0.5, fract((hp.y + 0.2) * 1.65) - 0.5);let pConHole = select(smoothstep(0.065, 0.035, length(pConGrid)) * step(0.15, hp.y), 0.0, matId > 1.5);' +
-    'let barnaclePatch = smoothstep(0.32, 0.72, fbm(uvTriXZ * 6.5 + hp.y * 5.0));let barnacleCell = (uvTriXZ + vec2<f32>(hp.y * 0.65, -hp.y * 0.55)) * 64.0;' +
+    'let barnaclePatch = smoothstep(0.32, 0.72, noise(uvTriXZ * 6.5 + hp.y * 5.0) * 0.6 + concMacro * 0.4);let barnacleCell = (uvTriXZ + vec2<f32>(hp.y * 0.65, -hp.y * 0.55)) * 64.0;' +
     'let bDist = length(fract(barnacleCell) - 0.5);let bRnd = hash21(floor(barnacleCell));let barnacleBand = smoothstep(0.34, 0.0, abs(hp.y - (permReachY + 0.04))) + smoothstep(0.24, 0.0, abs(hp.y - (permReachY + 0.22))) * 0.45;' +
     'let barnacleCluster = smoothstep(0.44, 0.14, bDist) * step(0.34, bRnd) * clamp(barnacleBand, 0.0, 1.0) * barnaclePatch * distFadeBw;let noriZone = smoothstep(permReachY + 0.06, permReachY - 0.24, hp.y) * smoothstep(0.28, 0.72, erodePatch * 0.6 + concToneOrg * 0.4);' +
     'let greenMossZone = smoothstep(0.28, 0.0, abs(hp.y - (permReachY - 0.03))) * smoothstep(0.32, 0.74, concMacro * 0.55 + warmShiftOrg * 0.45);var gritGrad = vec3<f32>(0.0);' +
@@ -5737,6 +5738,8 @@
     bgComp: null,
     rtW: 0,
     rtH: 0,
+    bgW: 0,
+    bgH: 0,
     firstFramePainted: false,
     warmupTimer: null,
     threeFrameCounter: 0,
@@ -5763,6 +5766,8 @@
     gpu.pendingSpots.clear();
     gpu.rtW = 0;
     gpu.rtH = 0;
+    gpu.bgW = 0;
+    gpu.bgH = 0;
     gpu.bakeSpotLoaded = -1;
     gpu.firstFramePainted = false;
     gpu.threeFrameCounter = 0;
@@ -5782,27 +5787,29 @@
     gpu.bakeSpotLoaded = spotKey;
   }
 
-  function ensureRenderTargets(w, h) {
-    if (gpu.rtW === w && gpu.rtH === h) return;
+  function ensureRenderTargets(outW, outH, bgW, bgH) {
+    if (gpu.rtW === outW && gpu.rtH === outH && gpu.bgW === bgW && gpu.bgH === bgH) return;
     if (gpu.hdrBgTex) gpu.hdrBgTex.destroy();
     if (gpu.hdrMergedTex) gpu.hdrMergedTex.destroy();
     if (gpu.bloomTexA) gpu.bloomTexA.destroy();
     if (gpu.bloomTexB) gpu.bloomTexB.destroy();
     if (gpu.threeTex) gpu.threeTex.destroy();
 
-    gpu.rtW = w;
-    gpu.rtH = h;
-    var bw = Math.max(1, w >> 2);
-    var bh = Math.max(1, h >> 2);
+    gpu.rtW = outW;
+    gpu.rtH = outH;
+    gpu.bgW = bgW;
+    gpu.bgH = bgH;
+    var bw = Math.max(1, bgW >> 1);
+    var bh = Math.max(1, bgH >> 1);
     var dev = gpu.device;
     var rtUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
     var extUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
 
-    gpu.hdrBgTex = dev.createTexture({ size: new Array(w, h, 1), format: 'rgba16float', usage: rtUsage });
-    gpu.hdrMergedTex = dev.createTexture({ size: new Array(w, h, 1), format: 'rgba16float', usage: rtUsage });
+    gpu.hdrBgTex = dev.createTexture({ size: new Array(bgW, bgH, 1), format: 'rgba16float', usage: rtUsage });
+    gpu.hdrMergedTex = dev.createTexture({ size: new Array(outW, outH, 1), format: 'rgba16float', usage: rtUsage });
     gpu.bloomTexA = dev.createTexture({ size: new Array(bw, bh, 1), format: 'rgba16float', usage: rtUsage });
     gpu.bloomTexB = dev.createTexture({ size: new Array(bw, bh, 1), format: 'rgba16float', usage: rtUsage });
-    gpu.threeTex = dev.createTexture({ size: new Array(w, h, 1), format: 'rgba8unorm-srgb', usage: extUsage });
+    gpu.threeTex = dev.createTexture({ size: new Array(bgW, bgH, 1), format: 'rgba8unorm-srgb', usage: extUsage });
 
     gpu.hdrBgView = gpu.hdrBgTex.createView();
     gpu.hdrMergedView = gpu.hdrMergedTex.createView();
@@ -6117,18 +6124,26 @@
     var isMobileOrTabletGpu = /Android|iPhone|iPad|iPod|Mobile/i.test(uaGpu) || isTouchMacGpu || (window.innerWidth < 820);
     var cssW = (params.cssW > 15) ? params.cssW : (canvas.clientWidth || 420);
     var cssH = (params.cssH > 15) ? params.cssH : (canvas.clientHeight || 270);
-    var scaleFactorGpu = isMobileOrTabletGpu ? 0.72 : 0.85;
-    var targetW = Math.max(1, Math.round(cssW * scaleFactorGpu));
-    var targetH = Math.max(1, Math.round(cssH * scaleFactorGpu));
-    var maxPixels = isMobileOrTabletGpu ? (640 * 360) : (848 * 480);
-    if (targetW * targetH > maxPixels) {
-      var fitScale = Math.sqrt(maxPixels / (targetW * targetH));
-      targetW = Math.max(1, Math.round(targetW * fitScale));
-      targetH = Math.max(1, Math.round(targetH * fitScale));
+    var dprOut = Math.min(window.devicePixelRatio || 1, isMobileOrTabletGpu ? 1.5 : 1.25);
+    var outW = Math.max(1, Math.round(cssW * dprOut));
+    var outH = Math.max(1, Math.round(cssH * dprOut));
+    var maxOutPixels = isMobileOrTabletGpu ? (960 * 540) : (1600 * 900);
+    if (outW * outH > maxOutPixels) {
+      var fitOut = Math.sqrt(maxOutPixels / (outW * outH));
+      outW = Math.max(1, Math.round(outW * fitOut));
+      outH = Math.max(1, Math.round(outH * fitOut));
     }
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
+    var bgW = outW;
+    var bgH = outH;
+    var maxBgPixels = isMobileOrTabletGpu ? (768 * 432) : (800 * 450);
+    if (bgW * bgH > maxBgPixels) {
+      var fitBg = Math.sqrt(maxBgPixels / (bgW * bgH));
+      bgW = Math.max(1, Math.round(bgW * fitBg));
+      bgH = Math.max(1, Math.round(bgH * fitBg));
+    }
+    if (canvas.width !== outW || canvas.height !== outH) {
+      canvas.width = outW;
+      canvas.height = outH;
     }
     if (document.hidden) return;
 
@@ -6140,10 +6155,10 @@
       return;
     }
 
-    ensureRenderTargets(targetW, targetH);
+    ensureRenderTargets(outW, outH, bgW, bgH);
     ensureBakeUploaded(spotKey);
 
-    var env = bakeMgr.computeEnvState(params, targetW, targetH);
+    var env = bakeMgr.computeEnvState(params, outW, outH);
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
     // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード & 30fps間引き(モバイル・タブレット時は強制オフで省メモリ保護)
@@ -6155,12 +6170,12 @@
       }
       var needThreeUpdate = (gpu.threeLastSpot !== spotKey) || !gpu.threeHasValidTex || ((gpu.threeFrameCounter % 2) === 0);
       gpu.threeFrameCounter = gpu.threeFrameCounter + 1;
-      if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, targetW, targetH)) {
+      if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, bgW, bgH)) {
         try {
           gpu.device.queue.copyExternalImageToTexture(
             { source: threeLayer.canvas },
             { texture: gpu.threeTex },
-            new Array(targetW, targetH)
+            new Array(bgW, bgH)
           );
           gpu.threeLastSpot = spotKey;
           gpu.threeHasValidTex = true;
