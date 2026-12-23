@@ -3639,16 +3639,8 @@
       'let tS = textureSampleLevel(u_texThree, u_linSamp, threeUv, 0.0);' +
       'let tAlpha = clamp(tS.a, 0.0, 1.0);' +
       // SPOT 5 は原本Three.js側AgX(露出0.88)の階調へ一致させる補正カーブ (木・水草の黒つぶれ防止)
-      // u_texThree はリニア・乗算済みアルファ。SPOT 5以外は旧キャンバス転送時の色を式で正確に再現する
       'let isBrookOv = (abs(u.u_spotIdx - 5.0) < 0.2);' +
-      'let tA = max(tAlpha, 0.0001);' +
-      'let tPre = max(tS.rgb, vec3<f32>(0.0));' +
-      'let tEnc = min(select(1.055 * pow(max(tPre, vec3<f32>(0.000001)), vec3<f32>(0.4166667)) - vec3<f32>(0.055), tPre * 12.92, tPre <= vec3<f32>(0.0031308)), vec3<f32>(1.0));' +
-      'let tUn = min(tEnc / tA, vec3<f32>(1.0));' +
-      'let tDec = select(pow((tUn + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4)), tUn / 12.92, tUn <= vec3<f32>(0.04045));' +
-      'let tOther = pow(max(tDec, vec3<f32>(0.0)), vec3<f32>(0.92)) * pow(tA, 0.12) * 1.28;' +
-      'let tBrook = pow(min(tPre / tA, vec3<f32>(1.0)), vec3<f32>(0.697)) * 2.15 * tAlpha;' +
-      'let tLift = select(tOther, tBrook, isBrookOv);' +
+      'let tLift = pow(max(tS.rgb, vec3<f32>(0.0)), vec3<f32>(select(0.92, 0.697, isBrookOv))) * pow(max(1e-4, tAlpha), select(0.12, 0.30, isBrookOv)) * select(1.28, 2.15, isBrookOv);' +
       'var col = bgSample.rgb * (1.0 - tAlpha) + tLift;' +
       // 共通カメラ・ライト情報 (JS事前ベイク値)
       'let fovScale = u.u_camPosFov.w;' +
@@ -4130,8 +4122,6 @@
     activeSpot: -1,
     lastW: 0,
     lastH: 0,
-    outRt: null,
-    outSamples: -1,
     fishGroup: null,
     vegGroup: null,
     fxGroup: null,
@@ -4170,20 +4160,11 @@
         } catch (eEz) {
           this.EZTree = null;
         }
-        // GPU接続は背景側と共有する (別接続をまたぐキャンバス転送はSafariで停止するため廃止)
-        var sharedDev = gpu.device;
-        if (!sharedDev) { this.started = false; return; }
         var tCanvas = document.createElement('canvas');
         tCanvas.width = 16;
         tCanvas.height = 16;
-        var offscreenOnly = {
-          configure: function() {},
-          unconfigure: function() {},
-          getCurrentTexture: function() { throw new Error('offscreen only'); }
-        };
-        var renderer = new THREE.WebGPURenderer({ canvas: tCanvas, context: offscreenOnly, device: sharedDev, alpha: true, antialias: false });
-        await renderer.init();
-        if (gpu.device !== sharedDev) { this.started = false; return; }
+        var renderer = gpu.isApple ? iosVeg.makeStub(THREE) : new THREE.WebGPURenderer({ canvas: tCanvas, alpha: true, antialias: !this.isLiteMobile || gpu.activeSpotKey === 5 });
+        if (!gpu.isApple) await renderer.init();
         var layerSelf = this;
         var baseLost = renderer.onDeviceLost;
         renderer.onDeviceLost = function(info) {
@@ -4446,13 +4427,7 @@
       if (this.lastW !== w || this.lastH !== h) {
         this.lastW = w;
         this.lastH = h;
-        if (this.outRt) this.outRt.setSize(w, h);
-      }
-      var aa = (!this.isLiteMobile || (sk === 5 && !gpu.isApple)) ? 4 : 0;
-      if (!this.outRt || this.outSamples !== aa) {
-        if (this.outRt) this.outRt.dispose();
-        this.outRt = new this.THREE.RenderTarget(w, h, { type: this.THREE.HalfFloatType, samples: aa });
-        this.outSamples = aa;
+        this.renderer.setSize(w, h, false);
       }
       var aspect = w / Math.max(1, h);
       var fovScale = env.fovScale;
@@ -4557,17 +4532,8 @@
         }
       }
 
-      this.renderer.setRenderTarget(this.outRt);
       this.renderer.render(this.scene, this.camera);
-      this.renderer.setRenderTarget(null);
       return true;
-    },
-
-    // 描画結果のGPUテクスチャを取り出す (リニア・乗算済みアルファ)
-    getOutputTexture: function() {
-      if (!this.renderer || !this.outRt) return null;
-      var rec = this.renderer.backend.get(this.outRt.texture);
-      return (rec && rec.texture) || null;
     },
 
     createSpot5LeafPbrSet: function(isConifer) {
@@ -4797,6 +4763,7 @@
     // 遠景樹木を種類×4方向のアトラスへ1回だけ描画し、板ポリゴン(インポスター)化する
     bakeSpot5Atlas: function(types) {
       var THREE = this.THREE;
+      if (gpu.isApple) return iosVeg.bakeAtlas(THREE, types, 128, 4);
       var px = this.isLiteMobile ? 128 : 256;
       var views = 4;
       // WebGPU仕様: MSAA(samples)とミップマップは併用不可。samplesは指定しないこと
@@ -5476,9 +5443,10 @@
           dummy.scale.set(sL * sc.sp.thick, sL * sc.sp.thick, sL);
           dummy.updateMatrix();
           sc.inst.setMatrixAt(mi, dummy.matrix);
+          // 合成側が不透明前提の明るさ補正を行うため、不透明度ぶんを色側で相殺する
           col.setHex(0xffffff).multiplyScalar(env.timeMode > 2.5 ? 0.22 : 1.0).lerp(deepCol, 1.0 - Math.exp(-Math.max(0.18, -wy) * 0.85) * 0.68);
           if (flash > 0.25 && env.timeMode <= 2.5) col.lerp(flashCol, Math.min(0.65, (flash - 0.25) * 0.75));
-          sc.inst.setColorAt(mi, col);
+          sc.inst.setColorAt(mi, col.multiplyScalar(opa));
         }
         sc.inst.instanceMatrix.needsUpdate = true;
         if (sc.inst.instanceColor) sc.inst.instanceColor.needsUpdate = true;
@@ -6039,17 +6007,396 @@
       this.ready = false;
       this.started = false;
       this.activeSpot = -1;
-      this.outRt = null;
-      this.outSamples = -1;
-      this.lastW = 0;
-      this.lastH = 0;
-      this.canvas = null;
-      this.spot8VegCache = null;
       this.spot5VegCache = null;
       this.spot5Tpl = null;
       this.spot5PrepStarted = false;
     }
   };
+
+  /* ==========================================================================
+   * 8-B. iOS系 (iPadOS / iOS) 専用 SPOT 5 植生レンダラー
+   *      Three.jsの描画機能・シェーダー・GPU接続を一切使わず、背景と同じ接続上の
+   *      シェーダー1個・パイプライン1個で木/水草/魚群/落葉を描く。
+   *      Three.jsとEZTreeは形状と配置の計算 (CPU) にのみ使用する。PC/Androidは不使用。
+   * ========================================================================== */
+  var IOS_VEG_WGSL_SRC =
+    'struct Mat { color: vec4<f32>, emis: vec4<f32>, prm: vec4<f32> };' +
+    'struct Frame { vp: mat4x4<f32>, cam: vec4<f32>, sunDir: vec4<f32>, sunCol: vec4<f32>, hemiS: vec4<f32>, hemiG: vec4<f32>, fog: vec4<f32>, mats: array<Mat, 64> };' +
+    'struct Inst { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, col: vec4<f32> };' +
+    '@group(0) @binding(0) var<uniform> f: Frame;' +
+    '@group(0) @binding(1) var<storage, read> insts: array<Inst>;' +
+    '@group(0) @binding(2) var t_arr: texture_2d_array<f32>;' +
+    '@group(0) @binding(3) var t_atlas: texture_2d<f32>;' +
+    '@group(0) @binding(4) var s_tex: sampler;' +
+    'struct VOut { @builtin(position) pos: vec4<f32>, @location(0) nrm: vec3<f32>, @location(1) uv: vec2<f32>, @location(2) col: vec3<f32>, @location(3) wpos: vec3<f32>, @location(4) @interpolate(flat) mi: u32 };' +
+    '@vertex fn vs_main(@builtin(instance_index) ii: u32, @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) vc: vec3<f32>) -> VOut {' +
+      'let q = insts[ii]; let p4 = vec4<f32>(p, 1.0);' +
+      'let w = vec3<f32>(dot(q.r0, p4), dot(q.r1, p4), dot(q.r2, p4));' +
+      'let s2 = max(q.r0.xyz * q.r0.xyz + q.r1.xyz * q.r1.xyz + q.r2.xyz * q.r2.xyz, vec3<f32>(0.00000001));' +
+      'let nn = n / s2;' +
+      'var o: VOut; o.pos = f.vp * vec4<f32>(w, 1.0);' +
+      'o.nrm = vec3<f32>(dot(q.r0.xyz, nn), dot(q.r1.xyz, nn), dot(q.r2.xyz, nn));' +
+      'o.uv = uv; o.col = vc * q.col.rgb; o.wpos = w; o.mi = u32(q.col.w + 0.5); return o;' +
+    '}' +
+    '@fragment fn fs_main(i: VOut, @builtin(front_facing) ff: bool) -> @location(0) vec4<f32> {' +
+      'let m = f.mats[min(i.mi, 63u)];' +
+      'let ta = textureSample(t_arr, s_tex, i.uv, i32(max(m.prm.x, 0.0)));' +
+      'let tb = textureSample(t_atlas, s_tex, i.uv);' +
+      'var t = select(ta, tb, m.prm.y > 0.5);' +
+      't = select(t, vec4<f32>(1.0), m.prm.x < -0.5 && m.prm.y < 0.5);' +
+      'if (t.a <= m.emis.w) { discard; }' +
+      'let alb = t.rgb * i.col * m.color.rgb;' +
+      'let n0 = normalize(i.nrm + vec3<f32>(0.0, 0.00001, 0.0));' +
+      'let n = select(-n0, n0, ff);' +
+      'let v = f.cam.xyz - i.wpos; let dist = length(v);' +
+      'let nl = max(dot(n, f.sunDir.xyz), 0.0);' +
+      'let hemi = mix(f.hemiG.rgb, f.hemiS.rgb, 0.5 + 0.5 * n.y);' +
+      'let h = normalize(v / max(dist, 0.001) + f.sunDir.xyz);' +
+      'let spec = pow(max(dot(n, h), 0.0), 24.0) * 0.05 * nl;' +
+      'var c = alb * (f.sunCol.rgb * nl + hemi) * 0.3183099 + f.sunCol.rgb * spec * 0.3183099 + m.emis.rgb;' +
+      'c = select(c, alb, m.prm.z > 0.5);' +
+      'let fogK = 1.0 - exp(-f.fog.w * f.fog.w * dist * dist);' +
+      'c = mix(c, f.fog.rgb, clamp(fogK, 0.0, 1.0));' +
+      'let a = m.color.w * select(1.0, t.a, m.prm.w > 0.5);' +
+      'return vec4<f32>(max(c, vec3<f32>(0.0)) * select(a, t.a, m.prm.w > 0.5), a);' +
+    '}';
+
+  var iosVeg = {
+    TS: 256,
+    dev: null, pipe: null, sampler: null,
+    vbuf: null, ibuf: null, inst: null, ubuf: null, arrTex: null, atlasTex: null, depthTex: null, depthKey: '',
+    bind: null, draws: new Array(), key: '', atlasData: null, instData: null, uData: new Float32Array(40 + 64 * 12),
+    toLin: null, toSrgb: null, failed: false,
+
+    tables: function() {
+      if (this.toLin) return;
+      this.toLin = new Float32Array(256);
+      this.toSrgb = new Uint8Array(4097);
+      var i = 0;
+      for (i = 0; i < 256; i++) { var s = i / 255; this.toLin[i] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }
+      for (i = 0; i <= 4096; i++) { var l = i / 4096; this.toSrgb[i] = Math.round(255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055)); }
+    },
+
+    // Three.jsの描画関数だけを置き換える代役 (形状計算側の既存コードはそのまま使う)
+    makeStub: function(THREE) {
+      var self = this;
+      return {
+        isIosStub: true,
+        coordinateSystem: THREE.WebGPUCoordinateSystem,
+        setPixelRatio: function() {}, setClearColor: function() {}, setSize: function() {}, setRenderTarget: function() {}, dispose: function() {},
+        render: function(scene, camera) { self.draw(threeLayer, camera); }
+      };
+    },
+
+    // 画像を256x256・上下反転済みRGBAへ変換し、透明部を平均色で埋める
+    readImage: function(img) {
+      var T = this.TS;
+      var c = document.createElement('canvas'); c.width = T; c.height = T;
+      var g = c.getContext('2d', { willReadFrequently: true });
+      g.clearRect(0, 0, T, T);
+      try { if (img && img.width > 0) g.drawImage(img, 0, 0, T, T); else { g.fillStyle = '#808080'; g.fillRect(0, 0, T, T); } } catch (e) {}
+      var src = g.getImageData(0, 0, T, T).data;
+      var out = new Uint8Array(T * T * 4);
+      var r = 0; var gg = 0; var b = 0; var n = 0; var y = 0; var x = 0;
+      for (y = 0; y < T; y++) {
+        for (x = 0; x < T; x++) {
+          var si = ((T - 1 - y) * T + x) * 4; var di = (y * T + x) * 4;
+          out[di] = src[si]; out[di + 1] = src[si + 1]; out[di + 2] = src[si + 2]; out[di + 3] = src[si + 3];
+          if (src[si + 3] > 127) { r += src[si]; gg += src[si + 1]; b += src[si + 2]; n++; }
+        }
+      }
+      if (n > 0) {
+        r = Math.round(r / n); gg = Math.round(gg / n); b = Math.round(b / n);
+        for (x = 0; x < out.length; x += 4) if (out[x + 3] < 8) { out[x] = r; out[x + 1] = gg; out[x + 2] = b; }
+      }
+      c.width = 1; c.height = 1;
+      return out;
+    },
+
+    halve: function(px, w, h) {
+      var W = Math.max(1, w >> 1); var H = Math.max(1, h >> 1);
+      var o = new Uint8Array(W * H * 4); var x = 0; var y = 0; var k = 0;
+      for (y = 0; y < H; y++) {
+        for (x = 0; x < W; x++) {
+          var a0 = (y * 2 * w + x * 2) * 4; var a1 = a0 + (w > 1 ? 4 : 0); var a2 = a0 + (h > 1 ? w * 4 : 0); var a3 = a2 + (w > 1 ? 4 : 0);
+          var d = (y * W + x) * 4;
+          for (k = 0; k < 4; k++) o[d + k] = (px[a0 + k] + px[a1 + k] + px[a2 + k] + px[a3 + k] + 2) >> 2;
+        }
+      }
+      return { px: o, w: W, h: H };
+    },
+
+    upload: function(tex, px, w, h, layer, levels) {
+      var cur = { px: px, w: w, h: h }; var l = 0;
+      for (l = 0; l < levels; l++) {
+        this.dev.queue.writeTexture({ texture: tex, mipLevel: l, origin: { x: 0, y: 0, z: layer } }, cur.px, { bytesPerRow: cur.w * 4, rowsPerImage: cur.h }, { width: cur.w, height: cur.h, depthOrArrayLayers: 1 });
+        cur = this.halve(cur.px, cur.w, cur.h);
+      }
+    },
+
+    // 遠景樹木の画像化をCPUで行う (GPUの描画先切替・ミップ生成を使わない)
+    bakeAtlas: function(THREE, types, px, views) {
+      this.tables();
+      var W = px * types.length; var H = px * views;
+      var out = new Uint8Array(W * H * 4);
+      var depth = new Float32Array(W * H).fill(-1e9);
+      var lin = this.toLin; var enc = this.toSrgb; var T = this.TS;
+      var ti = 0; var vi = 0; var i = 0;
+      for (ti = 0; ti < types.length; ti++) {
+        var ty = types.at(ti);
+        ty.geo.computeBoundingBox();
+        var bb = ty.geo.boundingBox; var P = ty.geo.attributes.position.array; var nV = P.length / 3;
+        var rad = 0.01;
+        for (i = 0; i < nV; i++) rad = Math.max(rad, Math.hypot(P[i * 3], P[i * 3 + 2]));
+        ty.w = rad * 2.0 / 0.96;
+        ty.h = Math.max(0.01, bb.max.y - bb.min.y) / 0.96;
+        ty.midY = (bb.max.y + bb.min.y) * 0.5;
+        var ec = new THREE.Color(ty.edge);
+        var er = enc[Math.round(ec.r * 4096)]; var eg = enc[Math.round(ec.g * 4096)]; var eb = enc[Math.round(ec.b * 4096)];
+        var tex = ty.map ? this.readImage(ty.map.image) : null;
+        var ru = ty.map ? ty.map.repeat.x : 1; var rv = ty.map ? ty.map.repeat.y : 1;
+        var at = (ty.alphaTest || 0) * 255;
+        var C = ty.geo.attributes.color ? ty.geo.attributes.color.array : null;
+        var UV = ty.geo.attributes.uv ? ty.geo.attributes.uv.array : null;
+        var I = ty.geo.index ? ty.geo.index.array : null;
+        var nT = (I ? I.length : nV) / 3;
+        var X = new Float32Array(nV); var Y = new Float32Array(nV); var Z = new Float32Array(nV);
+        for (vi = 0; vi < views; vi++) {
+          var x0c = ti * px; var y0c = (views - 1 - vi) * px;
+          var yy = 0; var xx = 0;
+          for (yy = y0c; yy < y0c + px; yy++) for (xx = x0c; xx < x0c + px; xx++) { var e0 = (yy * W + xx) * 4; out[e0] = er; out[e0 + 1] = eg; out[e0 + 2] = eb; }
+          var ca = Math.cos(0.35 + vi * 1.5708); var sa = Math.sin(0.35 + vi * 1.5708);
+          for (i = 0; i < nV; i++) {
+            X[i] = x0c + (0.5 + (P[i * 3] * ca + P[i * 3 + 2] * sa) / ty.w) * px;
+            Y[i] = y0c + (0.5 - (P[i * 3 + 1] - ty.midY) / ty.h) * px;
+            Z[i] = -P[i * 3] * sa + P[i * 3 + 2] * ca;
+          }
+          for (i = 0; i < nT; i++) {
+            var a = I ? I[i * 3] : i * 3; var b = I ? I[i * 3 + 1] : i * 3 + 1; var c = I ? I[i * 3 + 2] : i * 3 + 2;
+            var ax = X[a]; var ay = Y[a]; var bx = X[b]; var by = Y[b]; var cx = X[c]; var cy = Y[c];
+            var den = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+            if (den > -1e-7 && den < 1e-7) continue;
+            var inv = 1 / den;
+            var mnx = Math.max(x0c, Math.ceil(Math.min(ax, bx, cx) - 0.5)); var mxx = Math.min(x0c + px - 1, Math.floor(Math.max(ax, bx, cx) - 0.5));
+            var mny = Math.max(y0c, Math.ceil(Math.min(ay, by, cy) - 0.5)); var mxy = Math.min(y0c + px - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
+            for (yy = mny; yy <= mxy; yy++) {
+              for (xx = mnx; xx <= mxx; xx++) {
+                var qx = xx + 0.5 - ax; var qy = yy + 0.5 - ay;
+                var wb = (qx * (cy - ay) - (cx - ax) * qy) * inv; var wc = ((bx - ax) * qy - qx * (by - ay)) * inv; var wa = 1 - wb - wc;
+                if (wa < 0 || wb < 0 || wc < 0) continue;
+                var di = yy * W + xx; var z = wa * Z[a] + wb * Z[b] + wc * Z[c];
+                if (z <= depth[di]) continue;
+                var lr = 0.8; var lg = 0.85; var lb = 0.9;
+                if (tex && UV) {
+                  var uu = (wa * UV[a * 2] + wb * UV[b * 2] + wc * UV[c * 2]) * ru; var vv = (wa * UV[a * 2 + 1] + wb * UV[b * 2 + 1] + wc * UV[c * 2 + 1]) * rv;
+                  uu -= Math.floor(uu); vv -= Math.floor(vv);
+                  var tI = (Math.min(T - 1, (vv * T) | 0) * T + Math.min(T - 1, (uu * T) | 0)) * 4;
+                  if (tex[tI + 3] <= at) continue;
+                  lr = lin[tex[tI]]; lg = lin[tex[tI + 1]]; lb = lin[tex[tI + 2]];
+                }
+                if (C) { lr *= wa * C[a * 3] + wb * C[b * 3] + wc * C[c * 3]; lg *= wa * C[a * 3 + 1] + wb * C[b * 3 + 1] + wc * C[c * 3 + 1]; lb *= wa * C[a * 3 + 2] + wb * C[b * 3 + 2] + wc * C[c * 3 + 2]; }
+                depth[di] = z;
+                var oi = di * 4;
+                out[oi] = enc[Math.min(4096, (lr * 4096) | 0)]; out[oi + 1] = enc[Math.min(4096, (lg * 4096) | 0)]; out[oi + 2] = enc[Math.min(4096, (lb * 4096) | 0)]; out[oi + 3] = 255;
+              }
+            }
+          }
+        }
+      }
+      this.atlasData = { px: out, w: W, h: H };
+      var marker = new THREE.Texture();
+      marker.name = 'iosAtlas';
+      return { rt: { texture: marker }, types: types, views: views };
+    },
+
+    collect: function(layer) {
+      var list = new Array(); var groups = new Array(layer.fishGroup, layer.vegGroup); var g = 0;
+      for (g = 0; g < groups.length; g++) groups.at(g).traverse(function(o) { if (o.isInstancedMesh && o.count > 0) list.push(o); });
+      return list;
+    },
+
+    writeVerts: function(d, data, off) {
+      var at = d.mesh.geometry.attributes; var n = at.position.count; var m = d.mesh.material;
+      var P = at.position.array; var N = at.normal ? at.normal.array : null; var U = at.uv ? at.uv.array : null;
+      var C = (m.vertexColors && at.color) ? at.color.array : null;
+      var ru = (m.map && m.map.name !== 'iosAtlas') ? m.map.repeat.x : 1; var rv = (m.map && m.map.name !== 'iosAtlas') ? m.map.repeat.y : 1;
+      var i = 0; var o = off;
+      for (i = 0; i < n; i++) {
+        data[o] = P[i * 3]; data[o + 1] = P[i * 3 + 1]; data[o + 2] = P[i * 3 + 2];
+        data[o + 3] = N ? N[i * 3] : 0; data[o + 4] = N ? N[i * 3 + 1] : 1; data[o + 5] = N ? N[i * 3 + 2] : 0;
+        data[o + 6] = U ? U[i * 2] * ru : 0; data[o + 7] = U ? U[i * 2 + 1] * rv : 0;
+        data[o + 8] = C ? C[i * 3] : 1; data[o + 9] = C ? C[i * 3 + 1] : 1; data[o + 10] = C ? C[i * 3 + 2] : 1;
+        o += 11;
+      }
+      d.posVer = at.position.version;
+    },
+
+    writeInst: function(d) {
+      var M = d.mesh.instanceMatrix.array; var C = d.mesh.instanceColor ? d.mesh.instanceColor.array : null;
+      var F = this.instData; var i = 0; var o = d.first * 16; var s = 0;
+      for (i = 0; i < d.count; i++) {
+        F[o] = M[s]; F[o + 1] = M[s + 4]; F[o + 2] = M[s + 8]; F[o + 3] = M[s + 12];
+        F[o + 4] = M[s + 1]; F[o + 5] = M[s + 5]; F[o + 6] = M[s + 9]; F[o + 7] = M[s + 13];
+        F[o + 8] = M[s + 2]; F[o + 9] = M[s + 6]; F[o + 10] = M[s + 10]; F[o + 11] = M[s + 14];
+        F[o + 12] = C ? C[i * 3] : 1; F[o + 13] = C ? C[i * 3 + 1] : 1; F[o + 14] = C ? C[i * 3 + 2] : 1; F[o + 15] = d.mat;
+        o += 16; s += 16;
+      }
+      d.matVer = d.mesh.instanceMatrix.version;
+      d.colVer = d.mesh.instanceColor ? d.mesh.instanceColor.version : -1;
+      this.dev.queue.writeBuffer(this.inst, d.first * 64, F.buffer, F.byteOffset + d.first * 64, d.count * 64);
+    },
+
+    release: function() {
+      var names = new Array('vbuf', 'ibuf', 'inst', 'ubuf', 'arrTex', 'atlasTex', 'depthTex'); var i = 0;
+      for (i = 0; i < names.length; i++) { var o = this[names.at(i)]; if (o) { try { o.destroy(); } catch (e) {} } this[names.at(i)] = null; }
+      this.bind = null; this.pipe = null; this.dev = null; this.key = ''; this.depthKey = ''; this.draws = new Array();
+    },
+
+    build: function(list) {
+      this.release();
+      var dev = gpu.device; this.dev = dev;
+      var layers = new Array(); var i = 0; var vN = 0; var iN = 0; var nI = 0;
+      for (i = 0; i < list.length; i++) {
+        var me = list.at(i); var geo = me.geometry; var cnt = geo.attributes.position.count; var idx = geo.index ? geo.index.count : cnt;
+        var map = me.material.map; var lay = -1;
+        if (map && map.name !== 'iosAtlas') { lay = layers.indexOf(map); if (lay < 0) { lay = layers.length; layers.push(map); } }
+        this.draws.push({ mesh: me, base: vN, firstIndex: iN, idx: idx, first: nI, count: me.count, mat: i, layer: lay, posVer: 0, matVer: -1, colVer: -1 });
+        vN += cnt; iN += idx; nI += me.count;
+      }
+      var vd = new Float32Array(vN * 11); var id = new Uint32Array(iN); var k = 0;
+      for (i = 0; i < this.draws.length; i++) {
+        var d = this.draws.at(i);
+        this.writeVerts(d, vd, d.base * 11);
+        var gi = d.mesh.geometry.index;
+        for (k = 0; k < d.idx; k++) id[d.firstIndex + k] = gi ? gi.array[k] : k;
+      }
+      var U = GPUBufferUsage;
+      this.vbuf = dev.createBuffer({ label: 'iosVegV', size: vd.byteLength, usage: U.VERTEX | U.COPY_DST });
+      this.ibuf = dev.createBuffer({ label: 'iosVegI', size: id.byteLength, usage: U.INDEX | U.COPY_DST });
+      this.inst = dev.createBuffer({ label: 'iosVegInst', size: nI * 64, usage: U.STORAGE | U.COPY_DST });
+      this.ubuf = dev.createBuffer({ label: 'iosVegU', size: this.uData.byteLength, usage: U.UNIFORM | U.COPY_DST });
+      dev.queue.writeBuffer(this.vbuf, 0, vd); dev.queue.writeBuffer(this.ibuf, 0, id);
+      this.instData = new Float32Array(nI * 16);
+      var tu = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
+      this.arrTex = dev.createTexture({ size: { width: this.TS, height: this.TS, depthOrArrayLayers: Math.max(2, layers.length) }, mipLevelCount: 7, format: 'rgba8unorm-srgb', usage: tu });
+      for (i = 0; i < layers.length; i++) this.upload(this.arrTex, this.readImage(layers.at(i).image), this.TS, this.TS, i, 7);
+      var A = this.atlasData || { px: new Uint8Array(new Array(255, 255, 255, 255)), w: 1, h: 1 };
+      var lv = A.w > 1 ? 5 : 1;
+      this.atlasTex = dev.createTexture({ size: { width: A.w, height: A.h }, mipLevelCount: lv, format: 'rgba8unorm-srgb', usage: tu });
+      this.upload(this.atlasTex, A.px, A.w, A.h, 0, lv);
+      this.sampler = dev.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
+      var bgl = dev.createBindGroupLayout({ entries: new Array(
+        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+        { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float', viewDimension: '2d-array' } },
+        { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } }
+      ) });
+      this.bind = dev.createBindGroup({ layout: bgl, entries: new Array(
+        { binding: 0, resource: { buffer: this.ubuf } }, { binding: 1, resource: { buffer: this.inst } },
+        { binding: 2, resource: this.arrTex.createView({ dimension: '2d-array' }) }, { binding: 3, resource: this.atlasTex.createView() },
+        { binding: 4, resource: this.sampler }
+      ) });
+      var mod = dev.createShaderModule({ label: 'iosVeg', code: IOS_VEG_WGSL_SRC });
+      var self = this;
+      dev.createRenderPipelineAsync({
+        layout: dev.createPipelineLayout({ bindGroupLayouts: new Array(bgl) }),
+        vertex: { module: mod, entryPoint: 'vs_main', buffers: new Array({ arrayStride: 44, attributes: new Array(
+          { shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' },
+          { shaderLocation: 2, offset: 24, format: 'float32x2' }, { shaderLocation: 3, offset: 32, format: 'float32x3' }) }) },
+        fragment: { module: mod, entryPoint: 'fs_main', targets: new Array({ format: 'rgba8unorm-srgb' }) },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }
+      }).then(function(p) { if (self.dev === dev) self.pipe = p; }).catch(function(err) {
+        self.failed = true;
+        iosDiag('iOS植生 pipeline失敗', err);
+      });
+    },
+
+    drawn: false,
+    draw: function(layer, camera) {
+      this.drawn = false;
+      if (this.failed || !gpu.device || !gpu.threeView) return;
+      var list = this.collect(layer);
+      if (list.length === 0 || list.length > 64) return;
+      var key = list.map(function(o) { return o.id + ':' + o.count; }).join(',');
+      if (this.dev !== gpu.device || this.key !== key) { this.build(list); this.key = key; }
+      if (!this.pipe) return;
+      var dev = this.dev; var q = dev.queue; var i = 0;
+      for (i = 0; i < this.draws.length; i++) {
+        var d = this.draws.at(i); var me = d.mesh;
+        if (!me.visible) continue;
+        if (me.geometry.attributes.position.version !== d.posVer) {
+          var tmp = new Float32Array(me.geometry.attributes.position.count * 11);
+          this.writeVerts(d, tmp, 0);
+          q.writeBuffer(this.vbuf, d.base * 44, tmp);
+        }
+        if (me.instanceMatrix.version !== d.matVer || (me.instanceColor && me.instanceColor.version !== d.colVer)) this.writeInst(d);
+      }
+      camera.updateMatrixWorld();
+      var F = this.uData;
+      var P = camera.projectionMatrix.elements; var V = camera.matrixWorldInverse.elements; var r = 0; var c = 0;
+      for (c = 0; c < 4; c++) for (r = 0; r < 4; r++) F[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
+      var put = function(o, a, b, cc, w) { F[o] = a; F[o + 1] = b; F[o + 2] = cc; F[o + 3] = w; };
+      var sun = layer.sunLight; var hm = layer.hemiLight; var tg = sun.target ? sun.target.position : { x: 0, y: 0, z: 0 };
+      var lx = sun.position.x - tg.x; var ly = sun.position.y - tg.y; var lz = sun.position.z - tg.z; var ll = Math.hypot(lx, ly, lz) || 1;
+      put(16, camera.position.x, camera.position.y, camera.position.z, 1);
+      put(20, lx / ll, ly / ll, lz / ll, 0);
+      put(24, sun.color.r * sun.intensity, sun.color.g * sun.intensity, sun.color.b * sun.intensity, 0);
+      put(28, hm.color.r * hm.intensity, hm.color.g * hm.intensity, hm.color.b * hm.intensity, 0);
+      put(32, hm.groundColor.r * hm.intensity, hm.groundColor.g * hm.intensity, hm.groundColor.b * hm.intensity, 0);
+      var fg = layer.scene.fog;
+      put(36, fg.color.r, fg.color.g, fg.color.b, fg.density);
+      for (i = 0; i < this.draws.length; i++) {
+        var dm = this.draws.at(i); var m = dm.mesh.material; var o = 40 + dm.mat * 12; var ei = m.emissiveIntensity || 0;
+        var isFish = m.map === layer.fishTex || (m.map && layer.fishTex && m.map.image === layer.fishTex.image);
+        put(o, m.color.r, m.color.g, m.color.b, m.transparent ? m.opacity : 1);
+        put(o + 4, m.emissive ? m.emissive.r * ei : 0, m.emissive ? m.emissive.g * ei : 0, m.emissive ? m.emissive.b * ei : 0, isFish ? 0.02 : (m.alphaTest || 0) - 0.001);
+        put(o + 8, dm.layer, (m.map && m.map.name === 'iosAtlas') ? 1 : 0, m.isMeshBasicMaterial ? 1 : 0, isFish ? 1 : 0);
+      }
+      q.writeBuffer(this.ubuf, 0, F);
+      var dk = gpu.thW + 'x' + gpu.thH;
+      if (this.depthKey !== dk) {
+        if (this.depthTex) this.depthTex.destroy();
+        this.depthTex = dev.createTexture({ size: { width: gpu.thW, height: gpu.thH }, format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+        this.depthKey = dk;
+      }
+      var enc = dev.createCommandEncoder({ label: 'iosVeg' });
+      var pass = enc.beginRenderPass({
+        colorAttachments: new Array({ view: gpu.threeView, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }),
+        depthStencilAttachment: { view: this.depthTex.createView(), depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'discard' }
+      });
+      pass.setPipeline(this.pipe); pass.setBindGroup(0, this.bind); pass.setVertexBuffer(0, this.vbuf); pass.setIndexBuffer(this.ibuf, 'uint32');
+      for (i = 0; i < this.draws.length; i++) {
+        var dd = this.draws.at(i);
+        if (dd.mesh.visible) pass.drawIndexed(dd.idx, dd.count, dd.firstIndex, dd.base, dd.first);
+      }
+      pass.end();
+      q.submit(new Array(enc.finish()));
+      this.drawn = true;
+    }
+  };
+
+  // iOS系のみ: 失敗内容を画面下に表示 (ダブルタップで閉じる)
+  var iosDiagSeen = new Set();
+  function iosDiag(stage, msg) {
+    var txt = String(msg && msg.message ? msg.message : msg);
+    console.error('[NogaminWebGPU] ' + stage + ':', txt);
+    if (!gpu.isApple || iosDiagSeen.has(stage) || iosDiagSeen.size >= 4) return;
+    iosDiagSeen.add(stage);
+    try {
+      var box = document.getElementById('nogaminGpuDiag');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'nogaminGpuDiag';
+        box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
+        box.addEventListener('dblclick', function() { box.remove(); });
+        box.textContent = '【描画診断 第7弾】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        document.body.appendChild(box);
+      }
+      box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
+    } catch (e) {}
+  }
 
   /* ==========================================================================
    * 9. WebGPU 4段階HDRパイプライン管理状態
@@ -6110,9 +6457,6 @@
     safeMode: false,
     disabled: false,
     lostTimes: new Array(),
-    fallbackSpots: new Set(),
-    probedSpots: new Set(),
-    threeDraws: 0,
     paintedFrames: 0,
     firstPaintTime: 0,
     bootWatching: false,
@@ -6125,138 +6469,9 @@
     spot5WaitStart: 0
   };
 
-  /* 背景シェーダー失敗時の予備 (ループ・テクスチャ不使用。空・山・水面のみ) */
-  var FALLBACK_BG_WGSL_SRC =
-    UNIFORM_STRUCT_WGSL +
-    '@group(0) @binding(0) var<uniform> u: Uniforms;' +
-    'struct VsOut { @builtin(position) pos: vec4<f32>, @location(0) v_uv: vec2<f32> };' +
-    '@vertex fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {' +
-      'let px = select(-1.0, 1.0, vid == 1u || vid == 4u || vid == 5u);' +
-      'let py = select(-1.0, 1.0, vid == 2u || vid == 3u || vid == 5u);' +
-      'var out: VsOut; out.pos = vec4<f32>(px, py, 0.0, 1.0); out.v_uv = vec2<f32>(px, py); return out;' +
-    '}' +
-    'fn ridgeH(a: f32) -> f32 { return 0.17 + 0.055 * sin(a * 3.1 + 0.6) + 0.030 * sin(a * 7.3 + 1.9) + 0.010 * sin(a * 19.0); }' +
-    'fn backCol(e: vec3<f32>) -> vec3<f32> {' +
-      'let y = max(e.y, 0.0);' +
-      'var c = mix(u.u_skyHorizon.rgb, u.u_skyZenith.rgb, 1.0 - exp(-y * 4.2));' +
-      'c = mix(c, vec3<f32>(0.24, 0.28, 0.34) * u.u_sunColor.w, u.u_skyZenith.w * 0.7);' +
-      'let az = atan2(e.x, max(0.05, e.z));' +
-      'let m = smoothstep(ridgeH(az) + 0.006, ridgeH(az) - 0.006, y);' +
-      'let tint = u.u_envLut[1].rgb * (0.30 + 0.9 * y) * (u.u_sunColor.rgb * 0.16 + u.u_skyHorizon.rgb * 0.35);' +
-      'return mix(c, mix(tint, u.u_skyHorizon.rgb * 0.8, 0.22), m);' +
-    '}' +
-    '@fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {' +
-      'let asp = u.u_res.x / max(u.u_res.y, 1.0);' +
-      'let sp = vec2<f32>(in.v_uv.x * asp, in.v_uv.y);' +
-      'let f = u.u_camPosFov.w;' +
-      'let r = normalize(vec3<f32>(sp.x * f, sp.y * f + u.u_camAim.y, 1.0));' +
-      'let cy = cos(u.u_camAim.x); let sy = sin(u.u_camAim.x);' +
-      'let d = vec3<f32>(r.x * cy + r.z * sy, r.y, r.z * cy - r.x * sy);' +
-      'if (d.y > -0.002) { return vec4<f32>(backCol(d), 1550.0); }' +
-      'let t = min((u.u_camPosFov.y - u.u_waterDeep.w) / max(0.002, -d.y), 400.0);' +
-      'let p = u.u_camPosFov.xz + d.xz * t;' +
-      'let w = exp(-t * 0.03) * (0.012 + u.u_waveAmp * 0.03);' +
-      'let n = vec2<f32>(sin(p.x * 2.1 + p.y * 1.3 - u.u_time * 1.4), cos(p.y * 2.6 - p.x * 0.9 + u.u_time * 1.1)) * w;' +
-      'let e = normalize(vec3<f32>(d.x + n.x, abs(d.y) + abs(n.y), d.z + n.y));' +
-      'let fr = 0.08 + 0.92 * pow(clamp(1.0 - abs(d.y), 0.0, 1.0), 4.0);' +
-      'return vec4<f32>(mix(u.u_waterDeep.rgb * (0.4 + 0.6 * u.u_sunColor.w), backCol(e), fr), 1550.0);' +
-    '}';
-
-  /* iPad等でコンソールが見られない場合の診断表示 (タップで閉じる) */
-  var gpuDiag = {
-    shown: new Set(),
-    report: function(stage, msg) {
-      var txt = String(msg && msg.message ? msg.message : msg);
-      console.error('[NogaminWebGPU] ' + stage + ':', txt);
-      if (!gpu.isMobile || this.shown.has(stage) || this.shown.size >= 4) return;
-      this.shown.add(stage);
-      try {
-        // Metalの長い出力から「error」を含む行を優先して抜粋
-        var errLines = txt.split('\n').filter(function(l) { return /error/i.test(l); }).slice(0, 4).join('\n');
-        var box = document.getElementById('nogaminGpuDiag');
-        if (!box) {
-          box = document.createElement('div');
-          box.id = 'nogaminGpuDiag';
-          box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;-webkit-user-select:text;user-select:text;';
-          box.addEventListener('dblclick', function() { box.remove(); });
-          document.body.appendChild(box);
-          box.textContent = '【描画診断 v7】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
-        }
-        box.textContent += '\n■ ' + stage + '\n' + (errLines ? errLines.slice(0, 700) + '\n---\n' : '') + txt.slice(0, 400) + '\n';
-      } catch (e) {}
-    }
-  };
-
-  // 失敗したマップの背景を予備シェーダーへ差し替える
-  function useFallbackBg(spotKey) {
-    if (!gpu.device || gpu.fallbackSpots.has(spotKey)) return;
-    gpu.fallbackSpots.add(spotKey);
-    gpu.pendingSpots.add(spotKey);
-    var dev = gpu.device;
-    var mod = dev.createShaderModule({ label: 'fallback_bg', code: FALLBACK_BG_WGSL_SRC });
-    dev.createRenderPipelineAsync({
-      layout: gpu.mainLayout,
-      vertex: { module: mod, entryPoint: 'vs_main' },
-      fragment: { module: mod, entryPoint: 'fs_main', targets: new Array({ format: 'rgba16float' }) },
-      primitive: { topology: 'triangle-list' }
-    }).then(function(pipe) {
-      if (gpu.device !== dev) return;
-      gpu.pendingSpots.delete(spotKey);
-      gpu.pipelineCache.set(spotKey, pipe);
-      gpu.bgCamKey = '';
-    }).catch(function(err) {
-      gpuDiag.report('予備背景も失敗', err);
-      if (gpu.device !== dev) return;
-      gpu.disabled = true;
-      if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(true, 'この端末では背景を描画できませんでした');
-    });
-  }
-
-  // 描いた背景の中央1行を読み戻し、塗りつぶし色(青)のまま・計算異常(NaN)かを1回だけ調べる
-  var bgProbe = {
-    judge: function(half, count) {
-      var blank = 0; var bad = 0; var i = 0;
-      for (i = 0; i < count; i++) {
-        var r = half.at(i * 4); var g = half.at(i * 4 + 1); var b = half.at(i * 4 + 2);
-        // rgba16float: 0.02=0x251F付近, 0.14=0x307B付近, 0.28=0x347B付近
-        if (Math.abs(r - 0x251f) <= 2 && Math.abs(g - 0x307b) <= 2 && Math.abs(b - 0x347b) <= 2) blank++;
-        if ((r & 0x7c00) === 0x7c00 || (g & 0x7c00) === 0x7c00 || (b & 0x7c00) === 0x7c00) bad++;
-      }
-      return { blank: blank / count, bad: bad / count };
-    },
-    // phase 0=背景のみ / 1・2=Three.js開始後 (開始後に青くなった場合はThree.jsなしで再起動する)
-    run: function(spotKey, phase) {
-      var pKey = spotKey + '_' + phase;
-      if (gpu.probedSpots.has(pKey) || gpu.fallbackSpots.has(spotKey)) return;
-      gpu.probedSpots.add(pKey);
-      try {
-        var dev = gpu.device; var self = this;
-        var count = gpu.bgW;
-        var bytes = Math.ceil(count * 8 / 256) * 256;
-        var buf = dev.createBuffer({ size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-        var enc = dev.createCommandEncoder();
-        enc.copyTextureToBuffer({ texture: gpu.hdrBgTex, origin: { x: 0, y: gpu.bgH >> 1, z: 0 } }, { buffer: buf, bytesPerRow: bytes }, { width: count, height: 1, depthOrArrayLayers: 1 });
-        dev.queue.submit(new Array(enc.finish()));
-        buf.mapAsync(GPUMapMode.READ).then(function() {
-          var res = self.judge(new Uint16Array(buf.getMappedRange()), count);
-          buf.unmap(); buf.destroy();
-          if (res.blank > 0.9 && phase > 0) {
-            gpuDiag.report('Three.js開始後に背景が消失 (SPOT ' + spotKey + ')', '木・水草・魚群なしの軽量表示へ切り替えました');
-            if (gpu.device === dev) { bootGuard.markSafe(); resetGpuState(); }
-          } else if (res.blank > 0.9) {
-            gpuDiag.report('背景が描かれていない (SPOT ' + spotKey + ')', 'pipeline作成は成功したが描画結果が塗りつぶし色のまま');
-            if (gpu.device === dev) { gpu.pipelineCache.delete(spotKey); useFallbackBg(spotKey); }
-          } else if (res.bad > 0.02) {
-            console.warn('background NaN/Inf pixels:', spotKey, res.bad);
-          }
-        }).catch(function() {});
-      } catch (e) { console.warn('bg probe skipped:', e); }
-    }
-  };
-
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v7',
+    KEY: 'nogaminFishingGpuBoot_v8',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 120000,
     read: function() {
@@ -6274,11 +6489,6 @@
       if (safeUntil > now) gpu.safeMode = true;
       gpu.bootWatching = true;
       this.write({ booting: true, t: now, safeUntil: safeUntil });
-    },
-    markSafe: function() {
-      gpu.safeMode = true;
-      gpu.bootWatching = false;
-      this.write({ booting: false, t: Date.now(), safeUntil: Date.now() + this.SAFE_MS });
     },
     // 正常終了・画面切替・安定稼働時は監視を解除する (クラッシュ時は呼ばれない)
     end: function() {
@@ -6302,11 +6512,15 @@
     var planned = Boolean(info && info.reason === 'destroyed');
     resetGpuState();
     if (planned) return;
-    gpuDiag.report('GPU停止 (device lost)', (info && (info.reason + ' ' + info.message)) || 'unknown');
+    console.warn('WebGPU device lost:', info && info.message);
+    if (gpu.isApple) iosDiag('GPU停止 (device lost)', (info && (info.reason + ' ' + info.message)) || 'unknown');
     var now = performance.now();
     gpu.lostTimes = gpu.lostTimes.filter(function(t) { return now - t < 60000; });
     gpu.lostTimes.push(now);
-    if (gpu.isMobile) bootGuard.markSafe();
+    if (gpu.isMobile) {
+      gpu.safeMode = true;
+      threeLayer.dispose();
+    }
     if (gpu.lostTimes.length >= 2) {
       gpu.disabled = true;
       if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(true, 'GPUが停止しました。ページを再読み込みしてください');
@@ -6319,8 +6533,7 @@
     if (gpu.hdrMergedTex) { gpu.hdrMergedTex.destroy(); gpu.hdrMergedTex = null; }
     if (gpu.bloomTexA) { gpu.bloomTexA.destroy(); gpu.bloomTexA = null; }
     if (gpu.bloomTexB) { gpu.bloomTexB.destroy(); gpu.bloomTexB = null; }
-    gpu.threeTex = null;
-    if (threeLayer.renderer || threeLayer.started) threeLayer.dispose();
+    if (gpu.threeTex) { gpu.threeTex.destroy(); gpu.threeTex = null; }
     if (gpu.fallbackThreeTex) { gpu.fallbackThreeTex.destroy(); gpu.fallbackThreeTex = null; }
     if (gpu.tetraTex) { gpu.tetraTex.destroy(); gpu.tetraTex = null; }
     gpu.bgOverlay = null;
@@ -6339,11 +6552,9 @@
     gpu.thH = 0;
     gpu.bgCamKey = '';
     gpu.inFlight = 0;
+    iosVeg.release();
     gpu.paintedFrames = 0;
     gpu.firstPaintTime = 0;
-    gpu.fallbackSpots.clear();
-    gpu.probedSpots.clear();
-    gpu.threeDraws = 0;
     gpu.bakeSpotLoaded = -1;
     gpu.firstFramePainted = false;
     gpu.threeFrameCounter = 0;
@@ -6371,8 +6582,7 @@
     if (gpu.hdrMergedTex) gpu.hdrMergedTex.destroy();
     if (gpu.bloomTexA) gpu.bloomTexA.destroy();
     if (gpu.bloomTexB) gpu.bloomTexB.destroy();
-    gpu.threeTex = null; // 実体はThree.js側が所有
-    gpu.bgOverlay = null;
+    if (gpu.threeTex) gpu.threeTex.destroy();
 
     gpu.rtW = outW;
     gpu.rtH = outH;
@@ -6387,17 +6597,31 @@
     var bh = Math.max(1, bgH >> 1);
     var dev = gpu.device;
     var rtUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
+    var extUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST;
 
-    gpu.hdrBgTex = dev.createTexture({ size: new Array(bgW, bgH, 1), format: 'rgba16float', usage: rtUsage | GPUTextureUsage.COPY_SRC });
+    gpu.hdrBgTex = dev.createTexture({ size: new Array(bgW, bgH, 1), format: 'rgba16float', usage: rtUsage });
     gpu.hdrMergedTex = dev.createTexture({ size: new Array(outW, outH, 1), format: 'rgba16float', usage: rtUsage });
     gpu.bloomTexA = dev.createTexture({ size: new Array(bw, bh, 1), format: 'rgba16float', usage: rtUsage });
     gpu.bloomTexB = dev.createTexture({ size: new Array(bw, bh, 1), format: 'rgba16float', usage: rtUsage });
+    gpu.threeTex = dev.createTexture({ size: new Array(thW, thH, 1), format: 'rgba8unorm-srgb', usage: extUsage });
 
     gpu.hdrBgView = gpu.hdrBgTex.createView();
     gpu.hdrMergedView = gpu.hdrMergedTex.createView();
     gpu.bloomViewA = gpu.bloomTexA.createView();
     gpu.bloomViewB = gpu.bloomTexB.createView();
+    gpu.threeView = gpu.threeTex.createView();
 
+    gpu.bgOverlay = dev.createBindGroup({
+      layout: gpu.overlayBgl,
+      entries: new Array(
+        { binding: 0, resource: { buffer: gpu.uniformBuf } },
+        { binding: 1, resource: gpu.hdrBgView },
+        { binding: 2, resource: gpu.noiseTex.createView() },
+        { binding: 3, resource: gpu.noiseSamp },
+        { binding: 4, resource: gpu.threeView },
+        { binding: 5, resource: gpu.linSamp }
+      )
+    });
     gpu.bgOverlayDummy = dev.createBindGroup({
       layout: gpu.overlayBgl,
       entries: new Array(
@@ -6438,27 +6662,6 @@
     });
   }
 
-  // Three.jsの描画先テクスチャをそのまま合成シェーダーへ接続する (コピーなし)
-  function bindThreeTexture() {
-    var tex = threeLayer.getOutputTexture();
-    if (!tex) return false;
-    if (gpu.threeTex === tex && gpu.bgOverlay) return true;
-    gpu.threeTex = tex;
-    gpu.threeView = tex.createView();
-    gpu.bgOverlay = gpu.device.createBindGroup({
-      layout: gpu.overlayBgl,
-      entries: new Array(
-        { binding: 0, resource: { buffer: gpu.uniformBuf } },
-        { binding: 1, resource: gpu.hdrBgView },
-        { binding: 2, resource: gpu.noiseTex.createView() },
-        { binding: 3, resource: gpu.noiseSamp },
-        { binding: 4, resource: gpu.threeView },
-        { binding: 5, resource: gpu.linSamp }
-      )
-    });
-    return true;
-  }
-
   function scheduleNextIdleWarmup(delayMs) {
     if (gpu.warmupTimer) { clearTimeout(gpu.warmupTimer); gpu.warmupTimer = null; }
     if (!gpu.ready || !gpu.device || !gpu.mainLayout) return;
@@ -6491,7 +6694,7 @@
       spotMod.getCompilationInfo().then(function(info) {
         var mi = 0;
         for (mi = 0; mi < info.messages.length; mi++) {
-          if (info.messages.at(mi).type === 'error') gpuDiag.report('WGSLエラー SPOT ' + spotKey, info.messages.at(mi).lineNum + ':' + info.messages.at(mi).linePos + ' ' + info.messages.at(mi).message);
+          if (info.messages.at(mi).type === 'error') console.error('WGSL spot_' + spotKey + ' error:', info.messages.at(mi));
         }
       });
     }
@@ -6511,10 +6714,8 @@
       if (gpu.firstFramePainted) scheduleNextIdleWarmup(650);
     }).catch(function(err) {
       gpu.pendingSpots.delete(spotKey);
-      if (!isWarmup) {
-        gpuDiag.report('背景pipeline失敗 SPOT ' + spotKey, err);
-        useFallbackBg(spotKey);
-      }
+      console.error('WebGPU spot pipeline failed:', spotKey, err);
+      if (gpu.isApple) iosDiag('背景pipeline失敗 SPOT ' + spotKey, err);
       if (!isWarmup && gpu.activeSpotKey === spotKey && typeof window.setFishingGpuLoading === 'function') {
         window.setFishingGpuLoading(false);
       }
@@ -6530,12 +6731,10 @@
       hideLoad();
       return;
     }
-    var uaInit = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
-    gpu.isApple = /iPhone|iPad|iPod/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1);
-    var adapter = await navigator.gpu.requestAdapter(gpu.isApple ? {} : { powerPreference: 'high-performance' });
+    var adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) { hideLoad(); return; }
     var device = await adapter.requestDevice();
-    device.addEventListener('uncapturederror', function(ev) { gpuDiag.report('GPU検証エラー', ev.error); });
+    device.addEventListener('uncapturederror', function(ev) { if (gpu.isApple) iosDiag('GPU検証エラー', ev.error); });
     device.lost.then(function(info) { handleDeviceLost(device, info); });
     var ctx = canvas.getContext('webgpu');
     if (!ctx) { hideLoad(); return; }
@@ -6543,15 +6742,22 @@
     ctx.configure({ device: device, format: format, alphaMode: 'opaque' });
 
     var initSpotKey = clampNum(Math.round(Number(initialSpotIdx) || 0), 0, 10);
+    var uaInit = String((typeof navigator !== 'undefined' && navigator.userAgent) || '');
     var isMobInit = /Android|iPhone|iPad|iPod|Mobile/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1) || (window.innerWidth < 820);
     gpu.isMobile = isMobInit;
+    gpu.isApple = /iPhone|iPad|iPod/i.test(uaInit) || (/Macintosh/i.test(uaInit) && Number(navigator.maxTouchPoints) > 1);
     if (isMobInit) bootGuard.begin();
+    // Three.js は PC=WebGPURenderer / モバイル=軽量WebGLRenderer で有効マップのみ遅延ロード
+    // iPad/iPhone は背景が安定してから読み込む (render側で開始)
+    if (getPreset(initSpotKey).useThreeLayer && !gpu.isApple && !gpu.safeMode) {
+      threeLayer.loadDeps(isMobInit);
+    }
     var mainMod = device.createShaderModule({ label: 'main_' + initSpotKey, code: buildSpotWgsl(initSpotKey) });
     if (mainMod.getCompilationInfo) {
       mainMod.getCompilationInfo().then(function(info) {
         var mi = 0;
         for (mi = 0; mi < info.messages.length; mi++) {
-          if (info.messages.at(mi).type === 'error') gpuDiag.report('WGSLエラー SPOT ' + initSpotKey, info.messages.at(mi).lineNum + ':' + info.messages.at(mi).linePos + ' ' + info.messages.at(mi).message);
+          if (info.messages.at(mi).type === 'error') console.error('WGSL main error:', info.messages.at(mi));
         }
       });
     }
@@ -6560,7 +6766,7 @@
       overlayMod.getCompilationInfo().then(function(info) {
         var oi = 0;
         for (oi = 0; oi < info.messages.length; oi++) {
-          if (info.messages.at(oi).type === 'error') gpuDiag.report('WGSLエラー overlay', info.messages.at(oi).message);
+          if (info.messages.at(oi).type === 'error') console.error('WGSL overlay error:', info.messages.at(oi));
         }
       });
     }
@@ -6569,7 +6775,7 @@
       postMod.getCompilationInfo().then(function(info) {
         var pi = 0;
         for (pi = 0; pi < info.messages.length; pi++) {
-          if (info.messages.at(pi).type === 'error') gpuDiag.report('WGSLエラー post', info.messages.at(pi).message);
+          if (info.messages.at(pi).type === 'error') console.error('WGSL post error:', info.messages.at(pi));
         }
       });
     }
@@ -6633,9 +6839,6 @@
         vertex: { module: mainMod, entryPoint: 'vs_main' },
         fragment: { module: mainMod, entryPoint: 'fs_main', targets: new Array({ format: 'rgba16float' }) },
         primitive: { topology: 'triangle-list' }
-      }).catch(function(errMain) {
-        gpuDiag.report('背景pipeline失敗 SPOT ' + initSpotKey, errMain);
-        return null;
       }),
       device.createRenderPipelineAsync({
         layout: overlayLayout,
@@ -6697,17 +6900,9 @@
     gpu.compPipe = pipes.at(4);
     gpu.pipelineCache.clear();
     gpu.pendingSpots.clear();
-    gpu.fallbackSpots.clear();
-    gpu.probedSpots.clear();
-    if (pipes.at(0)) gpu.pipelineCache.set(initSpotKey, pipes.at(0));
-    else useFallbackBg(initSpotKey);
+    gpu.pipelineCache.set(initSpotKey, pipes.at(0));
     gpu.ready = true;
     ensureBakeUploaded(initSpotKey);
-    // Three.js は共有接続の公開後に、有効マップのみ遅延ロード
-    // iPad/iPhone は背景が安定してから読み込む (render側で開始)
-    if (getPreset(initSpotKey).useThreeLayer && !gpu.isApple && !gpu.safeMode) {
-      threeLayer.loadDeps(isMobInit);
-    }
     scheduleNextIdleWarmup(40);
   }
 
@@ -6718,7 +6913,8 @@
     if (!canvas || gpu.initStarted || gpu.disabled) return;
     gpu.initStarted = true;
     initWebGpuCore(canvas, spotIdx).catch(function(err) {
-      gpuDiag.report('初期化失敗', err);
+      console.error('WebGPU unified warmup failed:', err);
+      if (gpu.isApple) iosDiag('初期化失敗', err);
       gpu.initStarted = false;
     });
   };
@@ -6741,7 +6937,8 @@
         window.setFishingGpuLoading(true, '統合WebGPUエンジンを初期化中…');
       }
       initWebGpuCore(canvas, spotKey).catch(function(err) {
-        gpuDiag.report('初期化失敗', err);
+        console.error('WebGPU unified init failed:', err);
+        if (gpu.isApple) iosDiag('初期化失敗', err);
         if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(false);
       });
       return;
@@ -6807,8 +7004,10 @@
 
     // SPOT 5 モバイル: 重い背景WGSLは低解像度のまま、軽い植生層だけ出力解像度で描きドット感を抑える
     var isLite5 = spotKey === 5 && isMobileOrTabletGpu;
-    var thW = isLite5 ? outW : bgW;
-    var thH = isLite5 ? outH : bgH;
+    // iOS系は1.4倍で描いて縮小合成し、なめらか処理(MSAA)の代わりにする
+    var ssK = gpu.isApple ? 1.4 : 1.0;
+    var thW = isLite5 ? Math.round(outW * ssK) : bgW;
+    var thH = isLite5 ? Math.round(outH * ssK) : bgH;
     ensureRenderTargets(outW, outH, bgW, bgH, thW, thH);
     ensureBakeUploaded(spotKey);
 
@@ -6817,7 +7016,8 @@
     gpu.device.queue.writeBuffer(gpu.uniformBuf, 0, bakeMgr.uData);
 
     // Stage ②: Three.js 魚群・植生・遮蔽レンダリング → 有効マップのみ遅延ロード (PC:30fps / モバイル:WebGLRenderer 15fps間引き)
-    var useThree = Boolean(env.preset && env.preset.useThreeLayer) && !gpu.safeMode;
+    // iOS系: Three.jsの描画は使わない。SPOT 5のみ専用レンダラー(iosVeg)、他マップは背景のみ
+    var useThree = Boolean(env.preset && env.preset.useThreeLayer) && !gpu.safeMode && (!gpu.isApple || spotKey === 5);
     var threeStartOk = !gpu.isApple || (gpu.paintedFrames >= 12 && performance.now() - gpu.firstPaintTime > 900);
     var threeRendered = false;
     if (useThree) {
@@ -6833,12 +7033,19 @@
       gpu.threeFrameCounter = gpu.threeFrameCounter + 1;
       if (needThreeUpdate && threeLayer.ready && threeLayer.updateAndRender(env, thW, thH)) {
         try {
-          if (!bindThreeTexture()) throw new Error('three output texture missing');
+          if (gpu.isApple) {
+            if (!iosVeg.drawn) throw new Error('iosVeg not ready');
+          } else {
+            gpu.device.queue.copyExternalImageToTexture(
+              { source: threeLayer.canvas },
+              { texture: gpu.threeTex },
+              new Array(thW, thH)
+            );
+          }
           gpu.threeLastSpot = spotKey;
           gpu.threeCamKey = camKey5;
           gpu.threeHasValidTex = true;
           threeRendered = true;
-          gpu.threeDraws = gpu.threeDraws + 1;
         } catch (eCopy) {
           gpu.threeHasValidTex = false;
           threeRendered = false;
@@ -6882,7 +7089,7 @@
       })
     });
     p2.setPipeline(gpu.overlayPipe);
-    p2.setBindGroup(0, (threeRendered && gpu.bgOverlay) ? gpu.bgOverlay : gpu.bgOverlayDummy);
+    p2.setBindGroup(0, threeRendered ? gpu.bgOverlay : gpu.bgOverlayDummy);
     p2.draw(6);
     p2.end();
 
@@ -6932,12 +7139,11 @@
 
     if (gpu.paintedFrames === 0) gpu.firstPaintTime = performance.now();
     gpu.paintedFrames = gpu.paintedFrames + 1;
-    if (gpu.isMobile && gpu.paintedFrames >= 3) bgProbe.run(spotKey, gpu.threeDraws >= 60 ? 2 : (gpu.threeDraws >= 5 ? 1 : 0));
     if (gpu.bootWatching && performance.now() - gpu.firstPaintTime > bootGuard.STABLE_MS) bootGuard.end();
 
     // SPOT 5: 植生の生成はロード画面中に済ませる (失敗時・12秒超過時は背景のみで開始)
     if (spotKey === 5 && gpu.spot5WaitStart === 0) gpu.spot5WaitStart = performance.now();
-    var waitVeg5 = spotKey === 5 && useThree && !threeLayer.failed && !threeLayer.spot5VegCache && (performance.now() - gpu.spot5WaitStart) < 12000;
+    var waitVeg5 = spotKey === 5 && useThree && !threeLayer.failed && (gpu.isApple ? !gpu.threeHasValidTex && !iosVeg.failed : !threeLayer.spot5VegCache) && (performance.now() - gpu.spot5WaitStart) < 12000;
     if (waitVeg5) {
       if (typeof window.setFishingGpuLoading === 'function') window.setFishingGpuLoading(true, '森と水辺を生成中…');
     } else if (!gpu.firstFramePainted) {
