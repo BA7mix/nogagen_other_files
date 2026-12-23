@@ -2288,7 +2288,7 @@
     ' return mapSeaCore(p, time, amp, false); }fn mapHigh(p: vec3<f32>, time: f32, amp: f32) -> f32 { return mapSeaCore(p, time, amp, true); }fn getSeaNormal(p: vec3<f32>, eps: f32, time: f32, amp: f32) -> vec3<f32> {' +
     'let h0 = mapHigh(p, time, amp);let dx = (mapHigh(vec3<f32>(p.x + eps, p.y, p.z), time, amp) - h0) * 1.28;let dz = (mapHigh(vec3<f32>(p.x, p.y, p.z + eps), time, amp) - h0) * 1.28;' +
     'return normalize(vec3<f32>(dx, eps, dz));}fn raymarchSea(ori: vec3<f32>, dir: vec3<f32>, time: f32, amp: f32, pOut: ptr<function, vec3<f32>>) -> f32 {' +
-    'let isMobSea = (u.u_spotParams[2].z > 0.5);let hOri = mapLow(ori, time, amp);let mOri = select(ori, vec3<f32>(ori.x, ori.y + (0.65 - hOri), ori.z), hOri < 0.65);var t = 0.5; var prevT = 0.5;var hitSea = false;' +
+    'let isMobSea = (u.u_spotParams.z > 0.5);let hOri = mapLow(ori, time, amp);let mOri = select(ori, vec3<f32>(ori.x, ori.y + (0.65 - hOri), ori.z), hOri < 0.65);var t = 0.5; var prevT = 0.5;var hitSea = false;' +
     ' var tLo = 0.5; var tHi = 1550.0;let seaSteps = select(72, 26, isMobSea);for (var i: i32 = 0; i < seaSteps; i = i + 1) {let stepLen = max(select(0.28, 0.58, isMobSea), t * select(0.048, 0.095, isMobSea));t = t + stepLen;if (t > 1550.0) { break; }' +
     'let h = mapLow(mOri + dir * t, time, amp);if (h <= 0.0) { hitSea = true; tLo = prevT; tHi = t; break; }prevT = t;}if (!hitSea) {' +
     ' if (dir.y < -0.0005) { let tPlane = clamp((mOri.y + 0.18) / (-dir.y), prevT, 1550.0); *pOut = mOri + dir * tPlane; return tPlane; }' +
@@ -2474,7 +2474,7 @@
     'let beamCol = vec3<f32>(1.0, 0.94, 0.72) * (1.35 + u.u_weatherA.z * 0.85);col = col + beamCol * (volBeam * 0.68 + lensFlash) * lhActive * 0.56;}var preHitBw = false;' +
     ' var preTBw = 1.20; var preBwMat = 0.0; var preBwHighOpaque = false;if (dir.y < 0.0005 && uv.y < 0.92 && dir.z > 0.04) {let invBwD = 1.0 / select(dir, vec3<f32>(1e-5), abs(dir) < vec3<f32>(1e-5));' +
     'let bwT1 = (vec3<f32>(-24.0, -3.5, 0.25) - ori) * invBwD;let bwT2 = (vec3<f32>(24.0, 3.65, 10.6) - ori) * invBwD;let bwNear = max(max(min(bwT1.x, bwT2.x), min(bwT1.y, bwT2.y)), min(bwT1.z, bwT2.z));' +
-    'let isMobBw0 = (u.u_spotParams[2].z > 0.5);let bwFar = min(min(max(bwT1.x, bwT2.x), max(bwT1.y, bwT2.y)), max(bwT1.z, bwT2.z));preTBw = max(0.35, bwNear); var prevTBw = preTBw;let maxTBw = min(20.5, bwFar);let bwStepsMax: i32 = select(48, 30, isMobBw0);' +
+    'let isMobBw0 = (u.u_spotParams.z > 0.5);let bwFar = min(min(max(bwT1.x, bwT2.x), max(bwT1.y, bwT2.y)), max(bwT1.z, bwT2.z));preTBw = max(0.35, bwNear); var prevTBw = preTBw;let maxTBw = min(20.5, bwFar);let bwStepsMax: i32 = select(48, 30, isMobBw0);' +
     'if (maxTBw >= preTBw) {for (var i: i32 = 0; i < bwStepsMax; i = i + 1) {let bpBw = ori + dir * preTBw; if (bpBw.y > 3.70 && dir.y >= 0.0) { break; } let bd = mapBreakwaterScene(bpBw, &preBwMat);' +
     'if (bd < select(0.0012, 0.0032, isMobBw0)) {preHitBw = true; var tLo = prevTBw; var tHi = preTBw;let biBwMax: i32 = select(4, 2, isMobBw0);for (var bi: i32 = 0; bi < biBwMax; bi = bi + 1) {let tMid = (tLo + tHi) * 0.5;if (mapBreakwaterScene(ori + dir * tMid, &preBwMat) < 0.0) {' +
     ' tHi = tMid; } else { tLo = tMid; }}preTBw = (tLo + tHi) * 0.5; break;}prevTBw = preTBw; preTBw = preTBw + max(select(0.012, 0.026, isMobBw0), bd * select(0.86, 0.96, isMobBw0));if (preTBw > maxTBw) {' +
@@ -2506,10 +2506,10 @@
     '}let distOutZ = max(0.0, p.z - 4.4);let bedDepthC = 0.95 + pow(max(0.0, distOutZ), 1.28) * 0.55;let litBedC = select(1.0, 0.25, u.u_timeMode > 2.5) * (1.0 - badSky * 0.36);' +
     'let refrRayC = refract(dir, n, 0.75);let bedUvC = (p.xz + refrRayC.xz * (0.28 + bedDepthC * 0.24)) * 0.78;let kelpSwayC = sin(u.u_time * 1.55 + p.x * 0.85 + p.z * 0.55) * 0.20;' +
     'let kelpMaskC = smoothstep(0.32, 0.78, fbm(bedUvC * 2.6 + vec2<f32>(kelpSwayC, 0.0)));var subTetraHit = 0.0; var subTetraDepth = bedDepthC; var subTetraN = vec3<f32>(0.0, 1.0, 0.0);' +
-    ' var subTetraPos = p;if (p.z < 9.2 && u.u_spotParams[2].z < 0.5) {var tSub = 0.05; var mSub = 0.0;let subPolOn = (u.u_polarized >= 0.5);let subMaxSteps = select(5, 10, subPolOn);let subMaxT = select(1.2, 2.8, subPolOn);' +
+    ' var subTetraPos = p;if (p.z < 9.2 && u.u_spotParams.z < 0.5) {var tSub = 0.05; var mSub = 0.0;let subPolOn = (u.u_polarized >= 0.5);let subMaxSteps = select(5, 10, subPolOn);let subMaxT = select(1.2, 2.8, subPolOn);' +
     'for (var si: i32 = 0; si < 10; si = si + 1) {if (si >= subMaxSteps) { break; }let spSub = p + refrRayC * tSub;let dSub = mapBreakwaterScene(spSub, &mSub);' +
     'if (dSub < 0.014) { subTetraHit = 1.0; subTetraDepth = tSub; subTetraPos = spSub; subTetraN = calcBreakwaterNormal(spSub, false); break; }tSub = tSub + max(0.055, dSub * 0.92);' +
-    'if (tSub > subMaxT) { break; }}} else if (p.z < 8.6 && u.u_spotParams[2].z > 0.5) {subTetraHit = smoothstep(8.6, 4.8, p.z) * 0.78; subTetraDepth = 0.25 + max(0.0, p.z - 4.6) * 0.38; subTetraPos = p + refrRayC * subTetraDepth; subTetraN = vec3<f32>(0.0, 0.75, 0.66);' +
+    'if (tSub > subMaxT) { break; }}} else if (p.z < 8.6 && u.u_spotParams.z > 0.5) {subTetraHit = smoothstep(8.6, 4.8, p.z) * 0.78; subTetraDepth = 0.25 + max(0.0, p.z - 4.6) * 0.38; subTetraPos = p + refrRayC * subTetraDepth; subTetraN = vec3<f32>(0.0, 0.75, 0.66);' +
     '}var seaCaustC = 0.0;if (dist < 42.0) {let cUvR = select(bedUvC * 4.2, subTetraPos.xz * 3.8 + subTetraPos.y * 1.5, subTetraHit > 0.5) + vec2<f32>(u.u_time * 0.38, -u.u_time * 0.31);' +
     'seaCaustC = pow(max(0.0, clamp((1.0 - abs(noise(cUvR) * 2.0 - 1.0)) * (1.0 - abs(noise(OCT_ROT * cUvR * 1.35) * 2.0 - 1.0)), 0.0, 1.0)), 2.6) * exp(-dist * 0.045);}var seaFloorCol = mix(vec3<f32>(0.20, 0.22, 0.14), vec3<f32>(0.07, 0.11, 0.05), kelpMaskC * 0.90);' +
     'if (subTetraHit > 0.5) {let subAlgae = fbm(subTetraPos.xz * 4.5 + subTetraPos.y * 3.2);let subConc = mix(vec3<f32>(0.32, 0.29, 0.20), vec3<f32>(0.12, 0.13, 0.06), smoothstep(0.3, 0.75, subAlgae));' +
@@ -2561,7 +2561,7 @@
     '} else if (crestBand > 0.01) { foamTex = noise(warpUv * 1.45); }' +
     'let whitecap = crestBand * smoothstep(-0.12, 0.68, -n.z + windNormSea * 0.25) * (0.72 + 0.48 * foamTex) * chopGate * (0.75 + gustPatch * 0.55);' +
     'let foamMask = clamp(max(max(whitecap, sarashi * 0.95), spindrift), 0.0, 0.97);var gapVortex = 0.0; var subBubbleCloud = 0.0;if (p.z < 13.5 && effAmpSea > 0.12) {var mGap = 0.0;' +
-    'let dGap = select(mapBreakwaterScene(vec3<f32>(p.x, p.y, p.z), &mGap), max(0.05, (p.z - 5.2) * 0.32 + sin(p.x * 3.02 + 0.5) * 0.45), u.u_spotParams[2].z > 0.5);let narrowChannel = smoothstep(1.35, 0.04, dGap) * smoothstep(-0.02, 0.08, dGap);let outSurge = 0.5 + 0.5 * sin(u.u_time * 1.45 - p.z * 0.65 + p.x * 0.32);' +
+    'let dGap = select(mapBreakwaterScene(vec3<f32>(p.x, p.y, p.z), &mGap), max(0.05, (p.z - 5.2) * 0.32 + sin(p.x * 3.02 + 0.5) * 0.45), u.u_spotParams.z > 0.5);let narrowChannel = smoothstep(1.35, 0.04, dGap) * smoothstep(-0.02, 0.08, dGap);let outSurge = 0.5 + 0.5 * sin(u.u_time * 1.45 - p.z * 0.65 + p.x * 0.32);' +
     'let eddyWarp = vec2<f32>(sin(p.z * 2.4 + u.u_time * 1.8) * 0.35, cos(p.x * 2.6 - u.u_time * 1.5) * 0.35);let streakFlow = ridgedFbm(vec2<f32>((p.x + eddyWarp.x) * 3.8, (p.z + eddyWarp.y) * 1.6 + u.u_time * 1.85));' +
     'let backwashPhase = smoothstep(0.15, 0.85, cos(u.u_time * 1.32 + p.x * 0.34) * 0.5 + 0.5);let backwashStreaks = ridgedFbm(vec2<f32>(p.x * 5.2 + sin(p.z * 1.4) * 0.6, p.z * 0.85 - u.u_time * 1.55)) * smoothstep(12.2, 4.6, p.z) * backwashPhase * smoothstep(0.10, 0.48, effAmpSea);' +
     'gapVortex = max(narrowChannel * smoothstep(0.32, 0.84, streakFlow) * outSurge * smoothstep(0.08, 0.42, effAmpSea), backwashStreaks * 0.78);subBubbleCloud = smoothstep(11.8, 4.4, p.z) * smoothstep(0.25, 0.78, fbm(warpUv * 3.2 - vec2<f32>(0.0, u.u_time * 0.45))) * swashPulse * smoothstep(0.10, 0.55, effAmpSea);' +
