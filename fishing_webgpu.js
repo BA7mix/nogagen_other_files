@@ -7352,15 +7352,17 @@
       else { tex = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.UnsignedByteType); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true; }
       return { rt: { texture: tex }, types: types, views: info.views };
     },
-    // SPOT 8: iPad版の写実的な木をそのまま変換したもの (形・葉の濃淡・画像)。置き方・光・揺れ・四季の色は本体側で付ける
-    from8: '',
-    load8: async function(THREE) {
-      var name = gpu.profile === 'android' ? 'abyss08_android_hq.glb' : 'abyss08_hq.glb'; var self = this; var note = function(ok) { if (typeof window.NOGAMIN_GLB_NOTE === 'function') window.NOGAMIN_GLB_NOTE(self.from8, ok); };
+    // SPOT 4 / 8: iPad版の写実的な木をそのまま変換したもの (形・葉の濃淡・画像)。置き方・光・揺れ・四季の色は本体側で付ける
+    fromW: {},
+    loadWoods: async function(THREE, spot) {
+      var name = (spot === 8 ? 'abyss08' : 'ocean04') + (gpu.profile === 'android' ? '_android_hq.glb' : '_hq.glb'); var self = this; var note = function(ok) { if (typeof window.NOGAMIN_GLB_NOTE === 'function') window.NOGAMIN_GLB_NOTE(self.fromW[spot], ok); };
       try {
-        var got = await this.grab(name); var h = this.head(got.buf); var J = h.json; var info = J.scenes.at(0).extras; if (info.spot !== 8 || info.ver !== 2) throw new Error('SPOT 8 のデータではありません');
+        var got = await this.grab(name); var h = this.head(got.buf); var J = h.json; var info = J.scenes.at(0).extras; if (info.spot !== spot || info.ver !== 2) throw new Error('このマップのデータではありません');
         var pics = {}; var i = 0; for (i = 0; i < J.images.length; i++) { var bv = J.bufferViews.at(J.images.at(i).bufferView); pics[J.images.at(i).name] = await this.image(new Uint8Array(got.buf, h.base + (bv.byteOffset || 0), bv.byteLength), J.images.at(i).mimeType); }
         var geos = this.shapes(THREE, got.buf, h.base, J, 1.3); var tex = {};
         Object.keys(pics).forEach(function(k) { var t = new THREE.Texture(pics[k]); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; if (k === 'bark') { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 5); } tex[k] = t; });
+        this.fromW[spot] = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)';
+        if (spot === 4) { note(true); return { trunk: geos.trunk, twig: geos.twig, leaf: geos.leaf, map: tex.pine, bush: geos.bush, bushMap: tex.spray3, bark: tex.bark }; }
         var models = info.models.map(function(m, k) {
           var part = m.inst ? m.inst.map(function(q) { // 1本ずつの、見える葉の一覧
             var b = J.bufferViews.at(q.at(2)); var v = new DataView(got.buf, h.base + (b.byteOffset || 0), b.byteLength); var n = q.at(3); var ix = new Uint16Array(n * 12); var a = 0; var s = geos['leaf' + k]; var P = new Array(0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4); var c = 0;
@@ -7369,8 +7371,8 @@
           }) : null;
           return { sp: m.sp, H: m.H, R: m.R, map: tex['spray' + m.map], wood: geos['wood' + k], leaf: geos['leaf' + k], part: part };
         });
-        this.from8 = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true); return { models: models, bush: geos.bush, bushMap: tex['spray' + info.bushMap], bark: tex.bark };
-      } catch (e) { this.from8 = '端末で生成 (GLBを使えません: ' + (e && e.message ? e.message : e) + ')'; console.warn('SPOT 8 GLB:', e); note(false); return null; }
+        note(true); return { models: models, bush: geos.bush, bushMap: tex['spray' + info.bushMap], bark: tex.bark };
+      } catch (e) { this.fromW[spot] = '端末で生成 (GLBを使えません: ' + (e && e.message ? e.message : e) + ')'; console.warn('SPOT ' + spot + ' GLB:', e); note(false); return null; }
     },
     load: async function(THREE) {
       var name = gpu.profile === 'android' ? 'brook05_android_hq.glb' : 'brook05_hq.glb'; this.from = '';
@@ -8672,8 +8674,8 @@
       this.sets[spot] = set;
       var THREE = layer.THREE; var S = this; var rest = function() { return new Promise(function(r) { setTimeout(r, gpu.isApple ? 30 : 8); }); }; var i = 0; var j = 0; var t = null; var conT = null;
       try {
-        var own = gpu.isApple || spot === 8; // EZTree を使わない (SPOT 8 は全機種、SPOT 4 は iOS系のみ)
-        var pk = spot === 8 ? await treePack.load8(THREE) : null; if (pk && gpu.ownVeg && !this.tex.bark) this.tex.bark = pk.bark;
+        var own = true; // SPOT 4 / 8 は全機種で EZTree を使わない
+        var pk = await treePack.loadWoods(THREE, spot); if (pk && gpu.ownVeg && !this.tex.bark) this.tex.bark = pk.bark;
         if (!own) await layer.needEZ();
         if (!own && !layer.EZTree) throw new Error('EZTree unavailable');
         await rest();
@@ -8731,15 +8733,15 @@
           }
           this.nk = 0.00048828125;
         } else {
-          var p4 = this.plan4(); var pineT = this.shared(THREE, 'pine', function(T3) { return S.leafTex(T3, 1); }); await rest();
+          var p4 = this.plan4(); var pineT = pk ? pk.map : this.shared(THREE, 'pine', function(T3) { return S.leafTex(T3, 1); }); await rest();
           var bend = new Array(0.85, -0.35, -0.25, 0.042); var tl = p4.tree.sort(near); var pads = tl.concat(tl); var tg = null; var pad = null; var twig = null;
-          if (own) {
+          if (pk) { tg = pk.trunk; pad = pk.leaf; twig = pk.twig; } else if (own) {
             tg = this.pineTrunk(THREE, 8812); await rest(); var pp = this.pinePad(THREE, 1934); pad = pp.leaf; twig = pp.wood; await rest();
           } else {
             t = this.grow(layer, 'Pine Large', 8812, { gnarl: 1.35, sect: gpu.isAndroid ? 0.40 : 0.6, segm: 0.55, leafCnt: 1, leafSz: 1.45, force: bend }); tg = this.trunk(THREE, t.branchesMesh.geometry, true); await rest();
             t = this.grow(layer, 'Pine Small', 1934, { gnarl: 1.35, leafCnt: 125, leafSz: 1.45, force: bend }); pad = this.leaves(THREE, t.leavesMesh.geometry, (gpu.ownVeg ? 0.13 : 0.25) * kM, (gpu.ownVeg ? 2.05 : 1.58) * gM, { seed: 1934, mode: 'pad' }); await rest();
           }
-          var G4 = { cfg: null, list: tl, trunk: this.inst(layer, set, tg, bark, tl, { kind: 2 }), leaf: this.inst(layer, set, pad, pineT, pads, { kind: 1, cut: gpu.ownVeg ? 0.32 : 0.44, trans: 0.5, flut: 0.035, snow: 1.0 }) };
+          var G4 = { cfg: null, list: tl, trunk: this.inst(layer, set, tg, bark, tl, { kind: 2 }), leaf: this.inst(layer, set, pad, pineT, pads, { kind: 1, cut: gpu.ownVeg ? 0.32 : 0.36, trans: 0.5, flut: 0.035, snow: 1.0 }) };
           if (twig) { G4.twig = this.inst(layer, set, twig, bark, pads, { kind: 2 }); G4.twig.instanceMatrix = G4.leaf.instanceMatrix; }
           set.groups.push(G4);
           set.bushList = p4.bush.sort(near); set.bush = this.inst(layer, set, bushGeo, broadT, set.bushList, { kind: 1, cut: 0.34, trans: 0.9, flut: 0.045, snow: 0.9 });
@@ -8764,7 +8766,7 @@
         var k = T.clamp(nd.negate().add(0.15), 0.0, 1.0).mul(0.30).add(T.pow(T.clamp(T.dot(vd, set.sunDir), 0.0, 1.0), 4.0).mul(0.95));
         m.emissiveNode = T.materialEmissive.add(T.diffuseColor.rgb.mul(T.vec3(1.35, 1.20, 0.45)).mul(set.sunCol).mul(k.mul(power * 0.22))); a.dispose(); o.material = m;
       };
-      set.groups.forEach(function(G) { node(G.leaf, G.cfg.broad ? 1.0 : 0.6); }); node(set.bush, 0.9);
+      set.groups.forEach(function(G) { node(G.leaf, G.cfg ? (G.cfg.broad ? 1.0 : 0.6) : 0.5); }); node(set.bush, 0.9);
     },
 
     // PC: 原本と同じ標準マテリアル・影・雪・見えない地形へ仕立てる
@@ -8787,7 +8789,7 @@
       // 形は高さ1・幅1に縮めてあるため、実寸(幅6.5m・高さ18m)に戻した傾きで上向きの葉を選ぶ
       var RW = spot === 4 ? 12.5 : 6.5; var RH = spot === 4 ? 3.3 : 18.0;
       var cap = function(src, minNy, lift, grow, real) {
-        var RW2 = real ? 1.0 : RW; var RH2 = real ? 1.0 : RH; var VN = real ? 6 : 8;
+        var RW2 = real ? 1.0 : RW; var RH2 = real ? 1.0 : RH; var VN = 6; // 葉1枚の頂点数
         var p = src.attributes.position; var n = src.attributes.normal; var u = src.attributes.uv; var ix = src.index; var P = new Array(); var N = new Array(); var U = new Array(); var t = 0; var k = 0;
         for (t = 0; t < ix.count; t += 3) {
           var q0 = ix.getX(t); var ry = n.getY(q0) / RH2; var rh = Math.hypot(n.getX(q0) / RW2, n.getZ(q0) / RW2); var lf = Math.floor(q0 / VN);
@@ -8798,12 +8800,13 @@
       };
       var barkN = normalOf(bark, 280); var made = new Map(); broadT.anisotropy = 8; bark.anisotropy = 8;
       var kit = function(m) { if (!made.has(m)) { m.anisotropy = 8; made.set(m, { n: normalOf(m, 320), s: snowOf(m) }); } return made.get(m); };
-      if (spot === 8) this.glow(layer, set);
+      this.glow(layer, set);
       for (i = 0; i < set.groups.length; i++) {
         var G = set.groups.at(i); var tm = G.trunk.material; var lm = G.leaf.material; var br = Boolean(G.cfg && G.cfg.broad);
         tm.normalMap = barkN; tm.normalScale.set(1.8, 1.8);
         lm.normalMap = kit(lm.map).n; lm.normalScale.set(br ? 1.15 : (spot === 4 ? 1.25 : 1.45), br ? 1.15 : (spot === 4 ? 1.25 : 1.45));
         if (spot === 4) { G.leaf.castShadow = true; G.leaf.receiveShadow = true; }
+        if (G.twig) { G.twig.material.normalMap = barkN; G.twig.material.normalScale.set(1.8, 1.8); G.twig.castShadow = true; G.twig.receiveShadow = true; G.twig.renderOrder = 1; }
         G.trunk.castShadow = true; G.trunk.receiveShadow = true; G.trunk.renderOrder = 1; G.leaf.renderOrder = 1;
         if (!br) {
           G.leafSnow = new THREE.InstancedMesh(cap(G.leaf.geometry, spot === 4 ? 0.24 : 0.42, spot === 4 ? 0.024 : (G.form ? 0.08 : 0.006), spot === 4 ? 1.04 : 1.02, Boolean(G.form)), new THREE.MeshLambertMaterial({ map: kit(lm.map).s, alphaTest: 0.30, side: THREE.DoubleSide }), G.leaf.count);
@@ -8849,7 +8852,7 @@
     },
     placeBush: function(layer, spot, set, k) {
       if (!set.bush) return; var d = new layer.THREE.Object3D(); var i = 0;
-      for (i = 0; i < set.bushList.length; i++) { var b = set.bushList.at(i); d.position.set(b.x, b.y + (spot === 4 && !gpu.isApple ? b.sy * 0.40 : 0.0), -b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx * k, b.sy * k, b.sx * k); d.updateMatrix(); set.bush.setMatrixAt(i, d.matrix); }
+      for (i = 0; i < set.bushList.length; i++) { var b = set.bushList.at(i); d.position.set(b.x, b.y, -b.z); d.rotation.set(0, b.rot, 0); d.scale.set(b.sx * k, b.sy * k, b.sx * k); d.updateMatrix(); set.bush.setMatrixAt(i, d.matrix); }
       set.bush.instanceMatrix.needsUpdate = true;
     },
 
@@ -8871,7 +8874,7 @@
             if (gpu.ownVeg) col.setRGB(0.72, 0.48, 0.39).multiplyScalar(dim * tr.shade); else col.setHex(0x52301e).multiplyScalar(dim); G.trunk.setColorAt(i, col); if (G.twig) { G.twig.setColorAt(i, col); G.twig.setColorAt(n + i, col); }
             var tier = 0;
             for (tier = 0; tier < 2; tier++) {
-              var k = tr.shade * (gpu.ownVeg || s !== 3 ? 0.85 + tier * 0.25 : 1.0) * (gpu.ownVeg ? 1.5 : 1.0);
+              var k = tr.shade * (gpu.ownVeg || s !== 3 ? 0.85 + tier * 0.25 : 1.0) * (gpu.ownVeg ? 1.5 : 0.9);
               if (s === 3) col.setRGB(0.05 * k, 0.12 * k, 0.09 * k); else col.setRGB((gpu.ownVeg ? 0.030 : 0.020) * k, 0.088 * k, 0.040 * k);
               G.leaf.setColorAt(tier * n + i, col.multiplyScalar(dim));
             }
@@ -8893,7 +8896,7 @@
           var v = 0.86 + 0.28 * this.fr(set.bushList.at(i).seed * 7.7);
           if (spot === 4 && !gpu.ownVeg) { v = 1.0; if (s === 0) col.setRGB(0.22, 0.46, 0.12); else if (s === 2) col.setRGB(0.74, 0.28, 0.06); else if (s === 3) col.setRGB(0.76, 0.84, 0.92); else col.setRGB(0.09, 0.28, 0.08); }
           else if (s === 0) col.setRGB(0.26, 0.52, 0.14); else if (s === 2) col.setRGB(0.76, 0.34, 0.08); else if (s === 3) col.setRGB(0.22, 0.26, 0.20); else col.setRGB(0.16, 0.38, 0.11);
-          set.bush.setColorAt(i, col.multiplyScalar(dim * v * (gpu.isApple ? (spot === 8 ? 2.4 : 1.9) : (spot === 8) ? (gpu.ownVeg ? 2.6 : 1.5) : (spot === 4 && gpu.ownVeg ? 0.8 : 1.0))));
+          set.bush.setColorAt(i, col.multiplyScalar(dim * v * (gpu.isApple ? (spot === 8 ? 2.4 : 1.9) : (spot === 8) ? (gpu.ownVeg ? 2.6 : 1.5) : (gpu.ownVeg ? 1.9 : 1.6))));
         }
         set.bush.instanceColor.needsUpdate = true; this.placeBush(layer, spot, set, s === 3 ? (spot === 4 ? (gpu.ownVeg ? 0.45 : 0.35) : 0.55) : 1.0);
       }
@@ -8931,12 +8934,12 @@
             d.position.set(tr.x, tr.y + H * 0.08, -tr.z); d.scale.set(R * vol, H * 0.92, R * vol); d.updateMatrix(); G.leaf.setMatrixAt(i, d.matrix);
           } else {
             var sw = Math.sin(t * (0.95 + wN * 1.1) + tr.seed * 6.0) * (0.012 + wN * 0.042);
-            // 原本の幹は50m先で約5cmと細く消えるため、専用レンダラーでは太さを補正する。PCは原本の寸法・回転順のまま
-            var tw = gpu.ownVeg ? 2.8 : 0.82; var od = gpu.ownVeg ? 'ZYX' : 'XYZ';
+            // 原本の幹は50m先で約5cmと細く消えるため、太さを補正する (全機種共通の写実的な松)
+            var tw = 2.8; var od = 'ZYX';
             d.position.set(tr.x, tr.y - tr.lift, -tr.z); d.rotation.set(0.04, tr.seed * 6.283, -tr.lean + sw, od); d.scale.set(tr.r * tw, tr.h * 0.86 + tr.lift, tr.r * tw); d.updateMatrix(); G.trunk.setMatrixAt(i, d.matrix);
             for (tier = 0; tier < 2; tier++) {
               var hf = tier === 0 ? 0.54 : 0.80; var ws = tier === 0 ? 2.45 : 1.75;
-              d.position.set(tr.x + tr.lean * tr.h * hf + (tier === 0 ? -0.35 : 0.45) * (tr.lean >= 0 ? 1.0 : -1.0) + (gpu.ownVeg ? -sw * hf : sw * 0.3) * tr.h, tr.y + tr.h * hf, -tr.z + (tier - 0.5) * 0.4);
+              d.position.set(tr.x + tr.lean * tr.h * hf + (tier === 0 ? -0.35 : 0.45) * (tr.lean >= 0 ? 1.0 : -1.0) + -sw * hf * tr.h, tr.y + tr.h * hf, -tr.z + (tier - 0.5) * 0.4);
               d.scale.set(tr.r * ws, tr.h * (tier === 0 ? 0.34 : 0.30), tr.r * ws); d.updateMatrix(); G.leaf.setMatrixAt(tier * n + i, d.matrix);
             }
           }
@@ -9202,7 +9205,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第27弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第28弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -10127,11 +10130,11 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第27弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第28弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
-      if (spot === 5 || spot === 8) L.push('木のデータ: ' + ((spot === 8 ? treePack.from8 : treePack.from) || '準備中'));
+      if (spot === 4 || spot === 5 || spot === 8) L.push('木のデータ: ' + ((spot === 5 ? treePack.from : treePack.fromW[spot]) || '準備中'));
       if (this.gpuT.at(1)) L.push('GPU実時間: 背景 ' + this.gpuT.at(1) + '  仕上げ ' + this.gpuT.at(2) + (spot === 0 || spot === 3 || spot === 4 || spot === 6 ? '  保存画像 ' + (this.gpuT.at(0) || '-') : ''));
       L.push('解像度: 背景 ' + gpu.bgW + 'x' + gpu.bgH + '  植物 ' + gpu.thW + 'x' + gpu.thH + '  出力 ' + gpu.rtW + 'x' + gpu.rtH);
       L.push('軽さ: ' + p.level + '段 (' + (p.forced < 0 ? '自動' : '固定') + ')' + (gpu.ownVeg ? '  画質 ' + iosQ.get().name : '')); L.push(p.stat);
@@ -10245,7 +10248,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v28',
+    KEY: 'nogaminFishingGpuBoot_v29',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
