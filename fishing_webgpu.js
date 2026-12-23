@@ -312,7 +312,11 @@
       if (Math.abs(wx) < 1.35 && wz < 8.2) return true;
     }
     if (sk === 5) {
-      if (wz > 22.0 + Math.sin(wx * 0.18) * 2.2) return true;
+      var cove5 = Math.exp(-Math.pow((wx + 3.8) * 0.35, 2.0)) * -1.4 + Math.exp(-Math.pow((wx - 4.2) * 0.32, 2.0)) * -1.1;
+      var sz5 = 7.6 + Math.sin(wx * 0.24 + 0.4) * 0.38 + Math.cos(wx * 0.52) * 0.16 + cove5;
+      var cape5 = Math.exp(-Math.pow((wx - 5.5) * 0.16, 2.0)) * -6.5 + Math.exp(-Math.pow((wx + 8.5) * 0.14, 2.0)) * -4.8;
+      var fz5 = 52.0 - (wx * wx) * 0.022 + Math.sin(wx * 0.11 + 0.6) * 2.8 + cape5;
+      return (wz < sz5 + 0.15) || (wz > fz5 - 0.35);
     }
     if (sk === 7) {
       var islandD = Math.sqrt((wx - 5.2) * (wx - 5.2) + (wz - 14.5) * (wz - 14.5));
@@ -2708,12 +2712,12 @@
     'return textureSampleLevel(u_bakeTex, u_linSamp, vec2<f32>(bu, 0.01), 0.0).b * 8.0 + 4.0;}fn pondFarBankZ(x: f32) -> f32 {let bu = clamp((x + 60.0) / 120.0, 0.001, 0.999);' +
     'return textureSampleLevel(u_bakeTex, u_linSamp, vec2<f32>(bu, 0.01), 0.0).a * 50.0 + 10.0;}fn getPondBedY(xz: vec2<f32>) -> f32 {let b = sampleBrookBake(xz);' +
     'let hNorm = b.r * 0.99610895 + b.g * 0.00389105;return hNorm * 60.0 - 3.0;}fn voronoiRockBlock(uv: vec2<f32>) -> vec3<f32> {let n = floor(uv); let f = fract(uv);' +
-    ' var d1 = 8.0; var d2 = 8.0; var cellId = 0.0;for (var j: i32 = -1; j <= 1; j = j + 1) {for (var i: i32 = -1; i <= 1; i = i + 1) {let g = vec2<f32>(f32(i), f32(j));' +
+    ' var d1 = 8.0; var d2 = 8.0; var cellId = 0.0;for (var j: i32 = 0; j <= 1; j = j + 1) {for (var i: i32 = 0; i <= 1; i = i + 1) {let g = vec2<f32>(f32(i), f32(j));' +
     ' let c = n + g; let rnd = hash21(c + vec2<f32>(4.1, 8.7));let o = vec2<f32>(hash21(c + vec2<f32>(1.7, 5.3)), hash21(c + vec2<f32>(7.9, 2.1))) * 0.72 + 0.14;' +
     'let r = g + o - f; let d = dot(r, r);if (d < d1) { d2 = d1; d1 = d; cellId = rnd; } else if (d < d2) { d2 = d; }}}return vec3<f32>(cellId, sqrt(max(0.0, d2)) - sqrt(max(0.0, d1)), sqrt(max(0.0, d1)));' +
     '}fn mapBrookPondScene(p: vec3<f32>, matId: ptr<function, f32>) -> f32 {*matId = 1.0;let gY = getPondBedY(p.xz);var dBest = (p.y - gY) * 0.48;let sz = pondShoreZ(p.x);' +
     'let fz = pondFarBankZ(p.x);if (p.z < sz - 0.32 && p.z > sz - 2.8 && p.y > 0.04) { *matId = 2.0; }else if (abs(p.z - sz) <= 0.52 && p.y > -0.10) { *matId = 3.0;' +
-    ' }else if (p.z >= fz - 1.6 && p.y > 0.02) { *matId = 4.0; }if (p.z > 30.0 && p.z < 48.0 && p.y > -0.2 && p.y < 8.5) {let qRaw1 = p - vec3<f32>(-8.2, 1.25, 37.5);' +
+    ' }else if (p.z >= fz - 1.6 && p.y > 0.02) { *matId = 4.0; }if (p.z > 30.0 && p.z < 52.0 && p.y > -0.2 && p.y < 11.5) {let qRaw1 = p - vec3<f32>(-8.2, 1.25, 37.5);' +
     'let cy1 = cos(-0.24); let sy1 = sin(-0.24);let q1 = vec3<f32>(qRaw1.x * cy1 - qRaw1.z * sy1, qRaw1.y, qRaw1.x * sy1 + qRaw1.z * cy1);if (abs(q1.x) < 5.2 && abs(q1.z) < 4.4 && q1.y > -1.4 && q1.y < 5.4) {' +
     'let sBatter1 = max(0.0, -q1.y) * 0.24;let dBase1 = sdRoundBox3(q1 - vec3<f32>(0.0, -0.58, 0.0), vec3<f32>(3.75 + sBatter1, 0.68, 2.85 + sBatter1), 0.04);' +
     'if (dBase1 < dBest) { dBest = dBase1; *matId = 2.0; }let dVeranda1 = sdBox3(q1 - vec3<f32>(0.0, 0.16, -2.88), vec3<f32>(3.42, 0.08, 0.42));let dStep1 = sdBox3(q1 - vec3<f32>(0.0, -0.06, -3.18), vec3<f32>(1.15, 0.16, 0.24));' +
@@ -2738,8 +2742,8 @@
     '}let ep = 0.12;let hx = getPondBedY(p.xz + vec2<f32>(ep, 0.0)) - getPondBedY(p.xz - vec2<f32>(ep, 0.0));let hz = getPondBedY(p.xz + vec2<f32>(0.0, ep)) - getPondBedY(p.xz - vec2<f32>(0.0, ep));' +
     'return normalize(vec3<f32>(-hx, 2.0 * ep, -hz));}fn calcPondAO(p: vec3<f32>, n: vec3<f32>) -> f32 {var occ = 0.0; var sca = 1.0; var m = 0.0;for (var i: i32 = 1;' +
     ' i <= 3; i = i + 1) {let hr = 0.10 + 0.34 * f32(i);occ = occ + max(0.0, hr - mapBrookPondScene(p + n * hr, &m)) * sca * 1.18;sca = sca * 0.62;}return clamp(1.0 - occ, 0.12, 1.0);' +
-    '}fn calcPondShadow(ro: vec3<f32>, rd: vec3<f32>) -> f32 {var res = 1.0; var t = 0.32; var m = 0.0;for (var i: i32 = 0; i < 5; i = i + 1) {let h = mapBrookPondScene(ro + rd * t, &m);' +
-    'res = min(res, 3.2 * h / t);t = t + clamp(h, 0.32, 1.45);if (res < 0.14 || t > 15.0) { break; }}let sunHitZ = ro.z + rd.z * (5.2 / max(0.20, rd.y));let sunHitX = ro.x + rd.x * (5.2 / max(0.20, rd.y));' +
+    '}fn calcPondShadow(ro: vec3<f32>, rd: vec3<f32>) -> f32 {if (u.u_skyZenith.w > 0.72 || u.u_timeMode > 2.5) { return 0.75; }var res = 1.0; var t = 0.36; var m = 0.0;for (var i: i32 = 0; i < 3; i = i + 1) {let h = mapBrookPondScene(ro + rd * t, &m);' +
+    'res = min(res, 3.2 * h / t);t = t + clamp(h, 0.42, 1.85);if (res < 0.16 || t > 12.0) { break; }}let sunHitZ = ro.z + rd.z * (5.2 / max(0.20, rd.y));let sunHitX = ro.x + rd.x * (5.2 / max(0.20, rd.y));' +
     'let fzShd = pondFarBankZ(sunHitX);let dapple = fbm(vec2<f32>(sunHitX * 0.65 + u.u_time * 0.08, sunHitZ * 0.65)) * 0.65 + ridgedFbm(vec2<f32>(sunHitX * 1.4, sunHitZ * 1.4)) * 0.35;' +
     'let forestCast = smoothstep(fzShd - 5.5, fzShd + 2.5, sunHitZ) * smoothstep(0.26, 0.72, dapple);let sideCast = smoothstep(6.8, 12.5, abs(sunHitX)) * smoothstep(7.5, 16.0, sunHitZ) * smoothstep(0.26, 0.70, dapple);' +
     'let pineHitZ = ro.z + rd.z * (3.1 / max(0.20, rd.y));let pineHitX = ro.x + rd.x * (3.1 / max(0.20, rd.y));let pineNeedle = fbm(vec2<f32>(pineHitX * 2.2 + u.u_time * 0.12, pineHitZ * 2.2)) * 0.6 + ridgedFbm(vec2<f32>(pineHitX * 4.8, pineHitZ * 4.8)) * 0.4;' +
@@ -2886,19 +2890,20 @@
     'let mossMask = clamp(crevice * smoothstep(0.24, 0.68, fbm(hp.xz * 2.8)) * 1.35 + smoothstep(0.58, 0.86, gLow) * 0.48, 0.0, 0.95);let mossCol = select(mix(vec3<f32>(0.06, 0.18, 0.04), vec3<f32>(0.16, 0.30, 0.06), gFine), vec3<f32>(0.34, 0.26, 0.10), isAutumnS || isWinterS);' +
     'alb = mix(bankSurf, mossCol, mossMask);if (isWinterS) { alb = mix(alb, vec3<f32>(0.94, 0.97, 1.0), smoothstep(0.15, 0.55, gLow + n.y * 0.45) * 0.94); }' +
     'n = normalize(n + vec3<f32>((gMicro - 0.5) * 0.32 + (gMed - 0.5) * 0.24, 0.0, (gFine - 0.5) * 0.28 - crevice * 0.22));roughSpec = 0.12;} else {let fzAt = pondFarBankZ(hp.x);' +
-    'let isMountainForest = (hp.z > fzAt + 1.5 || abs(hp.x) > 10.5);let coniferSpire = ridgedFbm(vec2<f32>(hp.x * 1.15, hp.y * 0.28 + hp.z * 0.18));let broadSoft = fbm(vec2<f32>(hp.x * 0.42 + 1.7, hp.y * 0.48 + hp.z * 0.25));' +
-    'let foliageMicro = fbm(hp.xz * 2.4 + hp.y * 1.8) * 0.6 + gFine * 0.4;let treeClump = clamp(broadSoft * 0.55 + coniferSpire * 0.28 + foliageMicro * 0.17, 0.0, 1.0);' +
-    'let grassN = fbm(hp.xz * 2.6) * 0.45 + gFine * 0.35 + gMicro * 0.20;var grassCol = mix(vec3<f32>(0.032, 0.095, 0.028), vec3<f32>(0.118, 0.245, 0.056), select(grassN, treeClump, isMountainForest));' +
-    'let cedarStand = select(0.0, smoothstep(0.42, 0.72, fbm(vec2<f32>(hp.x * 0.14 + 2.4, hp.z * 0.05))), isMountainForest);if (isMountainForest) {let cedarVertical = 0.72 + 0.38 * ridgedFbm(vec2<f32>(hp.x * 2.6, hp.y * 0.35 + hp.z * 0.22));' +
-    'let cedarCol = mix(vec3<f32>(0.018, 0.062, 0.032), vec3<f32>(0.054, 0.135, 0.055), treeClump) * cedarVertical;grassCol = mix(grassCol, cedarCol, cedarStand * 0.72);' +
+    'let isMountainForest = (hp.z > fzAt - 0.8 || abs(hp.x) > 10.2);let coniferSpire = ridgedFbm(vec2<f32>(hp.x * 1.45, hp.y * 0.34 + hp.z * 0.22));let broadSoft = fbm(vec2<f32>(hp.x * 0.52 + 1.7, hp.y * 0.56 + hp.z * 0.28));' +
+    'let canopyCell = floor(vec2<f32>(hp.x * 0.68, hp.y * 0.72 + hp.z * 0.32));let canopyTone = hash21(canopyCell);let canopyDome = smoothstep(0.12, 0.86, canopyTone * 0.6 + broadSoft * 0.4);' +
+    'let foliageMicro = fbm(hp.xz * 2.4 + hp.y * 1.8) * 0.6 + gFine * 0.4;let treeClump = clamp(broadSoft * 0.46 + coniferSpire * 0.30 + canopyDome * 0.24, 0.0, 1.0);' +
+    'let grassN = fbm(hp.xz * 2.6) * 0.45 + gFine * 0.35 + gMicro * 0.20;var grassCol = mix(vec3<f32>(0.024, 0.078, 0.022), vec3<f32>(0.135, 0.275, 0.062), select(grassN, treeClump, isMountainForest));' +
+    'let cedarStand = select(0.0, smoothstep(0.40, 0.70, fbm(vec2<f32>(hp.x * 0.16 + 2.4, hp.z * 0.06))), isMountainForest);if (isMountainForest) {let cedarVertical = 0.68 + 0.44 * ridgedFbm(vec2<f32>(hp.x * 3.1, hp.y * 0.42 + hp.z * 0.26));' +
+    'let cedarCol = mix(vec3<f32>(0.014, 0.052, 0.028), vec3<f32>(0.058, 0.145, 0.062), treeClump) * cedarVertical;grassCol = mix(grassCol, cedarCol, cedarStand * 0.76);' +
     '} else {let dryPatch = smoothstep(0.46, 0.82, fbm(hp.xz * 1.4 + 4.2));grassCol = mix(grassCol, vec3<f32>(0.28, 0.25, 0.12), dryPatch * 0.45);}if (isSpringS) {' +
-    'let freshGreen = mix(grassCol, vec3<f32>(0.24, 0.42, 0.08), smoothstep(0.32, 0.64, foliageMicro) * (1.0 - cedarStand * 0.85) * 0.75);let sakuraPatch = smoothstep(0.45, 0.66, broadSoft) * (1.0 - cedarStand * 0.90);' +
-    'grassCol = mix(freshGreen, vec3<f32>(0.95, 0.78, 0.85), sakuraPatch * 0.88);}else if (isAutumnS) {let autMidG = mix(vec3<f32>(0.72, 0.28, 0.04), vec3<f32>(0.85, 0.52, 0.07), treeClump);' +
-    'grassCol = mix(vec3<f32>(0.36, 0.12, 0.03), autMidG, treeClump);}else if (isWinterS) { grassCol = mix(vec3<f32>(0.24, 0.26, 0.30), vec3<f32>(0.94, 0.97, 1.0), smoothstep(0.18, 0.62, treeClump + n.y * 0.25) * 0.92);' +
-    ' }alb = grassCol;let mtnBumpN = vec3<f32>((coniferSpire - 0.5) * 0.55 + (foliageMicro - 0.5) * 0.32, 0.0, (broadSoft - 0.5) * 0.48 + (gFine - 0.5) * 0.26);' +
+    'let freshGreen = mix(grassCol, vec3<f32>(0.24, 0.42, 0.08), smoothstep(0.32, 0.64, foliageMicro) * (1.0 - cedarStand * 0.85) * 0.75);let sakuraPatch = smoothstep(0.42, 0.66, broadSoft * 0.6 + canopyTone * 0.4) * (1.0 - cedarStand * 0.90);' +
+    'grassCol = mix(freshGreen, vec3<f32>(0.95, 0.76, 0.84), sakuraPatch * 0.90);}else if (isAutumnS) {let autMidG = mix(vec3<f32>(0.74, 0.26, 0.04), vec3<f32>(0.88, 0.54, 0.07), treeClump);' +
+    'grassCol = mix(vec3<f32>(0.34, 0.10, 0.03), autMidG, treeClump);}else if (isWinterS) { grassCol = mix(vec3<f32>(0.22, 0.24, 0.28), vec3<f32>(0.94, 0.97, 1.0), smoothstep(0.18, 0.62, treeClump + n.y * 0.25) * 0.92);' +
+    ' }alb = grassCol * select(1.0, 0.68 + 0.52 * canopyDome, isMountainForest);let mtnBumpN = vec3<f32>((coniferSpire - 0.5) * 0.78 + (canopyDome - 0.5) * 0.52, 0.0, (broadSoft - 0.5) * 0.64 + (gFine - 0.5) * 0.34);' +
     'n = normalize(n + select(vec3<f32>((gMicro - 0.5) * 0.24, 0.0, (gFine - 0.5) * 0.24), mtnBumpN, isMountainForest));}let bladeEdge = (gMicro - 0.5) * 0.065 + (gFine - 0.5) * 0.045;' +
     'let wetRim = max(smoothstep(0.16 + bladeEdge, -0.02, hp.y - fwWaterLevel), smoothstep(0.10, 0.85, max(u.u_weatherA.y, u.u_weatherA.w)) * 0.75);alb = mix(alb, alb * vec3<f32>(0.34, 0.36, 0.30), wetRim * 0.82);' +
-    'let ao = calcPondAO(hp, n);let shdPond = calcPondShadow(hp + n * 0.04, sunDir);let nDotS = max(dot(n, sunDir), 0.0);let skyZenithTint = select(vec3<f32>(0.32, 0.44, 0.56), vec3<f32>(0.28, 0.42, 0.62), isWinterS || isSummerS);' +
+    'let isFarMtnB = (tHitB > 55.0);let ao = select(calcPondAO(hp, n), clamp(0.62 + 0.38 * n.y, 0.32, 1.0), isFarMtnB);let shdPond = select(calcPondShadow(hp + n * 0.04, sunDir), 0.52 + 0.48 * max(dot(n, sunDir), 0.0), isFarMtnB);let nDotS = max(dot(n, sunDir), 0.0);let skyZenithTint = select(vec3<f32>(0.32, 0.44, 0.56), vec3<f32>(0.28, 0.42, 0.62), isWinterS || isSummerS);' +
     'let skyFillP = mix(vec3<f32>(0.30, 0.38, 0.36), horSky * 0.72 + skyZenithTint * 0.38, 0.5 + 0.5 * n.y);let waterBounceP = vec3<f32>(0.09, 0.22, 0.15) * clamp(-n.y, 0.0, 1.0) * smoothstep(16.0, 0.0, hp.y) * (1.0 - badSky * 0.6);' +
     'let seasonSssK = select(select(select(0.32, 0.36, isAutumnS), 0.04, isWinterS), 0.26, isSummerS);let leafSss = select(0.0, (seasonSssK + pow(max(0.0, dot(dir, sunDir)), 2.4) * 0.52) * (1.0 - badSky * 0.7), hp.z > pondFarBankZ(hp.x));' +
     'let contrastK = select(select(0.62, 0.72, isSummerS), 0.58, isWinterS);let sunExposureP = nDotS * (0.20 + 0.80 * shdPond);let directSunP = sunCol * (sunExposureP + leafSss) * contrastK;' +
@@ -2920,9 +2925,9 @@
     'let pebbleDot = smoothstep(0.32, 0.12, length(pebOff * vec2<f32>(1.15, 0.95))) * step(0.62, pebRnd);bedAlbedo = mix(vec3<f32>(0.18, 0.22, 0.16), vec3<f32>(0.34, 0.32, 0.24), bedNoise);' +
     'bedAlbedo = mix(bedAlbedo, mix(vec3<f32>(0.24, 0.26, 0.28), vec3<f32>(0.48, 0.46, 0.42), fract(pebRnd * 13.7)), pebbleDot * 0.78);let caustDistortB = 3.2 + bWindSpd * 3.8;' +
     'let cUv1 = bedP * 2.4 + wn.xz * caustDistortB + vec2<f32>(u.u_time * 0.18, -u.u_time * 0.14);let cUv2 = OCT_ROT * bedP * 3.1 - wn.xz * (caustDistortB * 0.88) + vec2<f32>(-u.u_time * 0.15, u.u_time * 0.19);' +
-    'let cDispB = vec2<f32>(0.042, 0.024);let cR1 = 1.0 - abs(noise(cUv1 + cDispB) * 2.0 - 1.0); let cR2 = 1.0 - abs(noise(cUv2 + cDispB) * 2.0 - 1.0);let cG1 = 1.0 - abs(noise(cUv1) * 2.0 - 1.0);' +
-    ' let cG2 = 1.0 - abs(noise(cUv2) * 2.0 - 1.0);let cB1 = 1.0 - abs(noise(cUv1 - cDispB) * 2.0 - 1.0); let cB2 = 1.0 - abs(noise(cUv2 - cDispB) * 2.0 - 1.0);' +
-    'let caustBaseB = exp(-waterDepth * 2.6) * (1.0 - badSky * 0.85);let caustRgbB = vec3<f32>(pow(clamp(cR1 * cR2, 0.0, 1.0), 3.2), pow(clamp(cG1 * cG2, 0.0, 1.0), 3.2), pow(clamp(cB1 * cB2, 0.0, 1.0), 3.2)) * caustBaseB;' +
+    'let cCore1 = 1.0 - abs(noise(cUv1) * 2.0 - 1.0);let cCore2 = 1.0 - abs(noise(cUv2) * 2.0 - 1.0);' +
+    'let caustValB = pow(max(0.0, clamp(cCore1 * cCore2, 0.0, 1.0)), 3.2) * exp(-waterDepth * 2.6) * (1.0 - badSky * 0.85);' +
+    'let caustRgbB = vec3<f32>(caustValB * 0.92, caustValB, caustValB * 1.06);' +
     'bedAlbedo = (bedAlbedo + sunCol * vec3<f32>(0.42, 0.62, 0.38) * caustRgbB * 0.48) * lScaleB;}let muddyB = clamp(u.u_weatherA.y * 0.65 + u.u_weatherA.w * 0.45 + max(0.0, (u.u_waveAmp - 0.65) * 0.55), 0.0, 1.0);' +
     'let clearPondCol = select(vec3<f32>(0.022, 0.068, 0.072), vec3<f32>(0.006, 0.018, 0.024), u.u_timeMode > 2.5) * lScaleB;let turbidPondCol = select(vec3<f32>(0.18, 0.14, 0.08), vec3<f32>(0.04, 0.03, 0.02), u.u_timeMode > 2.5) * lScaleB;' +
     'let deepPondCol = mix(clearPondCol, turbidPondCol, muddyB * 0.88);let polCutB = clamp(u.u_polarized, 0.0, 1.0);let absorb = exp(-vec3<f32>(1.45, 0.72, 0.65) * waterDepth * mix(2.8, 1.85, polCutB));' +
@@ -4269,7 +4274,7 @@
       this.fishMat.emissiveIntensity = preset.isMagma ? 1.35 : 0.55;
 
       // 魚群構築 (全11SPOT × 4種プリセット = 44種対応)
-      var numSchools = 3;
+      var numSchools = (sk === 5) ? 4 : 3;
       var s = 0;
       for (s = 0; s < numSchools; s++) {
         var sp = preset.species.at(s % preset.species.length);
@@ -4421,8 +4426,8 @@
       var si = 0;
       for (si = 0; si < this.schools.length; si++) {
         var sc = this.schools.at(si);
-        var cx = sc.centerX + Math.sin(t * 0.22 * sc.sp.speed + sc.phaseOff) * 5.8;
-        var cz = sc.centerZ + Math.cos(t * 0.14 + sc.phaseOff) * 1.8;
+        var cx = (sk === 5 ? (env.camX * 0.55 + sc.centerX * 1.25) : sc.centerX) + Math.sin(t * 0.22 * sc.sp.speed + sc.phaseOff) * (sk === 5 ? 7.8 : 5.8);
+        var cz = (sk === 5 ? (11.5 + si * 4.6) : sc.centerZ) + Math.cos(t * 0.14 + sc.phaseOff) * (sk === 5 ? 3.2 : 1.8);
         var heading = Math.atan2(Math.cos(t * 0.22 * sc.sp.speed + sc.phaseOff) * 5.8, -Math.sin(t * 0.14 + sc.phaseOff) * 1.8);
         sc.inst.material.opacity = env.preset.isMagma ? 0.55 : clampNum(polBoost * (env.timeMode > 2.5 ? 0.45 : 1.0), 0.10, 0.65);
         var mi = 0;
@@ -4558,8 +4563,14 @@
               g.lineTo(-wER * 0.82, yPR + 1.0); g.lineTo(-wER * 1.12, yPR - 1.3);
             }
             g.closePath(); g.fill();
-            g.strokeStyle = 'rgba(255, 255, 255, 0.42)'; g.lineWidth = 0.9;
+            g.strokeStyle = 'rgba(18, 30, 10, 0.38)'; g.lineWidth = 0.6; g.stroke();
+            g.strokeStyle = 'rgba(255, 255, 255, 0.46)'; g.lineWidth = 0.9;
             g.beginPath(); g.moveTo(0, -lh * 0.88); g.lineTo(0, lh * 0.88); g.stroke();
+            var vI = -3;
+            for (vI = -3; vI <= 3; vI += 2) {
+              var vy = vI * lh * 0.21; var vw = Math.cos(vI * 0.32) * lw * 0.72;
+              g.lineWidth = 0.55; g.beginPath(); g.moveTo(0, vy); g.lineTo(vw, vy + 2.2); g.moveTo(0, vy); g.lineTo(-vw, vy + 2.2); g.stroke();
+            }
             g.restore();
           }
         }
@@ -4769,6 +4780,20 @@
             if (isConS) conifs.push(clS); else broads.push(clS);
           }
         }
+      }
+      var bIdx5 = 0;
+      for (bIdx5 = 0; bIdx5 < 80; bIdx5++) {
+        var rx5 = -46.0 + (bIdx5 % 20) * 6.8 + (fHash(bIdx5, 1.9) - 0.5) * 3.0;
+        var rz5 = 56.0 + Math.floor(bIdx5 / 20) * 17.5 + (fHash(bIdx5, 7.3) - 0.5) * 4.5;
+        var seedM = fHash(rx5 * 1.3, rz5 * 1.7);
+        var yM = approxBedY(rx5, rz5) - 0.35;
+        var isConM = seedM > 0.42;
+        var isSakM = !isConM && fractJS(seedM * 11.3) > 0.48;
+        var hM = (isConM ? 9.8 : 8.2) + fractJS(seedM * 5.7) * 4.6;
+        var rM = (isConM ? 2.9 : 3.2) + fractJS(seedM * 9.1) * 1.35;
+        trees.push({ x: rx5, y: yM, z: rz5, h: hM, r: rM, isConifer: isConM, isSakura: isSakM, seed: seedM });
+        var clM = { x: rx5, y: yM + hM * (isConM ? 0.54 : 0.52), z: rz5, sx: rM * (isConM ? 2.15 : 2.25), sy: hM * (isConM ? 0.68 : 0.62), rot: seedM * 6.28, seed: seedM, isSakura: isSakM, shade: 0.82 + fractJS(seedM * 6.7) * 0.28 };
+        if (isConM) conifs.push(clM); else broads.push(clM);
       }
 
       var buildSnowCap = function(srcGeo, minNy, yLift, xzExp) {
@@ -5170,6 +5195,8 @@
     updateSpot5Environment: function(env) {
       var c = this.spot5VegCache;
       if (!c || !this.scene) return;
+      if (!this.sunLight.target.parent) this.scene.add(this.sunLight.target);
+      this.sunLight.target.position.set(0, 1.5, -28);
       var s = Math.round(Number(env.season) || 0);
       var tm = Number(env.timeMode) || 0.0;
       var isFog = env.pureFog > 0.45;
@@ -5179,6 +5206,7 @@
       var weathSunK = isStorm ? 0.14 : (isRain ? 0.32 : (isFog ? 0.26 : (isSnow ? 0.42 : 1.0)));
       var weathHemiK = isStorm ? 0.42 : (isRain ? 0.62 : (isFog ? 0.72 : (isSnow ? 0.85 : 1.0)));
       if (tm > 2.5) {
+        this.sunLight.position.set(-22, 29, -80);
         this.sunLight.color.setHex(0x7898ce);
         this.sunLight.intensity = 0.55 * weathSunK;
         this.hemiLight.color.setHex(0x182c48);
@@ -5186,6 +5214,7 @@
         this.hemiLight.intensity = 0.65 * weathHemiK;
         if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0x0b131e : 0x060e1a); this.scene.fog.density = isFog ? 0.022 : 0.0018; }
       } else if (tm > 1.5) {
+        this.sunLight.position.set(-40, 13, -4);
         this.sunLight.color.setHex(0xff8438);
         this.sunLight.intensity = 2.85 * weathSunK;
         this.hemiLight.color.setHex(0x6474a4);
@@ -5193,6 +5222,7 @@
         this.hemiLight.intensity = 1.15 * weathHemiK;
         if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0x8e7c7e : 0x7e4e44); this.scene.fog.density = isFog ? 0.024 : 0.0020; }
       } else if (tm > 0.5) {
+        this.sunLight.position.set(40, 16, -2);
         this.sunLight.color.setHex(0xffbe72);
         this.sunLight.intensity = 2.65 * weathSunK;
         this.hemiLight.color.setHex(0x84aed8);
@@ -5200,6 +5230,8 @@
         this.hemiLight.intensity = 1.25 * weathHemiK;
         if (this.scene.fog) { this.scene.fog.color.setHex(isFog ? 0xa6b2bc : 0x8ea8be); this.scene.fog.density = isFog ? 0.024 : 0.0018; }
       } else {
+        var sElev5 = s === 1 ? 42 : (s === 0 ? 35 : (s === 2 ? 28 : 23));
+        this.sunLight.position.set(35, sElev5, 2);
         this.sunLight.color.setHex(s === 1 ? 0xfff6e4 : (s === 0 ? 0xfff0d8 : (s === 2 ? 0xffd69e : 0xe8f2ff)));
         this.sunLight.intensity = (s === 1 ? 2.45 : 2.15) * weathSunK;
         this.hemiLight.color.setHex(isStorm || isRain ? 0x4c5c6c : (s === 1 ? 0x6ca4d8 : 0x8cb8e0));
