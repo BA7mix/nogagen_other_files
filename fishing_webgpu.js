@@ -2407,10 +2407,14 @@
     'let q = s + L * t;if (q.y > 3.4) {break;}let d = sceneD(q);r = min(r, d * 26.0 / t);if (r < 0.01) {return 0.0;}t = t + clamp(d, 0.02, 0.8);}return r * r * (3.0 - 2.0 * r);}struct GOut {' +
     '@location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) c: vec4<f32>, @location(3) d: vec4<f32> };fn pits(q: vec2<f32>, cs: f32, on: f32, w: f32) -> f32 {let f = sst(cs * 0.45, cs * 0.16, w);if (f <= 0.0) {return 0.0;}' +
     'let g = q / cs;let n = floor(g);let r = cellv(n + 301.0);let r2 = cellv(n + 733.0);let e = g - n - 0.25 - r.rg * 0.5;let R = 0.06 + 0.17 * r.b * r.b;' +
-    'return select(0.0, 1.0, r2.r < on) * sst(R, R * 0.45, length(e * vec2<f32>(1.0, 0.8 + 0.5 * r2.g))) * f;}fn bwOut(p: vec3<f32>, t: f32, px: f32, rd: vec3<f32>) -> GOut {var o: GOut;let w = px * t;let T = tetN(p);let dw = wallD(p);' +
-    'let isT = T.x < dw && T.x < (p.y - rubH(p.xz)) * 0.62 + 0.004;let isW = !isT && dw < 0.02 + w;var n = bwN(p, max(0.0025, w * 0.7));let g = n;let k = abs(n) / (abs(n.x) + abs(n.y) + abs(n.z));let ao = bwAO(p, g);' +
-    'let sv = bwSun(p, g, gSunDir);let m1 = tri(p, k, 0.55, w);let m2 = tri(p + 7.0, k, 2.3, w);let m3 = tri(p + 3.0, k, 9.0, w);let f1 = tri(p, k, 34.0, w);let f2 = tri(p + 5.0, k, 110.0, w);var al = vec3<f32>(0.36);var rough = 1.0;' +
-    'var bump = 0.0;let y = p.y - SEA;let e = max(0.006, w);let bx = vec3<f32>(tri(p + vec3<f32>(e, 0.0, 0.0), k, 34.0, w), tri(p + vec3<f32>(0.0, e, 0.0), k, 34.0, w), tri(p + vec3<f32>(0.0, 0.0, e), k, 34.0, w)) - f1;' +
+    'return select(0.0, 1.0, r2.r < on) * sst(R, R * 0.45, length(e * vec2<f32>(1.0, 0.8 + 0.5 * r2.g))) * f;}fn grain(q: vec2<f32>) -> vec4<f32> {let n = floor(q);let f = q - n;var b = vec4<f32>(0.0, 0.0, 9.0, 0.0);' +
+    'for (var j: i32 = -1;j <= 1;j = j + 1) {for (var i: i32 = -1;i <= 1;i = i + 1) {let c = vec2<f32>(f32(i), f32(j));let r = cellv(n + c + vec2<f32>(517.0, 211.0));let e = c + 0.12 + 0.76 * r.rg - f;' +
+    'let d = length(e) / (0.42 + 0.55 * r.b);if (d < b.z) {b = vec4<f32>(e, d, fract(r.r * 7.3 + r.g * 3.1 + r.b * 5.7));}}}return b;}fn stoneC(i: f32) -> vec3<f32> {var c = vec3<f32>(0.88 + 0.24 * fract(i * 9.7));if (i < 0.20) {' +
+    'c = vec3<f32>(0.50, 0.51, 0.53);}else if (i < 0.27) {c = vec3<f32>(1.00, 0.88, 0.75);}else if (i > 0.90) {c = vec3<f32>(1.45, 1.44, 1.39);}return c;}fn bwOut(p: vec3<f32>, t: f32, px: f32, rd: vec3<f32>) -> GOut {var o: GOut;' +
+    'let w = px * t;let T = tetN(p);let dw = wallD(p);let isT = T.x < dw && T.x < (p.y - rubH(p.xz)) * 0.62 + 0.004;let isW = !isT && dw < 0.02 + w;var n = bwN(p, max(0.0025, w * 0.7));let g = n;' +
+    'let k = abs(n) / (abs(n.x) + abs(n.y) + abs(n.z));let ao = bwAO(p, g);let sv = bwSun(p, g, gSunDir);let m1 = tri(p, k, 0.55, w);let m2 = tri(p + 7.0, k, 2.3, w);let m3 = tri(p + 3.0, k, 9.0, w);let f1 = tri(p, k, 34.0, w);' +
+    'let f2 = tri(p + 5.0, k, 110.0, w);var al = vec3<f32>(0.36);var rough = 1.0;var bump = 0.0;let y = p.y - SEA;let e = max(0.006, w);' +
+    'let bx = vec3<f32>(tri(p + vec3<f32>(e, 0.0, 0.0), k, 34.0, w), tri(p + vec3<f32>(0.0, e, 0.0), k, 34.0, w), tri(p + vec3<f32>(0.0, 0.0, e), k, 34.0, w)) - f1;' +
     'let bm = vec3<f32>(tri(p + vec3<f32>(0.03, 0.0, 0.0) + 3.0, k, 9.0, w), tri(p + vec3<f32>(0.0, 0.03, 0.0) + 3.0, k, 9.0, w), tri(p + vec3<f32>(0.0, 0.0, 0.03) + 3.0, k, 9.0, w)) - m3;var amp = 0.34 * sst(0.030, 0.006, w);' +
     'n = normalize(n - (bx - g * dot(bx, g)) * amp - (bm - g * dot(bm, g)) * 0.55);var pit = 0.0;var wear = 0.0;var id = 0.5;if (isT) {let i = i32(T.y);let c = tb.d[i].xyz + vec3<f32>(T.z, 0.0, 0.0);id = tb.d[i].w;let q = (p - c) / TS;' +
     'var bh = -9.0;var ax = vec3<f32>(0.0, 1.0, 0.0);for (var j: i32 = 0;j < 4;j = j + 1) {var d = tb.d[i + 1].xyz;if (j == 1) {d = tb.d[i + 2].xyz;}if (j == 2) {d = tb.d[i + 3].xyz;}if (j == 3) {' +
@@ -2419,23 +2423,28 @@
     'let seam = sst(0.013 + w, 0.004, s3 + (m3 - 0.5) * 0.010) * (1.0 - tip) * sst(0.32, 0.55, m2 + 0.12);let ring = sst(0.010 + w, 0.003, abs(bh - 0.66 - 0.01 * m2) * TS) * (1.0 - tip) * 0.55;' +
     'let sq2 = vec2<f32>(ph * 0.45 * TS, bh * TS);' +
     'pit = max(pits(sq2 + (nzL(sq2 * 5.0, 1.0).rg - 0.5) * 0.02, 0.046, 0.26 * sst(0.40, 0.62, m2) + 0.03, w), pits(sq2 + 3.0, 0.015, 0.34 * sst(0.35, 0.60, m1), w) * 0.7) * (1.0 - tip * 0.7);' +
-    'wear = max(sst(0.10, 0.02, abs(bh - 1.135) + (m3 - 0.5) * 0.10) , sst(0.55, 0.95, g.y) * 0.45) * sst(0.30, 0.62, m2);al = mix(vec3<f32>(0.335, 0.330, 0.312), vec3<f32>(0.445, 0.432, 0.400), m1 * 0.65 + 0.35 * id);' +
-    'al = mix(al, vec3<f32>(0.300, 0.272, 0.232), 0.55 * sst(0.52, 0.70, m1 * 0.5 + m2 * 0.5));al = al * (1.0 - 0.20 * seam - 0.13 * ring) + 0.05 * tip;}else if (isW) {let top = g.y > 0.6;' +
+    'wear = max(sst(0.10, 0.02, abs(bh - 1.135) + (m3 - 0.5) * 0.10) , sst(0.55, 0.95, g.y) * 0.45) * sst(0.30, 0.62, m2);al = mix(vec3<f32>(0.330, 0.332, 0.322), vec3<f32>(0.430, 0.427, 0.408), m1 * 0.65 + 0.35 * id);' +
+    'al = mix(al, vec3<f32>(0.300, 0.272, 0.232), 0.55 * sst(0.52, 0.70, m1 * 0.5 + m2 * 0.5));al = al * (1.0 - 0.36 * seam - 0.20 * ring) + 0.05 * tip;}else if (isW) {let top = g.y > 0.6;' +
     'al = mix(vec3<f32>(0.37, 0.37, 0.36), vec3<f32>(0.47, 0.46, 0.44), m1);let gx = abs(fract(p.x / 4.0 + 0.25) - 0.5) * 4.0;al = al * (1.0 - 0.55 * sst(0.022 + w, 0.006, gx));if (top) {' +
     'let br = nzL(vec2<f32>(p.x * 2.0, p.z * 42.0), w * 42.0).r;al = al * (0.92 + 0.16 * br);let st = fbL(p.xz * 0.7 + 3.0, w);al = mix(al, vec3<f32>(0.25, 0.245, 0.23), 0.55 * sst(0.52, 0.64, st));' +
-    'let ln = sst(0.055 + w, 0.045, abs(p.z - 2.55)) * sst(0.36, 0.52, m3 * 0.5 + m2 * 0.5);al = mix(al, vec3<f32>(0.62, 0.47, 0.08), ln * 0.80 * step(p.y, 1.86));let tar = sst(0.33, 0.29, fbL(p.xz * 2.1 + 40.0, w * 2.0));' +
-    'al = mix(al, vec3<f32>(0.07, 0.065, 0.06), tar * 0.65);}pit = pits(select(vec2<f32>(p.x, p.y), p.xz, top), 0.030, 0.30, w);wear = sst(0.04, 0.0, abs(p.y - 1.99)) * 0.4;}else {' +
-    'let c = cellv(floor(p.xz * 1.4 + (nzL(p.xz * 0.9, 1.0).rg - 0.5) * 1.4) + 90.0);al = mix(vec3<f32>(0.13, 0.125, 0.115), vec3<f32>(0.30, 0.28, 0.245), c.r * 0.6 + m2 * 0.4);}' +
+    'let ln = sst(0.055 + w, 0.045, abs(p.z - 2.55)) * sst(0.36, 0.52, m3 * 0.5 + m2 * 0.5);al = mix(al, vec3<f32>(0.62, 0.47, 0.08), ln * 0.80 * step(p.y, 1.86));' +
+    'let tar = sst(0.36, 0.22, fbL(p.xz * 2.1 + 40.0, w * 2.0) + (m3 - 0.5) * 0.10);al = mix(al, vec3<f32>(0.12, 0.115, 0.105), tar * 0.42);}pit = pits(select(vec2<f32>(p.x, p.y), p.xz, top), 0.030, 0.30, w);' +
+    'wear = sst(0.04, 0.0, abs(p.y - 1.99)) * 0.4;}else {let c = cellv(floor(p.xz * 1.4 + (nzL(p.xz * 0.9, 1.0).rg - 0.5) * 1.4) + 90.0);al = mix(vec3<f32>(0.13, 0.125, 0.115), vec3<f32>(0.30, 0.28, 0.245), c.r * 0.6 + m2 * 0.4);}' +
     'let ag = facet(p.xz * 30.0 * k.y + p.xy * 30.0 * k.z + p.zy * 30.0 * k.x);let agm = clamp(wear * 0.9 + 0.35 * sst(0.55, 0.75, m2), 0.0, 1.0) * sst(0.020, 0.005, w);' +
     'al = mix(al, mix(vec3<f32>(0.24, 0.225, 0.20), vec3<f32>(0.50, 0.475, 0.43), fract(ag.x * 7.3 + ag.y)), agm * 0.55);' +
     'al = al * (0.88 + 0.24 * mix(0.5, f1, sst(0.05, 0.01, w))) * (0.93 + 0.14 * mix(0.5, f2, sst(0.02, 0.004, w))) * (1.0 - 0.62 * pit);let cr = 1.0 - abs(tri(p + 11.0, k, 0.9, w) * 2.0 - 1.0);' +
-    'let cr2 = sst(0.965 - w, 0.995, cr + (m3 - 0.5) * 0.02) * sst(0.52, 0.66, m1) * select(0.0, select(0.40, 0.85, isT), isT || isW);al = al * (1.0 - 0.50 * cr2);if (g.y < 0.75) {let sx = p.x * 1.0 + p.z * 0.6;' +
-    'let s1 = nzL(vec2<f32>(sx * 7.0, p.y * 0.55), w * 7.0).r;let s2 = nzL(vec2<f32>(sx * 17.0, p.y * 0.9 + 5.0), w * 17.0).g;al = al * (1.0 - 0.30 * sst(0.48, 0.86, s1 * 0.65 + s2 * 0.35) * sst(-0.2, 0.7, p.y));' +
-    'al = mix(al, vec3<f32>(0.34, 0.165, 0.060), 0.55 * sst(0.80, 0.90, s1) * sst(0.55, 0.72, m1));al = mix(al, vec3<f32>(0.60, 0.59, 0.565), 0.16 * sst(0.55, 0.92, nzL(vec2<f32>(sx * 5.0 + 30.0, p.y * 0.4), w * 5.0).b));}' +
-    'if (g.y > 0.55 && isT && y > 1.2) {let b = nzL(p.xz * 3.1 + 60.0, w * 3.0).r;let b2 = nzL(p.xz * 13.0, w * 13.0).g;' +
-    'al = mix(al, vec3<f32>(0.66, 0.65, 0.62), 0.75 * sst(0.80, 0.88, b * 0.75 + b2 * 0.30) * sst(0.62, 0.72, tri(p, k, 0.21, 1.0) + 0.12));}let yy = y + (m2 - 0.5) * 0.34 + (m1 - 0.5) * 0.30;' +
-    'let blk = sst(1.18, 0.62, yy) * (0.55 + 0.45 * m3);al = mix(al, vec3<f32>(0.060, 0.058, 0.048), blk * 0.86);let bz = sst(0.74, 0.50, yy) * sst(-0.35, 0.05, yy);if (bz > 0.0) {let bq = p.xz * k.y + p.xy * k.z + p.zy * k.x;' +
-    'let b1 = facet(bq * 34.0);let cl = sst(0.44, 0.60, tri(p + 21.0, k, 3.4, w));let bn = sst(0.34, 0.12, b1.x) * cl;' +
+    'let cr2 = sst(0.965 - w, 0.995, cr + (m3 - 0.5) * 0.02) * sst(0.52, 0.66, m1) * select(0.0, select(0.40, 0.85, isT), isT || isW);al = al * (1.0 - 0.50 * cr2);if (isT || isW) {' +
+    'let qn = normalize(floor(g * 1.45 + 0.5) + vec3<f32>(0.0, 1e-4, 0.0));let gu = normalize(cross(qn, select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(qn.y) > 0.9)));let gv = cross(qn, gu);' +
+    'let gq = vec2<f32>(dot(p, gu), dot(p, gv));let gm = select(0.42, 0.62 + 0.38 * sst(0.30, 0.58, m2 * 0.6 + m3 * 0.4), isT) * (1.0 - 0.5 * snowK());' +
+    'al = al * (1.0 + (m3 - 0.5) * 0.34 * gm + (f1 - 0.5) * 0.80 * gm * sst(0.05, 0.012, w));let v1 = sst(0.019, 0.006, w) * gm;if (v1 > 0.0) {let a = grain(gq / 0.0150 + (m3 - 0.5) * 0.8);let c = sst(1.0, 0.72, a.z);' +
+    'al = al * mix(vec3<f32>(1.0), mix(vec3<f32>(0.80), stoneC(a.w), c), v1 * 0.72);n = normalize(n - (gu * a.x + gv * a.y) * c * v1 * 0.42);}let v2 = sst(0.0085, 0.003, w) * gm;if (v2 > 0.0) {let a = grain(gq / 0.0075 + 40.0);' +
+    'let c = sst(1.0, 0.70, a.z);al = al * mix(vec3<f32>(1.0), mix(vec3<f32>(0.76), stoneC(a.w), c), v2 * 0.70);n = normalize(n - (gu * a.x + gv * a.y) * c * v2 * 0.38);}}let sk = sst(0.86, 0.30, g.y);if (sk > 0.0) {' +
+    'let sx = p.x * 1.0 + p.z * 0.6;let s1 = nzL(vec2<f32>(sx * 7.0, p.y * 0.55), w * 7.0).r;let s2 = nzL(vec2<f32>(sx * 17.0, p.y * 0.9 + 5.0), w * 17.0).g;' +
+    'al = al * (1.0 - 0.24 * sk * sst(0.48, 0.92, s1 * 0.50 + s2 * 0.32 + m3 * 0.18) * sst(-0.2, 0.7, p.y));al = mix(al, vec3<f32>(0.34, 0.165, 0.060), 0.55 * sk * sst(0.80, 0.90, s1) * sst(0.55, 0.72, m1));' +
+    'al = mix(al, vec3<f32>(0.60, 0.59, 0.565), 0.16 * sk * sst(0.55, 0.92, nzL(vec2<f32>(sx * 5.0 + 30.0, p.y * 0.4), w * 5.0).b));}if (g.y > 0.50 && isT && y > 1.2) {let b = nzL(p.xz * 3.1 + 60.0, w * 3.0).r;' +
+    'let b2 = nzL(p.xz * 13.0, w * 13.0).g;al = mix(al, vec3<f32>(0.66, 0.65, 0.62), 0.75 * sst(0.50, 0.70, g.y) * sst(0.80, 0.88, b * 0.75 + b2 * 0.30) * sst(0.62, 0.72, tri(p, k, 0.21, 1.0) + 0.12));}' +
+    'let yy = y + (m2 - 0.5) * 0.34 + (m1 - 0.5) * 0.30;let blk = sst(1.18, 0.62, yy) * (0.55 + 0.45 * m3);al = mix(al, vec3<f32>(0.060, 0.058, 0.048), blk * 0.86);let bz = sst(0.74, 0.50, yy) * sst(-0.35, 0.05, yy);if (bz > 0.0) {' +
+    'let bq = p.xz * k.y + p.xy * k.z + p.zy * k.x;let b1 = facet(bq * 34.0);let cl = sst(0.44, 0.60, tri(p + 21.0, k, 3.4, w));let bn = sst(0.34, 0.12, b1.x) * cl;' +
     'al = mix(al, mix(vec3<f32>(0.34, 0.33, 0.29), vec3<f32>(0.62, 0.60, 0.55), b1.y) * mix(1.0, 0.45, sst(0.10, 0.03, b1.x) * sst(0.012, 0.004, w)), bz * mix(cl * 0.55, bn, sst(0.018, 0.006, w)) * 0.9);}let wd = sst(0.30, -0.10, yy);' +
     'let gr = tri(p + 31.0, k, 5.5, w);al = mix(al, mix(vec3<f32>(0.052, 0.070, 0.026), vec3<f32>(0.098, 0.078, 0.036), sst(0.40, 0.62, m2)) * (0.55 + 0.9 * gr), wd * 0.88);' +
     'var sn = snowK() * sst(0.52, 0.78, n.y + (m2 - 0.5) * 0.25) * sst(0.75, 1.15, y);al = mix(al, vec3<f32>(0.80, 0.82, 0.85), sn);let nl = max(dot(n, gSunDir), 0.0);let hem = gSkyAmb * (0.60 + 0.40 * n.y) * ao;' +
@@ -11828,7 +11837,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第51弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第52弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -14959,7 +14968,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第51弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第52弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -15080,7 +15089,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v51',
+    KEY: 'nogaminFishingGpuBoot_v52',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
