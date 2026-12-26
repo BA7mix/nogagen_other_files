@@ -6206,12 +6206,14 @@
     'let sn = snowK() * sst(0.25, 0.75, n0.y - (1.0 - gSnow) * 0.12 + (nzL(p.xz * 3.0 + p.y, 1.0).r - 0.5) * 0.9) * sst(0.45, 0.85, k.y + select(0.0, 0.2, k.x < 0.5)) * select(1.0, 0.30, (k.x > 8.5 && k.x < 11.5) || (k.x > 45.5 && k.x < 46.5));' +
     'alb = mix(alb, vec3<f32>(0.80, 0.84, 0.88), sn);}let nl = clamp((dot(n, L) + wr) / (1.0 + wr), 0.0, 1.0);let sun = gSunCol * cs * sh * (nl * mix(0.20, 1.0, ao * ao) * 0.80);' +
     'let amb = mix(gGndAmb, gSkyAmb, n.y * 0.5 + 0.5) * mix(0.30, 0.95, ao);var c = alb * (sun + amb + hlIrr(p, n)) + tr * cs * sh;if (k.x > 0.5) {c = c + (gSkyAmb * 0.020 + gSunCol * cs * sh * nl * 0.012) * ao;}' +
-    'c = c + alb * vec3<f32>(0.42, 0.50, 0.62) * gBolt;return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));let d = length(in.w - eyeP());' +
-    'let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0 && g < d - 0.10) {discard;}let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);' +
-    'var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}' +
-    '@fragment fn fs_treeN(in: TreeN) -> TreeF {let d = length(in.w - eyeP());if (d > 12.0) {let r = in.w - eyeP();let dm = vec2<f32>(textureDimensions(u_sc));let q = vec2<i32>(panT(r / max(d, 0.01), u.u_panD, u.u_panC.y) * dm);' +
-    'let a = textureLoad(u_sc, q, 0).a;if (a > 0.45 && textureLoad(u_sd, q, 0).x / a < d - 0.6) {discard;}}return fsTreeN(in);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);' +
-    'let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
+    'c = c + alb * vec3<f32>(0.42, 0.50, 0.62) * gBolt;return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));' +
+    'let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {' +
+    'if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}' +
+    '@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, 0.0 + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}' +
+    '@fragment fn fs_gdep(in: VsOut) -> @builtin(frag_depth) f32 {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
+    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
+    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return clamp((z - 1.0) / z, 0.0, 1.0);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);' +
+    'let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
     'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
@@ -6466,13 +6468,14 @@
     'let t1 = (11.3 - p.y) / L.y;let bl = 0.05 + t1 * 0.006;let q1 = a + d * t1;o = min(o, max(sst(5.7 - bl, 5.7 + bl, abs(q1.y)), step(q1.x, -98.0)));if (abs(d.y) > 1e-3) {for (var i: i32 = 0;i < 2;i = i + 1) {' +
     'let t = (select(-2.8, 2.8, i == 1) - a.y) / d.y;if (t > 0.9 && t < t1) {let s = a.x + d.x * t;let e = abs(fract(s / 8.0) - 0.5) * 8.0;let b2 = 0.03 + t * 0.006;if (s > -98.0 && !(s > -61.0 && s < -35.0)) {' +
     'o = min(o, sst(3.40 + b2, 3.40 - b2, e));}}}}return o;}fn snowK() -> f32 {return max(gSnow, select(0.0, 0.44, u.u_season > 2.5));}fn nightK() -> f32 {' +
-    'return max(select(0.0, 1.0, u.u_timeMode > 1.5) * select(0.55, 1.0, u.u_timeMode > 2.5), clamp((u.u_weatherA.y + u.u_weatherA.z) * 0.6, 0.0, 0.45));}fn carLi(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {var o = vec3<f32>(0.0);' +
-    'let nk = nightK();if (nk < 0.05 || p.z < 12.0 || p.z > 140.0 || p.y > 9.0) {return o;}for (var i: i32 = 0;i < 10;i = i + 1) {let r = carRaw(i);if (r.y < -0.5) {continue;}let c = carGet(i);let e = p - c.p;if (dot(e, e) > 3600.0) {' +
-    'continue;}var fx = 1.8;if (c.kind == 2 || c.kind == 3) {fx = 3.15;}if (c.kind == 4) {fx = 4.6;}let F = vec3<f32>(c.f.x, 0.0, c.f.y);let v = e - F * fx - vec3<f32>(0.0, 0.74, 0.0);let d2 = dot(v, v);let l = v / max(sqrt(d2), 0.05);' +
-    'let ct = dot(l, normalize(F - vec3<f32>(0.0, 0.050, 0.0)));let sp = sst(0.88, 0.985, ct) * (0.55 + 0.45 * sst(0.10, -0.04, l.y)) + 0.10 * sst(0.45, 0.90, ct);' +
-    'o = o + vec3<f32>(1.0, 0.90, 0.70) * 430.0 * sp / (d2 + 7.0) * (max(dot(n, -l), 0.0) + 0.018);let b = e + F * fx - vec3<f32>(0.0, 0.75, 0.0);let b2 = dot(b, b);if (b2 < 60.0) {' +
-    'o = o + vec3<f32>(1.0, 0.045, 0.02) * (0.35 + 1.5 * c.brake) / (b2 + 0.7) * sst(-0.1, 0.5, -dot(b, F) / sqrt(b2 + 0.01));}}return o * nk;}fn dimC(c: vec3<f32>) -> vec3<f32> {let k = select(0.0, 0.50, u.u_timeMode > 2.5);' +
-    'return mix(c, dot(c, vec3<f32>(0.25, 0.60, 0.15)) * vec3<f32>(0.84, 0.98, 1.22), k);}fn landN(p: vec3<f32>, e: f32) -> vec3<f32> {' +
+    'return max(select(0.0, 1.0, u.u_timeMode > 1.5) * select(0.55, 1.0, u.u_timeMode > 2.5), clamp((u.u_weatherA.y + u.u_weatherA.z) * 0.6, 0.0, 0.45));}var<private> gCarOn: bool;var<private> gCar: array<vec4<f32>, 10>;' +
+    'fn carNow(i: i32) -> Car {if (!gCarOn) {return carGet(i);}var c: Car;let r = carRaw(i);let n = i32(r.y + 0.5);let q = gCar[i];c.kind = n % 8;c.brake = f32((n / 8) % 2);c.path = (n / 16) % 4;c.seed = f32(n / 64);c.s = r.x;' +
+    'c.p = q.xyz;c.f = vec2<f32>(cos(q.w), sin(q.w));return c;}fn carLi(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {var o = vec3<f32>(0.0);let nk = nightK();if (nk < 0.05 || p.z < 12.0 || p.z > 140.0 || p.y > 9.0) {return o;}' +
+    'for (var i: i32 = 0;i < 10;i = i + 1) {let r = carRaw(i);if (r.y < -0.5) {continue;}let c = carNow(i);let e = p - c.p;if (dot(e, e) > 3600.0) {continue;}var fx = 1.8;if (c.kind == 2 || c.kind == 3) {fx = 3.15;}if (c.kind == 4) {' +
+    'fx = 4.6;}let F = vec3<f32>(c.f.x, 0.0, c.f.y);let v = e - F * fx - vec3<f32>(0.0, 0.74, 0.0);let d2 = dot(v, v);let l = v / max(sqrt(d2), 0.05);let ct = dot(l, normalize(F - vec3<f32>(0.0, 0.050, 0.0)));' +
+    'let sp = sst(0.88, 0.985, ct) * (0.55 + 0.45 * sst(0.10, -0.04, l.y)) + 0.10 * sst(0.45, 0.90, ct);o = o + vec3<f32>(1.0, 0.90, 0.70) * 430.0 * sp / (d2 + 7.0) * (max(dot(n, -l), 0.0) + 0.018);' +
+    'let b = e + F * fx - vec3<f32>(0.0, 0.75, 0.0);let b2 = dot(b, b);if (b2 < 60.0) {o = o + vec3<f32>(1.0, 0.045, 0.02) * (0.35 + 1.5 * c.brake) / (b2 + 0.7) * sst(-0.1, 0.5, -dot(b, F) / sqrt(b2 + 0.01));}}return o * nk;}' +
+    'fn dimC(c: vec3<f32>) -> vec3<f32> {let k = select(0.0, 0.50, u.u_timeMode > 2.5);return mix(c, dot(c, vec3<f32>(0.25, 0.60, 0.15)) * vec3<f32>(0.84, 0.98, 1.22), k);}fn landN(p: vec3<f32>, e: f32) -> vec3<f32> {' +
     'return normalize(vec3<f32>(HM(p.xz - vec2<f32>(e, 0.0)).x - HM(p.xz + vec2<f32>(e, 0.0)).x, 2.0 * e, HM(p.xz - vec2<f32>(0.0, e)).x - HM(p.xz + vec2<f32>(0.0, e)).x));}fn sunVis(p: vec3<f32>, n: vec3<f32>, L: vec3<f32>) -> f32 {' +
     'if (gSunDir.y < 0.03 || gBad > 0.85) {return 1.0;}var r = 1.0;var s = 0.035;let o = p + n * 0.02;for (var i: i32 = 0;i < 30;i = i + 1) {let z = o + L * s;if (z.y > 13.0 || s > 70.0) {break;}' +
     'r = min(r, 0.5 + 0.5 * (z.y - select(HM(z.xz).x, HT(z.xz), s > 0.9)) / (s * 0.05 + 0.006));if (r < 0.01) {break;}s = s * 1.25 + 0.012;}r = clamp(r, 0.0, 1.0);return r * r * (3.0 - 2.0 * r) * viaSh(p, L);}' +
@@ -6593,8 +6596,9 @@
     'let rest = mix(gGndAmb, gSkyAmb, m.n.y * 0.5 + 0.5) * m.ao + bnc + hlIrr(p, m.n);let v = -rd;let hv = normalize(v + gSunDir);let F = 0.02 + 0.98 * pow(1.0 - clamp(dot(m.n, v), 0.0, 1.0), 5.0);let wet = m.alb * 0.52;' +
     'let wsp = select(1.0, 0.25, ck);let sp = gSunCol * sh * (pow(max(dot(m.n, hv), 0.0), 80.0) * 0.22 + pow(max(dot(m.n, hv), 0.0), 9.0) * 0.045) * (1.0 - gBad);let c0 = m.alb * (sun + rest);' +
     'let c1 = wet * (sun + rest) + (gHor * 0.5 + gSkyAmb * 0.5) * F * 0.40 * wsp * m.ao + sp * wsp;o.a = vec4<f32>(min(c0, vec3<f32>(60.0)), t);o.b = vec4<f32>(min(c1, vec3<f32>(60.0)), sh);' +
-    'o.c = vec4<f32>(t, clamp(dot(sun, vec3<f32>(0.3333)) / max(dot(sun + rest, vec3<f32>(0.3333)), 1e-4), 0.0, 1.0), m.wn, 0.0);o.d = vec4<f32>(m.alb * m.ao, 1.0);if (u.u_season < 0.5) {let pd = paddy(p.xz);' +
-    'if (pd.x > 0.02 && p.y < select(FLD, NPL, pd.z < -80.0) + 0.09) {let w = px * t;let r2 = nzL(p.xz * 1.1, w * 1.1).rg - 0.5;let r3 = nzL(p.xz * 6.0, w * 6.0).rg - 0.5;' +
+    'o.c = vec4<f32>(t, clamp(dot(sun, vec3<f32>(0.3333)) / max(dot(sun + rest, vec3<f32>(0.3333)), 1e-4), 0.0, 1.0), m.wn, 0.0);o.d = vec4<f32>(m.alb * m.ao, 1.0);' +
+    'if (PAN && t > 20.0 && p.y > 1.0 && u.u_season > 0.5 && u.u_season < 2.5) {let pf = paddy(p.xz);if (pf.x > 0.1 && pf.z > -80.0) {let kf = padK(pf);if (kf > 0.5 && kf < 2.5) {o.c.w = 1.0;}}}if (u.u_season < 0.5) {' +
+    'let pd = paddy(p.xz);if (pd.x > 0.02 && p.y < select(FLD, NPL, pd.z < -80.0) + 0.09) {let w = px * t;let r2 = nzL(p.xz * 1.1, w * 1.1).rg - 0.5;let r3 = nzL(p.xz * 6.0, w * 6.0).rg - 0.5;' +
     'let nn = normalize(vec3<f32>((r2.x * 0.010 + r3.x * 0.012), 1.0, (r2.y * 0.010 + r3.y * 0.012)));var r = reflect(rd, nn);r.y = abs(r.y);let Fr = 0.02 + 0.98 * pow(1.0 - clamp(-rd.y + 0.03, 0.02, 1.0), 5.0);' +
     'let hp = hillPan(p, r, 200.0);var rf = mix(skyRefl(r), hp.rgb, hp.w);let vr = viaRef(p, r);rf = mix(rf, vr.rgb, vr.w);var c = mix(c0 * vec3<f32>(0.72, 0.70, 0.66), rf, clamp(Fr * 1.05, 0.0, 1.0));' +
     'let ro2 = abs(fract(p.z / 0.30 + (nzL(p.xz * 0.6, 1.0).r - 0.5) * 0.35) - 0.5) * 0.30;let hi = nzL(vec2<f32>(p.x * 9.0, floor(p.z / 0.30) * 3.7), w * 9.0).g;let vis = clamp(0.20 / max(-rd.y * 3.4, 0.16), 0.0, 1.0);' +
@@ -6771,9 +6775,9 @@
     'let rp = gf / max(gl, 0.02) * sin((gl - hp * 0.44) * 46.0) * exp(-abs(gl - hp * 0.44) * 20.0) * (1.0 - hp) * 0.16 * sst(45.0, 8.0, length(p - eyeP()));let nn = normalize(vec3<f32>(rp.x, 1.0, rp.y));var r = reflect(rd, nn);' +
     'r.y = abs(r.y) + 0.01;let Fr = 0.03 + 0.97 * pow(1.0 - clamp(-dot(rd, nn), 0.02, 1.0), 5.0);let pc = vec3<f32>(0.080, 0.066, 0.046) * (gSunCol * 0.25 + gSkyAmb);' +
     'c = mix(c, mix(pc, skyRefl(r), clamp(Fr * 1.05 + 0.04, 0.0, 1.0)), clamp(pm * sst(0.12, 0.5, gRain), 0.0, 0.96));}}c = dimC(c);if (u.u_timeMode > 1.5 || gBad > 0.5) {c = c + g3.rgb * carLi(p, vec3<f32>(0.0, 1.0, 0.0));}' +
-    'if (g0.w > 20.0 && p.y > 1.0 && u.u_season > 0.5 && u.u_season < 2.5) {let pd = paddy(p.xz);if (pd.x > 0.1 && pd.z > -80.0) {let kd = padK(pd);if (kd > 0.5 && kd < 2.5) {let wd = clamp(abs(u.u_weatherB.y) / 12.0, 0.0, 1.6);' +
-    'let sg = select(-1.0, 1.0, u.u_weatherB.y >= 0.0);let q = p.xz - vec2<f32>(u.u_boatA.x * 0.33 + u.u_time * 0.6, u.u_time * 0.5);' +
-    'let a = nzL(q * vec2<f32>(0.16, 0.055), 1.0).r * 0.65 + nzL(q * vec2<f32>(0.46, 0.17) + 5.0, 1.0).g * 0.35;c = c * (1.0 + (sst(0.42, 0.68, a) - 0.42) * 0.55 * wd);}}}return c;}const FV: f32 = 0.72;const PT: f32 = 0.30;' +
+    'if (g0.w > 20.0 && p.y > 1.0 && u.u_season > 0.5 && u.u_season < 2.5) {var fk = 0.0;if (PAN) {fk = sst(0.3, 0.7, g2.w);}else {let pd = paddy(p.xz);if (pd.x > 0.1 && pd.z > -80.0) {let kd = padK(pd);if (kd > 0.5 && kd < 2.5) {' +
+    'fk = 1.0;}}}if (fk > 0.01) {let wd = clamp(abs(u.u_weatherB.y) / 12.0, 0.0, 1.6);let sg = select(-1.0, 1.0, u.u_weatherB.y >= 0.0);let q = p.xz - vec2<f32>(u.u_boatA.x * 0.33 + u.u_time * 0.6, u.u_time * 0.5);' +
+    'let a = nzL(q * vec2<f32>(0.16, 0.055), 1.0).r * 0.65 + nzL(q * vec2<f32>(0.46, 0.17) + 5.0, 1.0).g * 0.35;c = c * (1.0 + (sst(0.42, 0.68, a) - 0.42) * 0.55 * wd * fk);}}return c;}const FV: f32 = 0.72;const PT: f32 = 0.30;' +
     'fn yawA() -> f32 {return u.u_lightA.x * 0.80;}fn eyeP() -> vec3<f32> {return vec3<f32>(EY.x + u.u_weatherB.w * 1.19, EY.y + u.u_lightA.y * 0.4, EY.z);}fn viewDir(uv: vec2<f32>) -> vec3<f32> {' +
     'let sp = vec2<f32>((uv.x * 2.0 - 1.0) * u.u_res.x / max(u.u_res.y, 1.0), uv.y * 2.0 - 1.0) * FV;let r = normalize(vec3<f32>(sp.x, sp.y - PT + u._pad0.x, 1.0));let a = yawA();let c = cos(a);let s = sin(a);' +
     'return vec3<f32>(r.x * c + r.z * s, r.y, -r.x * s + r.z * c);}fn pixW(uv: vec2<f32>) -> f32 {let sp = vec2<f32>((uv.x * 2.0 - 1.0) * u.u_res.x / max(u.u_res.y, 1.0), uv.y * 2.0 - 1.0) * FV;' +
@@ -6798,8 +6802,12 @@
     'let mo = select(0.0, 1.0, u.u_timeMode > 0.5 && u.u_timeMode < 1.5) * (1.0 - clamp(abs(u.u_weatherB.y) / 16.0, 0.0, 0.9));let am = max(mo, 0.55 * sst(0.1, 0.8, u.u_weatherA.y));if (am < 0.02 || t < 9.0) {return c;}' +
     'let az = atan2(dir.x, dir.z);let b = fbL(vec2<f32>(az * 4.0 + u.u_time * 0.010, dir.y * 26.0 - u.u_time * 0.006), 1.0);let b2 = fbL(vec2<f32>(az * 11.0 - u.u_time * 0.016, dir.y * 70.0 + 7.0), 1.0);' +
     'let h = 0.026 + 0.085 * sst(0.35, 0.70, b);let up = exp(-max(dir.y + 0.03, 0.0) / h);let dn = sst(9.0, 60.0, t);let k = am * up * dn * (0.25 + 0.70 * sst(0.32, 0.66, b * 0.6 + b2 * 0.4));' +
-    'let col = gHor * 0.60 + gSkyAmb * 0.30 + gSunCol * 0.10 * pow(max(dot(dir, gSunDir), 0.0), 6.0);return mix(c, col, clamp(k * 0.80, 0.0, 0.70));}@fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);' +
-    'let px = pixW(in.v_uv);let ori = eyeP();envAll(dir);var pi = vec2<i32>(0);var g0: vec4<f32>;var g1: vec4<f32>;var g2: vec4<f32>;var g3: vec4<f32>;if (PAN) {gUv = panT(dir, u.u_panA, u.u_panC.x);' +
+    'let col = gHor * 0.60 + gSkyAmb * 0.30 + gSunCol * 0.10 * pow(max(dot(dir, gSunDir), 0.0), 6.0);return mix(c, col, clamp(k * 0.80, 0.0, 0.70));}struct VsCar {' +
+    '@builtin(position) pos: vec4<f32>, @location(0) v_uv: vec2<f32>, @location(1) @interpolate(flat) c0: vec4<f32>, @location(2) @interpolate(flat) c1: vec4<f32>, @location(3) @interpolate(flat) c2: vec4<f32>, @location(4) @interpolate(flat) c3: vec4<f32>, @location(5) @interpolate(flat) c4: vec4<f32>, @location(6) @interpolate(flat) c5: vec4<f32>, @location(7) @interpolate(flat) c6: vec4<f32>, @location(8) @interpolate(flat) c7: vec4<f32>, @location(9) @interpolate(flat) c8: vec4<f32>, @location(10) @interpolate(flat) c9: vec4<f32> };' +
+    'fn carPack(i: i32) -> vec4<f32> {if (carRaw(i).y < -0.5) {return vec4<f32>(0.0);}let c = carGet(i);return vec4<f32>(c.p, atan2(c.f.y, c.f.x));}@vertex fn vs_mainC(@builtin(vertex_index) vid: u32) -> VsCar {' +
+    'let q = vec2<f32>(select(-1.0, 1.0, vid == 1u || vid == 4u || vid == 5u), select(-1.0, 1.0, vid == 2u || vid == 3u || vid == 5u));var o: VsCar;o.pos = vec4<f32>(q, 0.0, 1.0);o.v_uv = q * 0.5 + 0.5;o.c0 = carPack(0);' +
+    'o.c1 = carPack(1);o.c2 = carPack(2);o.c3 = carPack(3);o.c4 = carPack(4);o.c5 = carPack(5);o.c6 = carPack(6);o.c7 = carPack(7);o.c8 = carPack(8);o.c9 = carPack(9);return o;}fn mainPix(in: VsOut) -> vec4<f32> {' +
+    'let dir = viewDir(in.v_uv);let px = pixW(in.v_uv);let ori = eyeP();envAll(dir);var pi = vec2<i32>(0);var g0: vec4<f32>;var g1: vec4<f32>;var g2: vec4<f32>;var g3: vec4<f32>;if (PAN) {gUv = panT(dir, u.u_panA, u.u_panC.x);' +
     'let dm = vec2<f32>(textureDimensions(u_g0));pi = clamp(vec2<i32>(gUv * dm), vec2<i32>(0), vec2<i32>(dm) - vec2<i32>(1));g3 = textureSampleLevel(u_g3, u_linSamp, gUv, 0.0);if (abs(g3.w - floor(g3.w + 0.5)) < 0.004) {' +
     'g0 = textureSampleLevel(u_g0, u_linSamp, gUv, 0.0);g1 = textureSampleLevel(u_g1, u_linSamp, gUv, 0.0);g2 = textureSampleLevel(u_g2, u_linSamp, gUv, 0.0);}else {g0 = textureLoad(u_g0, pi, 0);g1 = textureLoad(u_g1, pi, 0);' +
     'g2 = textureLoad(u_g2, pi, 0);g3 = textureLoad(u_g3, pi, 0);}}else {pi = gP(vec2<i32>(in.pos.xy));g0 = textureLoad(u_g0, pi, 0);g1 = textureLoad(u_g1, pi, 0);g2 = textureLoad(u_g2, pi, 0);g3 = textureLoad(u_g3, pi, 0);}' +
@@ -6807,8 +6815,10 @@
     'let rv = clamp(u.u_weatherA.y * 1.6 + u.u_weatherB.x, 0.0, 1.0);if (g1.w < 0.99 || rv > 0.01) {let sk = getUnifiedSky(dir, gSunDir, u.u_timeMode, gBad, u.u_time, u.u_weatherB.y);' +
     'col = mix(col, sk * 0.97, rv * (1.0 - exp(-g2.y * 4000.0 / 1500.0)) * step(0.01, g2.y));col = mix(sk, col, g1.w);}}else if (t > 0.0 && g3.w > 3.5) {d = t;' +
     'col = air(pondLive(ori + dir * t, dir, t, px, pi, in.v_uv, g0, g1, g2, g3), t);}else if (t > 0.0) {d = t;col = air(rockLive(ori + dir * t, g0, g1, g2, g3), t);}else {' +
-    'col = getUnifiedSky(dir, gSunDir, u.u_timeMode, gBad, u.u_time, u.u_weatherB.y) + lightning(dir, px);}col = mist(col, dir, select(t, 3000.0, t <= 0.0));return vec4<f32>(max(col, vec3<f32>(0.0)), min(d, 400.0));}const SHN: i32 = 5;' +
-    'struct TreeIn {p: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, k: vec4<f32>, ia: vec4<f32>, ib: vec4<f32> };struct TreeV {' +
+    'col = getUnifiedSky(dir, gSunDir, u.u_timeMode, gBad, u.u_time, u.u_weatherB.y) + lightning(dir, px);}col = mist(col, dir, select(t, 3000.0, t <= 0.0));return vec4<f32>(max(col, vec3<f32>(0.0)), min(d, 400.0));}' +
+    '@fragment fn fs_main(in: VsOut) -> @location(0) vec4<f32> {return mainPix(in);}@fragment fn fs_mainC(in: VsCar) -> @location(0) vec4<f32> {gCarOn = true;' +
+    'gCar = array<vec4<f32>, 10>(in.c0, in.c1, in.c2, in.c3, in.c4, in.c5, in.c6, in.c7, in.c8, in.c9);var v: VsOut;v.pos = in.pos;v.v_uv = in.v_uv;return mainPix(v);}const SHN: i32 = 5;struct TreeIn {' +
+    'p: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, k: vec4<f32>, ia: vec4<f32>, ib: vec4<f32> };struct TreeV {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32> };fn projW(w: vec3<f32>) -> vec4<f32> {let e = w - eyeP();' +
     'if (PAN && u.u_panB.w > 0.5) {let hf = atan(u.u_panA.y);let b = u.u_panC.x + (u.u_panB.x + 0.5 - u.u_panA.x * 0.5) * 2.0 * hf;let cb = cos(b);let sb = sin(b);let z = e.x * sb + e.z * cb;' +
     'return vec4<f32>((e.x * cb - e.z * sb) / u.u_panA.y, e.y * 2.0 / u.u_panA.w - (u.u_panA.z * 2.0 / u.u_panA.w + 1.0) * z, z - 1.0, z);}let a = yawA();let ca = cos(a);let sa = sin(a);let x = e.x * ca - e.z * sa;' +
@@ -7048,17 +7058,99 @@
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) q: vec2<f32>, @location(2) f: vec4<f32> };@group(2) @binding(2) var u_sc: texture_2d<f32>;@group(2) @binding(3) var u_sd: texture_2d<f32>;struct TreeS {' +
     '@location(0) c: vec4<f32>, @location(1) d: vec4<f32>, @builtin(sample_mask) m: u32 };@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;o.d = vec4<f32>(length(in.w - eyeP()), 0.0, 0.0, 1.0);' +
     'o.m = t.m;return o;}struct TreeN {' +
-    '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32>, @location(4) sh: vec2<f32>, @location(5) fa: vec3<f32>, @location(6) fm: vec3<f32>, @location(7) @interpolate(flat) sd: vec4<f32>, @location(8) @interpolate(flat) sc: vec4<f32>, @location(9) @interpolate(flat) sa: vec4<f32>, @location(10) @interpolate(flat) gnd: vec4<f32> };' +
+    '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32>, @location(4) sh: vec2<f32>, @location(5) fa: vec3<f32>, @location(6) fm: vec3<f32>, @location(7) @interpolate(flat) sd: vec4<f32>, @location(8) @interpolate(flat) sc: vec4<f32>, @location(9) @interpolate(flat) sa: vec4<f32>, @location(10) @interpolate(flat) gnd: vec4<f32>, @location(11) cl: vec3<f32> };' +
     'fn envHl() {let ori = eyeP();let bp = -PT + u._pad0.x;let a = yawA();gHlOri = ori + vec3<f32>(0.0, 0.12, 0.05);gHlAim = normalize(vec3<f32>(sin(a), bp - 0.03, cos(a)));gHlPower = max(u.u_lightA.z, 0.0);' +
     'gHlCol = vec3<f32>(1.08, 1.00, 0.90) * gHlPower;}fn litP(p: vec3<f32>) -> f32 {var sh = 1.0;let L = gSunDir;if (L.y > 0.03 && gBad < 0.85) {var s = 2.6;for (var i: i32 = 0;i < SHN;i = i + 1) {' +
     'sh = min(sh, sst(-0.4, 0.5, (p.y + L.y * s - HT(p.xz + L.xz * s)) / (0.6 + s * 0.05)));s = s * 1.9;}}return sh;}@vertex fn vs_treeN(q: TreeQ) -> TreeN {let t = treeVV(treeQ(q));var o: TreeN;o.pos = t.pos;o.w = t.w;o.n = t.n;' +
-    'o.uv = t.uv;o.k = t.k;let dir = normalize(t.w - eyeP());envAll(dir);o.sh = vec2<f32>(litP(t.w), cloudShade(t.w));let d = length(t.w - eyeP());o.fa = air(vec3<f32>(0.0), d);o.fm = air(vec3<f32>(1.0), d) - o.fa;' +
-    'o.sd = vec4<f32>(gSunDir, gBad);o.sc = vec4<f32>(gSunCol, gBolt);o.sa = vec4<f32>(gSkyAmb, gSnow);o.gnd = vec4<f32>(gGndAmb, gRain);return o;}' +
-    'fn treeShadeN(p: vec3<f32>, n0: vec3<f32>, uv: vec2<f32>, k: vec4<f32>, w: f32, v: TreeN) -> vec4<f32> {if (p.y < 0.0) {return vec4<f32>(0.0);}let sp = floor(k.w);if (k.x > 29.5 && k.x < 39.5) {return houseShade(p, n0, uv, k, w);}' +
-    'if (k.x > 49.5) {return infraShade(p, n0, uv, k, w);}let sn3 = u.u_season;var al = 1.0;if (k.x > 46.5) {if (sn3 < 1.5 || sn3 > 2.5) {return vec4<f32>(0.0);}al = 1.0;}else if (k.x > 45.5) {al = willA(uv, w, sn3 > 2.5);}' +
-    'else if (k.x > 44.5) {al = sprayA(uv, k.z, w, true);if (sn3 > 2.5) {al = al * 0.6;}}else if (k.x > 43.5) {al = leafT(uv, k.z, 5.0, w).x;}else if (k.x > 41.5) {al = 1.0;}else if (k.x > 40.5) {if (sn3 < 0.5 || sn3 > 1.5) {' +
-    'return vec4<f32>(0.0);}al = 1.0;}else if (k.x > 39.5) {if (sn3 > 2.5 || fract(k.z * 5.3) > select(1.0, 0.62, sn3 < 0.5 || sn3 > 1.5)) {return vec4<f32>(0.0);}let an = atan2(uv.y, uv.x);' +
-    'al = sst(0.99, 0.95, length(uv) + 0.03 * sin(an * 9.0)) * sst(0.05, 0.12, abs(an));}else if (k.x > 10.5) {if (sn3 < 0.5) {return vec4<f32>(0.0);}al = 0.80 - 0.35 * abs(uv.x);}else if (k.x > 9.5) {' +
+    'o.uv = t.uv;o.k = t.k;let dir = normalize(t.w - eyeP());envAll(dir);o.sh = vec2<f32>(litP(t.w), cloudShade(t.w));if (t.k.x > 49.5) {o.sh.x = o.sh.x * viaSh(t.w, gSunDir);}var ln = normalize(t.n);if (dot(ln, dir) > 0.0) {ln = -ln;}' +
+    'o.cl = carLi(t.w, ln);let d = length(t.w - eyeP());o.fa = air(vec3<f32>(0.0), d);o.fm = air(vec3<f32>(1.0), d) - o.fa;o.sd = vec4<f32>(gSunDir, gBad);o.sc = vec4<f32>(gSunCol, gBolt);o.sa = vec4<f32>(gSkyAmb, gSnow);' +
+    'o.gnd = vec4<f32>(gGndAmb, gRain);return o;}fn infraShadeN(p: vec3<f32>, n0: vec3<f32>, uv: vec2<f32>, k: vec4<f32>, w0: f32, vt: TreeN) -> vec4<f32> {if (p.y < 0.0) {return vec4<f32>(0.0);}let e = p - eyeP();let dist = length(e);' +
+    'let rd = e / dist;let ty = floor(k.x + 0.5);let se = u.u_season;let w = max(w0 * 0.5, dist * 0.0013);var al = 1.0;if (ty == 65.0) {let c = vec2<f32>(uv.x + uv.y, uv.x - uv.y) / 0.070;' +
+    'let d = max(abs(fract(c.x) - 0.5), abs(fract(c.y) - 0.5)) * 0.070;al = mix(sst(0.0030 + w * 0.5, 0.0012, 0.035 - abs(d - 0.0) ), 0.12, sst(0.004, 0.02, w));if (al < 0.02) {return vec4<f32>(0.0);}}if (ty == 74.0) {' +
+    'let l = length(uv);let a = atan2(uv.y, uv.x);let od = select(select(0.10, 0.45, se > 1.5), 1.0, se > 2.5) * fract(k.z * 5.7);' +
+    'let e = 0.985 - od * 0.42 * sst(0.52, 0.75, nzL(vec2<f32>(a * 1.9 + k.z * 60.0, k.z * 9.0), 1.0).r) - 0.03 * nzL(vec2<f32>(a * 7.0, k.z * 50.0), 1.0).g;if (l > e) {return vec4<f32>(0.0);}let hg = uv * 6.5 + k.z * 70.0;' +
+    'let hc = floor(hg);let hr = cellv(hc + 17.0);if (hr.b < 0.05 + 0.18 * od && length(hg - hc - 0.5) < 0.20 + 0.25 * hr.r && l > 0.2) {return vec4<f32>(0.0);}}if (ty == 72.0 && k.x < 72.35) {let e = earG(uv, k.z, dist);al = e.x;' +
+    'if (al < 0.03) {return vec4<f32>(0.0);}}if (ty == 72.0 && k.x < 72.2) {let g = abs(fract(uv.y * 9.0 + select(0.0, 0.5, uv.x > 0.0)) - 0.5) * 2.0;al = mix(sst(1.05, 0.85, abs(uv.x) + g * 0.42), 0.80, sst(0.05, 0.2, w0));' +
+    'if (al < 0.03) {return vec4<f32>(0.0);}}if ((ty == 62.0 && se > 0.5) || (ty == 63.0 && abs(k.z - 0.8) > 0.01 && k.z != 0.3 && k.z != 0.4 && (se < 0.5 || se > 1.5)) || (ty == 64.0 && (se < 1.5 || se > 2.5))) {return vec4<f32>(0.0);' +
+    '}if ((ty == 74.0 || ty == 76.0) && se > 2.5 && fract(k.z * 9.7) > 0.45) {return vec4<f32>(0.0);}if (ty == 75.0 && (se < 0.5 || se > 1.5)) {return vec4<f32>(0.0);}if (ty == 74.0 && se < 0.5 && fract(k.z * 9.7) > 0.5) {' +
+    'return vec4<f32>(0.0);}gSunDir = vt.sd.xyz;gBad = vt.sd.w;gSunCol = vt.sc.xyz;gBolt = vt.sc.w;gSkyAmb = vt.sa.xyz;gSnow = vt.sa.w;gGndAmb = vt.gnd.xyz;gRain = vt.gnd.w;gRd = rd;if (u.u_lightA.z > 0.01) {envHl();}' +
+    'var n = normalize(n0);if (dot(n, rd) > 0.0) {n = -n;}let L = gSunDir;let v = -rd;let cl = select(vec3<f32>(0.0), vt.cl, ty != 59.0 && ty != 60.0);let nt = select(0.0, 1.0, u.u_timeMode > 1.5);' +
+    'let dk = max(nt * select(0.6, 1.0, u.u_timeMode > 2.5), gBad * 0.5);let g1 = nzL(p.xz * 1.1 + p.y * 1.7, w * 1.7);let r1 = fract(k.z * 7.31 + k.w * 0.137);var alb = vec3<f32>(0.3);var gl = 0.0;var ro = 60.0;' +
+    'var em = vec3<f32>(0.0);var tr = 0.0;var gs = 0.0;var ao = k.y;var sh = vt.sh.x;if (ty == 50.0) {alb = conc2(p, n, w, k.z);if (abs(viaL(p.xz).y) < 5.7 && p.y < 11.2) {ao = ao * 0.80;}}else if (ty == 51.0) {' +
+    'alb = mix(vec3<f32>(0.260, 0.270, 0.275), vec3<f32>(0.430, 0.440, 0.445), g1.r);alb = mix(alb, vec3<f32>(0.170, 0.090, 0.050), 0.40 * sst(0.62, 0.78, g1.g));gl = 0.25;}else if (ty == 52.0 || ty == 78.0) {' +
+    'alb = vec3<f32>(0.040, 0.040, 0.042);}else if (ty == 53.0 || ty == 54.0) {let y = uv.y;let x = uv.x - k.w * 30.0;' +
+    'alb = vec3<f32>(0.600, 0.608, 0.606) * (0.94 + 0.10 * nzL(vec2<f32>(x * 0.7, y * 3.0 + k.w * 9.0), max(w * 3.0, 1.0)).r);alb = mix(alb, alb * vec3<f32>(0.80, 0.78, 0.74), 0.5 * sst(1.5, 0.6, y));' +
+    'alb = alb * (1.0 - 0.25 * sst(0.012 + w * 0.5, 0.0, abs(fract(x / 3.12 + 0.13) - 0.5) * 3.12) * sst(0.06, 0.02, w));gl = 0.9;ro = 180.0;alb = mix(alb, vec3<f32>(0.300, 0.310, 0.320), sst(0.72, 0.68, y));' +
+    'alb = mix(alb, vec3<f32>(0.050, 0.120, 0.125), sst(0.05 + w, 0.0, abs(y - 0.92) - 0.09));alb = mix(alb, vec3<f32>(0.520, 0.170, 0.035), sst(0.03 + w, 0.0, abs(y - 1.08) - 0.020));if (ty == 53.0) {let g = fract(x / 1.04 + 0.5);' +
+    'let on = step(abs(x), 9.7);let wx2 = sst(0.36 + w, 0.33, abs(g - 0.5) * 1.04);let wy = sst(0.31 + w, 0.28, abs(y - 2.02));let f = sst(0.35, 0.7, w);let wm = mix(wx2, 0.62, f) * wy * on;' +
+    'let dr = sst(0.02 + w, 0.0, abs(abs(abs(x) - 10.75) - 0.42)) * step(y, 2.95) * step(0.55, y);let dw = sst(0.16 + w, 0.13, abs(abs(x) - 10.75)) * sst(0.30 + w, 0.26, abs(y - 2.05));alb = alb * (1.0 - 0.35 * dr);let W = max(wm, dw);' +
+    'alb = mix(alb, vec3<f32>(0.018, 0.021, 0.024), W);gs = W;em = vec3<f32>(6.0, 5.1, 3.7) * W * dk * (0.75 + 0.5 * fract(floor(x / 1.04 + 0.5) * 0.37 + k.w * 0.23)) * 1.5;}else {let xx = uv.x - k.w * 30.0;' +
+    'let wn = sst(0.0, 0.06, y - (2.42 + (7.4 - xx) * 0.10)) * sst(4.75, 4.95, xx) * sst(7.85, 7.55, xx + (y - 2.6) * 0.8) * step(2.2, y);alb = mix(alb, vec3<f32>(0.015, 0.018, 0.021), wn);gs = wn;' +
+    'let sw = sst(0.20 + w, 0.17, abs(xx - 4.35)) * sst(0.26 + w, 0.22, abs(y - 2.10));alb = mix(alb, vec3<f32>(0.018), sw);let hl = sst(0.0, 0.10, 1.0 - length(vec2<f32>((xx - 10.35) / 0.85, (y - 1.28) / 0.15)));' +
+    'alb = mix(alb, vec3<f32>(0.60, 0.60, 0.58), hl);if (hl > 0.0) {em = vec3<f32>(3.6, 3.4, 3.0) * hl * mix(0.35, 1.6, dk) * step(k.w, 0.5);}}}else if (ty == 55.0) {let sd = floor(fract(k.w / 32.0) * 32.0 + 0.5);' +
+    'let r = fract(sd * 0.379 + 0.11);if (k.z < 0.05) {alb = select(vec3<f32>(0.42, 0.050, 0.028), vec3<f32>(0.48, 0.17, 0.02), r > 0.6);}else if (k.z < 0.2) {alb = vec3<f32>(0.590, 0.596, 0.588);}else if (k.z > 0.98) {' +
+    'alb = mix(vec3<f32>(0.62, 0.60, 0.52), vec3<f32>(0.090, 0.200, 0.150), sst(0.03, 0.0, abs(uv.y - 0.95) - 0.22));}else if (k.z > 0.94) {alb = mix(vec3<f32>(0.12, 0.19, 0.16), vec3<f32>(0.20, 0.17, 0.13), 0.3);}else {' +
+    'alb = vec3<f32>(0.62, 0.63, 0.63);if (r > 0.30) {alb = vec3<f32>(0.34, 0.36, 0.37);}if (r > 0.52) {alb = vec3<f32>(0.045, 0.070, 0.130);}if (r > 0.68) {alb = vec3<f32>(0.030, 0.032, 0.035);}if (r > 0.84) {' +
+    'alb = vec3<f32>(0.230, 0.036, 0.032);}}let hy = uv.y;alb = mix(alb, vec3<f32>(0.340, 0.295, 0.220), 0.42 * sst(0.72, 0.28, hy + (g1.r - 0.5) * 0.35) * step(k.z, 0.94));alb = alb * (0.95 + 0.10 * g1.g);gl = 0.75;ro = 240.0;}' +
+    'else if (ty == 56.0) {alb = vec3<f32>(0.020, 0.024, 0.026) * select(2.2, 0.8, k.z > 0.85);gs = 1.0;if (k.z > 0.75 && k.z < 0.85) {em = vec3<f32>(1.1, 1.0, 0.8) * dk * 0.7;}}else if (ty == 57.0) {' +
+    'alb = vec3<f32>(0.022, 0.022, 0.023) * (0.8 + 0.6 * g1.r);alb = mix(alb, vec3<f32>(0.20, 0.17, 0.13), 0.22 * sst(0.7, 0.2, uv.y) * step(k.z, 0.35));gl = 0.12;ro = 20.0;}else if (ty == 58.0) {let l = length(uv);' +
+    'let a = atan2(uv.y, uv.x);alb = vec3<f32>(0.42, 0.43, 0.44);if (k.z < 0.3) {alb = alb * mix(0.35, 1.0, sst(0.30, 0.36, l)) ;' +
+    'alb = mix(alb, vec3<f32>(0.05), sst(0.12, 0.08, length(vec2<f32>(l - 0.66, (fract(a / 6.283 * 8.0) - 0.5) * 0.5))) );alb = mix(alb, vec3<f32>(0.33, 0.34, 0.35), sst(0.30, 0.26, l));}else if (k.z < 0.5) {' +
+    'alb = vec3<f32>(0.42, 0.30, 0.03) * mix(0.5, 1.0, sst(0.35, 0.4, l));}else {alb = vec3<f32>(0.50, 0.51, 0.52) * mix(0.75, 1.0, sst(0.75, 0.70, l));' +
+    'alb = mix(alb, vec3<f32>(0.03), sst(0.085, 0.055, length(vec2<f32>(l - 0.86, (fract(a / 6.283 * 16.0) - 0.5) * 0.34))));alb = alb * mix(0.8, 1.0, sst(0.22, 0.26, l));}gl = 0.5;ro = 50.0;}else if (ty == 59.0) {' +
+    'alb = vec3<f32>(0.45, 0.46, 0.47) * (0.7 + 0.5 * g1.r);gl = 1.0;ro = 200.0;em = vec3<f32>(3.4, 3.1, 2.6) * dk * select(1.0, 1.6, k.z > 0.95);}else if (ty == 60.0) {let bk2 = step(31.5, k.w);' +
+    'alb = select(vec3<f32>(0.30, 0.018, 0.012), vec3<f32>(0.42, 0.17, 0.02), k.z > 0.8);gl = 0.7;ro = 160.0;if (k.z < 0.8) {em = vec3<f32>(1.6, 0.05, 0.03) * (0.5 * dk + 1.3 * bk2);}}else if (ty == 61.0) {' +
+    'alb = vec3<f32>(0.620, 0.430, 0.020);gl = 0.15;}else if (ty == 62.0) {' +
+    'alb = select(vec3<f32>(0.075, 0.075, 0.08), mix(vec3<f32>(0.085, 0.150, 0.028), vec3<f32>(0.190, 0.270, 0.065), nzL(p.xz * 60.0 + p.y * 40.0, 1.0).r), k.z > 0.5);}else if (ty == 63.0) {' +
+    'alb = select(select(vec3<f32>(0.50, 0.12, 0.03), vec3<f32>(0.28, 0.33, 0.40), k.z > 0.7), vec3<f32>(0.42, 0.30, 0.23), k.z > 0.25 && k.z < 0.35);if (k.z > 0.35 && k.z < 0.5) {alb = vec3<f32>(0.08, 0.10, 0.15);}' +
+    'alb = alb * (0.8 + 0.4 * g1.r);}else if (ty == 64.0) {alb = mix(vec3<f32>(0.360, 0.285, 0.175), vec3<f32>(0.500, 0.410, 0.270), nzL(uv * 9.0 + k.z * 40.0, 1.0).r) * (0.8 + 0.3 * k.z);}else if (ty == 65.0) {' +
+    'alb = vec3<f32>(0.300, 0.330, 0.310);gl = 0.1;}else if (ty == 66.0) {alb = mix(vec3<f32>(0.075, 0.150, 0.175), vec3<f32>(0.110, 0.205, 0.225), g1.r);let rs = nzL(vec2<f32>((p.x + p.z) * 5.0, p.y * 0.9), w * 5.0).g;' +
+    'alb = mix(alb, vec3<f32>(0.180, 0.080, 0.035) * (0.6 + 0.8 * g1.b), 0.8 * sst(0.55, 0.70, rs * 0.6 + g1.g * 0.4));gl = 0.2;}else if (ty == 67.0) {let vq = viaL(p.xz);let q = vec2<f32>(vq.x, p.y * 1.9);alb = grassC(q, w);' +
+    'let t1 = fbL(q * vec2<f32>(0.10, 0.16) + 8.0, w * 0.2);let t2 = nzL(q * vec2<f32>(1.3, 0.8), w * 1.3).r;let t3 = nzL(q * vec2<f32>(5.0, 3.0), w * 5.0).g;alb = alb * (0.62 + 0.45 * t2 + 0.35 * t3);' +
+    'alb = mix(alb, alb * vec3<f32>(1.45, 1.22, 0.95), 0.6 * sst(0.42, 0.62, t1));alb = alb * (1.0 - 0.10 * sst(0.35, 0.5, abs(fract(uv.y / 1.0 + 0.1 * t2) - 0.5)));' +
+    'n = normalize(n + (vec3<f32>(nzL(q * 0.9, w * 0.9).rg, nzL(q * 2.3, w * 2.3).b) - 0.5) * 0.45);}else if (ty == 68.0) {let j = i32(k.z * 3.0);let s = sigAt(k.w > 0.95);let l = length(uv);var lc = vec3<f32>(0.03, 0.95, 0.60);' +
+    'if (j == 1) {lc = vec3<f32>(1.0, 0.55, 0.03);}if (j == 2) {lc = vec3<f32>(1.0, 0.045, 0.025);}let dt = mix(0.75 + 0.5 * step(0.3, length(fract(uv * 6.0) - 0.5)) * -1.0 + 0.35, 0.85, sst(0.05, 0.2, w0));alb = lc * 0.05;gl = 0.4;' +
+    'if (s == j) {em = lc * (1.15 + 1.6 * dk) * clamp(dt, 0.4, 1.1) * sst(1.02, 0.88, l) * 2.0;}}else if (ty == 69.0) {let z = k.z;let st = nzL(vec2<f32>(uv.x * 2.7, uv.y * 0.5 + z * 9.0), w * 2.7).r;if (z > 0.98) {' +
+    'alb = vec3<f32>(0.62, 0.62, 0.60);if (ty == 69.0 && uv.y < 0.0) {alb = alb * 0.8;}}else if (z > 0.965) {alb = vec3<f32>(0.60, 0.61, 0.61);}else if (z > 0.955) {let c = 0.5 + 0.5 * sin(uv.x * 82.0);' +
+    'alb = mix(vec3<f32>(0.280, 0.300, 0.300), vec3<f32>(0.400, 0.410, 0.400), g1.r) * mix(1.0, 0.72 + 0.45 * c, sst(0.05, 0.015, w));alb = mix(alb, vec3<f32>(0.200, 0.095, 0.045), 0.65 * sst(0.58, 0.74, st * 0.6 + g1.g * 0.4));}' +
+    'else if (z < 0.2) {let b = uv.x / 0.21;alb = mix(vec3<f32>(0.045, 0.036, 0.030), vec3<f32>(0.115, 0.092, 0.072), clamp(cellv(vec2<f32>(floor(b) + 3.0, 7.0)).r * 0.5 + st * 0.5, 0.0, 1.0));if (uv.y > 2.2) {' +
+    'alb = vec3<f32>(0.40, 0.38, 0.33);}}else if (z < 0.4) {alb = mix(vec3<f32>(0.46, 0.435, 0.375), vec3<f32>(0.56, 0.535, 0.47), st);if (uv.y < 0.95 && p.y < 3.5) {alb = vec3<f32>(0.100, 0.078, 0.060) * (0.7 + 0.6 * st);}}' +
+    'else if (z < 0.6) {alb = vec3<f32>(0.40, 0.355, 0.29) * (0.85 + 0.3 * st);}else {let hl = abs(fract(uv.y / 0.45) - 0.5);' +
+    'alb = vec3<f32>(0.43, 0.41, 0.38) * (0.92 + 0.16 * st) * (1.0 - 0.25 * sst(0.47, 0.495, hl) * sst(0.1, 0.03, w));}alb = alb * (1.0 - 0.35 * sst(0.55, 0.75, nzL(vec2<f32>(uv.x * 1.9, uv.y * 0.35), w * 1.9).b));}' +
+    'else if (ty == 70.0) {let on = step(0.38, fract(k.z * 13.7 + floor(p.x * 0.07) * 0.31 + floor(p.z * 0.06) * 0.17));let cu = fract(k.z * 5.1);' +
+    'alb = mix(vec3<f32>(0.030, 0.034, 0.036), vec3<f32>(0.30, 0.29, 0.26), step(0.45, cu) * 0.6 * step(fract(uv.x * 0.8 + cu), 0.42));gs = 0.8;' +
+    'em = mix(vec3<f32>(2.3, 1.45, 0.72), vec3<f32>(1.7, 1.75, 1.6), step(0.8, cu)) * on * nt * (0.55 + 0.5 * cu) * select(0.6, 1.0, u.u_timeMode > 2.5) * (0.75 + 0.35 * step(0.5, fract(uv.x * 1.1)));}else if (ty < 73.5) {' +
+    'let tip = sst(-0.6, 0.9, uv.y);if (ty == 71.0) {alb = mix(vec3<f32>(0.045, 0.092, 0.016), vec3<f32>(0.125, 0.205, 0.040), r1 * 0.5 + tip * 0.5);if (se < 0.5) {alb = alb * vec3<f32>(1.25, 1.18, 1.1);}else if (se > 1.5) {' +
+    'alb = mix(mix(vec3<f32>(0.110, 0.115, 0.026), vec3<f32>(0.330, 0.270, 0.075), r1), vec3<f32>(0.420, 0.315, 0.120), tip * 0.55 * fract(k.z * 3.7));}tr = 0.55;}else if (ty == 72.0 && k.x < 72.35) {let e = earG(uv, k.z, dist);' +
+    'alb = mix(vec3<f32>(0.300, 0.205, 0.070), vec3<f32>(0.590, 0.440, 0.185), e.y * 0.75 + 0.25 * r1);alb = mix(alb, vec3<f32>(0.290, 0.290, 0.085), step(0.86, fract(e.y * 7.1)) * 0.5) * e.z;tr = 0.35;}' +
+    'else if (ty == 72.0 && k.x > 72.35) {alb = mix(vec3<f32>(0.300, 0.205, 0.070), vec3<f32>(0.590, 0.440, 0.185), fract(k.z * 7.3) * 0.75 + 0.25 * r1);' +
+    'alb = mix(alb, vec3<f32>(0.290, 0.290, 0.085), step(0.86, fract(k.z * 13.1)) * 0.6) * (1.0 - 0.30 * abs(uv.x));tr = 0.35;}else if (ty == 72.0) {let g2 = abs(fract(uv.y * 9.0 + select(0.0, 0.5, uv.x > 0.0)) - 0.5) * 2.0;' +
+    'let gr = nzL(vec2<f32>(floor(uv.y * 9.0) + select(0.0, 40.0, uv.x > 0.0), k.z * 300.0), 1.0).r * (1.0 - 0.45 * g2 * g2);alb = mix(vec3<f32>(0.330, 0.215, 0.058), vec3<f32>(0.640, 0.465, 0.165), gr * 0.7 + r1 * 0.3);tr = 0.35;}' +
+    'else {alb = mix(vec3<f32>(0.230, 0.180, 0.095), vec3<f32>(0.500, 0.410, 0.230), r1 * 0.6 + 0.4 * tip);tr = 0.25;}n = normalize(n + vec3<f32>(r1 - 0.5, 0.35, fract(k.z * 17.0) - 0.5) * 0.7);}else if (ty == 74.0) {' +
+    'let l = length(uv);let a = atan2(uv.y, uv.x) + r1;let vn = abs(fract(a / 6.283 * 21.0) - 0.5) * 2.0;let nr = sst(0.012, 0.003, w0 * 0.14);let rib = sst(0.86, 1.0, vn) * sst(0.0, 0.10, l);' +
+    'let sub1 = sst(0.80, 1.0, abs(fract(l * 9.0 + vn * 1.6) - 0.5) * 2.0) * 0.35;let m1 = nzL(uv * 2.3 + k.z * 50.0, 1.0).r;let m2 = nzL(uv * 9.0 + k.z * 90.0, max(w0 * 9.0, 1.0)).g;let bk2 = dot(n0, rd) > 0.0;' +
+    'alb = mix(vec3<f32>(0.036, 0.074, 0.034), vec3<f32>(0.098, 0.150, 0.072), 0.45 * m1 + 0.25 * m2 + 0.30 * r1) * (1.0 + 0.55 * rib + sub1 * nr);if (bk2) {alb = mix(alb, vec3<f32>(0.115, 0.150, 0.070), 0.6) * (1.0 + 0.5 * rib);}' +
+    'alb = mix(alb, vec3<f32>(0.150, 0.170, 0.080), sst(0.05, 0.02, l));var old = fract(k.z * 5.7) * select(0.35, 0.0, se < 0.5);if (se > 1.5) {old = 0.35 + 0.75 * fract(k.z * 5.7);}' +
+    'let dr = l * 0.75 + (m1 - 0.5) * 0.9 + (m2 - 0.5) * 0.30 + old - 0.98 - 0.12 * rib;alb = mix(alb, mix(vec3<f32>(0.235, 0.200, 0.050), vec3<f32>(0.170, 0.165, 0.045), m2) * (1.0 + 0.3 * rib), sst(-0.12, 0.10, dr) * 0.9);' +
+    'alb = mix(alb, mix(vec3<f32>(0.205, 0.130, 0.062), vec3<f32>(0.105, 0.066, 0.036), m2) * (1.0 - 0.3 * rib), sst(0.08, 0.30, dr));if (se > 2.5) {' +
+    'alb = mix(vec3<f32>(0.075, 0.054, 0.036), vec3<f32>(0.175, 0.128, 0.080), m1 * 0.6 + m2 * 0.4) * (1.0 - 0.25 * rib);}tr = 0.55 * (1.0 - 0.5 * sst(0.0, 0.3, dr));gl = 0.10;ro = 14.0;' +
+    'n = normalize(n + vec3<f32>(cos(a), 0.0, sin(a)) * (vn - 0.5) * 0.16 * nr + (vec3<f32>(m1, 0.5, m2) - 0.5) * 0.35);}else if (ty == 75.0) {let ln = nzL(vec2<f32>(uv.x * 6.0 + k.z * 40.0, uv.y * 0.6), 1.0).r;' +
+    'alb = mix(vec3<f32>(0.700, 0.620, 0.600), vec3<f32>(0.640, 0.215, 0.340), sst(-0.7, 1.0, uv.y + 0.25 * abs(uv.x))) * (0.84 + 0.24 * ln);if (uv.y < -1.5) {alb = vec3<f32>(0.420, 0.330, 0.060);}tr = 0.6;}else if (ty == 76.0) {' +
+    'alb = select(vec3<f32>(0.070, 0.115, 0.040), vec3<f32>(0.120, 0.085, 0.052), se > 1.5);}else if (ty == 79.0) {let rb = abs(fract(uv.x / 0.42) - 0.5);let z = k.z;' +
+    'alb = select(select(vec3<f32>(0.150, 0.075, 0.055), vec3<f32>(0.110, 0.125, 0.140), z > 0.5), vec3<f32>(0.33, 0.34, 0.34), z > 0.8);alb = alb * (0.85 + 0.3 * g1.r) * (1.0 + 0.35 * sst(0.44, 0.49, rb) * sst(0.15, 0.04, w));' +
+    'alb = mix(alb, vec3<f32>(0.190, 0.085, 0.040), 0.5 * step(z, 0.5) * sst(0.55, 0.72, g1.g));gl = 0.35;ro = 30.0;}if (snowK() > 0.01 && ty != 53.0 && ty != 54.0 && ty != 56.0) {' +
+    'let sn = snowK() * sst(0.62, 0.86, n0.y + (g1.r - 0.5) * 0.35 - (1.0 - gSnow) * 0.12) * step(ty, 73.5);alb = mix(alb, vec3<f32>(0.80, 0.84, 0.89), sn);gl = gl * (1.0 - sn);}let wet = gRain * sst(-0.1, 0.5, n.y + 0.4);' +
+    'if (ty < 71.0 && tr < 0.01) {alb = alb * (1.0 - 0.35 * wet * step(gl, 0.6));}let cs = vt.sh.y;let nl = clamp((dot(n, L) + tr * 0.5) / (1.0 + tr * 0.5), 0.0, 1.0);let sun = gSunCol * cs * sh * nl * 0.80;' +
+    'let amb = mix(gGndAmb * 1.15, gSkyAmb, n.y * 0.5 + 0.5) * mix(0.25, 1.0, ao) + gSunCol * max(L.y, 0.0) * vec3<f32>(0.075, 0.068, 0.055) * (1.0 - n.y * 0.6) * ao;' +
+    'var c = alb * (sun + amb + hlIrr(p, n) + vec3<f32>(0.42, 0.50, 0.62) * gBolt);c = dimC(c) * select(1.0, 0.50, u.u_timeMode > 2.5 && ty > 52.5 && ty < 55.5) + alb * cl * select(1.0, 0.35, ty == 55.0);' +
+    'c = c + tr * alb * vec3<f32>(1.10, 1.10, 0.70) * gSunCol * cs * sh * pow(clamp(dot(rd, L) * 0.5 + 0.5, 0.0, 1.0), 3.0) * 0.75 * ao;if (gl + gs + wet > 0.005) {let r = reflect(rd, n);' +
+    'let F = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);let hv = normalize(v + L);let kk = max(gl, max(gs, wet * 0.35));' +
+    'c = c * (1.0 - F * kk) + skyR(r) * F * kk * mix(0.45, 1.0, ao) * 1.05 + gSunCol * cs * sh * pow(max(dot(n, hv), 0.0), max(ro, gs * 500.0)) * (0.5 + 3.0 * gs) * kk * (1.0 - gBad);}c = c + em;' +
+    'return vec4<f32>(max(c * vt.fm + vt.fa, vec3<f32>(0.0)), al);}fn treeShadeN(p: vec3<f32>, n0: vec3<f32>, uv: vec2<f32>, k: vec4<f32>, w: f32, v: TreeN) -> vec4<f32> {if (p.y < 0.0) {return vec4<f32>(0.0);}let sp = floor(k.w);' +
+    'if (k.x > 29.5 && k.x < 39.5) {return houseShade(p, n0, uv, k, w);}if (k.x > 49.5) {return infraShadeN(p, n0, uv, k, w, v);}let sn3 = u.u_season;var al = 1.0;if (k.x > 46.5) {if (sn3 < 1.5 || sn3 > 2.5) {return vec4<f32>(0.0);}' +
+    'al = 1.0;}else if (k.x > 45.5) {al = willA(uv, w, sn3 > 2.5);}else if (k.x > 44.5) {al = sprayA(uv, k.z, w, true);if (sn3 > 2.5) {al = al * 0.6;}}else if (k.x > 43.5) {al = leafT(uv, k.z, 5.0, w).x;}else if (k.x > 41.5) {al = 1.0;' +
+    '}else if (k.x > 40.5) {if (sn3 < 0.5 || sn3 > 1.5) {return vec4<f32>(0.0);}al = 1.0;}else if (k.x > 39.5) {if (sn3 > 2.5 || fract(k.z * 5.3) > select(1.0, 0.62, sn3 < 0.5 || sn3 > 1.5)) {return vec4<f32>(0.0);}' +
+    'let an = atan2(uv.y, uv.x);al = sst(0.99, 0.95, length(uv) + 0.03 * sin(an * 9.0)) * sst(0.05, 0.12, abs(an));}else if (k.x > 10.5) {if (sn3 < 0.5) {return vec4<f32>(0.0);}al = 0.80 - 0.35 * abs(uv.x);}else if (k.x > 9.5) {' +
     'if (sn3 > 2.5 || fract(k.w * 9.1) > select(0.85, 0.6, sn3 > 1.5)) {return vec4<f32>(0.0);}al = 1.0;}else if (k.x > 8.5) {al = 1.0;}else if (k.x > 7.5) {let rk = fract(k.z * 7.7);' +
     'let kaki = sp > 2.5 && sp < 3.5 && rk > 0.86 && sn3 > 1.5;if (kaki) {al = sst(0.36, 0.30, length(uv));}else if (sn3 > 2.5) {return vec4<f32>(0.0);}else {al = leafT(uv, k.z, leafId(k, sp, sn3), w).x;}if (sn3 > 1.5 && !kaki) {' +
     'al = al * step(select(0.16, 0.42, sp < 0.5 || (sp > 2.5 && sp < 3.5)), rk);}}else if (k.x > 6.5) {al = sprayA(uv, k.z, w, true);if (sn3 > 2.5) {' +
@@ -7113,14 +7205,15 @@
     'let sn = snowK() * sst(0.25, 0.75, n0.y - (1.0 - gSnow) * 0.12 + (nzL(p.xz * 3.0 + p.y, 1.0).r - 0.5) * 0.9) * sst(0.45, 0.85, k.y + select(0.0, 0.2, k.x < 0.5)) * select(1.0, 0.30, (k.x > 8.5 && k.x < 11.5) || (k.x > 45.5 && k.x < 46.5));' +
     'alb = mix(alb, vec3<f32>(0.80, 0.84, 0.88), sn);}let nl = clamp((dot(n, L) + wr) / (1.0 + wr), 0.0, 1.0);let sun = gSunCol * cs * sh * (nl * mix(0.20, 1.0, ao * ao) * 0.80);' +
     'let amb = mix(gGndAmb, gSkyAmb, n.y * 0.5 + 0.5) * mix(0.30, 0.95, ao);var c = alb * (sun + amb + hlIrr(p, n)) + tr * cs * sh;if (k.x > 0.5) {c = c + (gSkyAmb * 0.020 + gSunCol * cs * sh * nl * 0.012) * ao;}' +
-    'c = dimC(c) + alb * carLi(p, n) + alb * vec3<f32>(0.42, 0.50, 0.62) * gBolt;return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));' +
-    'let d = length(in.w - eyeP());let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0 && g < d - 0.10) {discard;}let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}' +
-    'let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}' +
-    'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {let d = length(in.w - eyeP());if (d > 12.0) {let r = in.w - eyeP();let dm = vec2<f32>(textureDimensions(u_sc));' +
-    'let q = vec2<i32>(panT(r / max(d, 0.01), u.u_panD, u.u_panC.y) * dm);let a = textureLoad(u_sc, q, 0).a;if (a > 0.45 && textureLoad(u_sd, q, 0).x / a < d - 0.6) {discard;}}return fsTreeN(in);}' +
-    '@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);' +
-    'if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);' +
-    'let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
+    'c = dimC(c) + alb * v.cl + alb * vec3<f32>(0.42, 0.50, 0.62) * gBolt;return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));' +
+    'let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {' +
+    'if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}' +
+    '@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, 0.0 + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}' +
+    '@fragment fn fs_gdep(in: VsOut) -> @builtin(frag_depth) f32 {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
+    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
+    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return clamp((z - 1.0) / z, 0.0, 1.0);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);' +
+    'let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
+    'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
     'c = vec4<f32>(c.rgb * (vec3<f32>(1.0) + min(hlIrr(p, -dir) / max(am, vec3<f32>(0.004)), vec3<f32>(14.0))), c.a);}return c;}@fragment fn fs_pdist(in: VsOut) -> @location(0) vec4<f32> {' +
@@ -7688,14 +7781,16 @@
     'let sn = snowK() * sst(0.25, 0.75, n0.y - (1.0 - gSnow) * 0.12 + (nzL(p.xz * 3.0 + p.y, 1.0).r - 0.5) * 0.9) * sst(0.45, 0.85, k.y + select(0.0, 0.2, k.x < 0.5));alb = mix(alb, vec3<f32>(0.80, 0.84, 0.88), sn);}' +
     'let nl = clamp((dot(n, L) + wr) / (1.0 + wr), 0.0, 1.0);let sun = gSunCol * cs * sh * (nl * mix(0.12, 1.0, ao * ao) * 0.80);let amb = mix(gGndAmb, gSkyAmb, n.y * 0.5 + 0.5) * mix(0.16, 0.95, ao);' +
     'var c = alb * (sun + amb + hlIrr(p, n)) + tr * cs * sh;if (k.x > 0.5) {c = c + (gSkyAmb * 0.020 + gSunCol * cs * sh * nl * 0.012) * ao;}c = c + alb * vec3<f32>(0.42, 0.50, 0.62) * gBolt;' +
-    'return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));let d = length(in.w - eyeP());let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;' +
-    'if (g > 0.0 && g < d - 0.10) {discard;}let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {' +
-    'if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);' +
-    'var o: TreeS;o.c = t.c;o.d = vec4<f32>(length(in.w - eyeP()), 0.0, 0.0, 1.0);o.m = t.m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {let d = length(in.w - eyeP());if (d > 12.0) {let r = in.w - eyeP();' +
-    'let dm = vec2<f32>(textureDimensions(u_sc));let q = vec2<i32>(panT(r / max(d, 0.01), u.u_panD, u.u_panC.y) * dm);let a = textureLoad(u_sc, q, 0).a;if (a > 0.45 && textureLoad(u_sd, q, 0).x / a < d - 0.6) {discard;}}' +
-    'return fsTreeN(in);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));' +
-    'var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);' +
-    'let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
+    'return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}' +
+    'let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}' +
+    'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;o.d = vec4<f32>(length(in.w - eyeP()), 0.0, 0.0, 1.0);o.m = t.m;return o;}' +
+    '@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {' +
+    'let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, u.u_boatA.y + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}' +
+    '@fragment fn fs_gdep(in: VsOut) -> @builtin(frag_depth) f32 {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
+    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
+    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return clamp((z - 1.0) / z, 0.0, 1.0);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);' +
+    'let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
+    'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
     'c = vec4<f32>(c.rgb * (vec3<f32>(1.0) + min(hlIrr(p, -dir) / max(am, vec3<f32>(0.004)), vec3<f32>(14.0))), c.a);}return c;}@fragment fn fs_pdist(in: VsOut) -> @location(0) vec4<f32> {' +
@@ -13138,8 +13233,8 @@
       this.restart(now, 0);
       // 画面切替直後など呼び出し自体が少ない区間は判定しない
       if (callFps < 8) return;
-      var slow = this.tier > 0 && (fps < Math.min(26, callFps * 0.85) || lat > 60); this.badWins = slow ? (this.badWins || 0) + 1 : 0;
-      if (slow && this.badWins < 2 && lat < 140) return; // 一瞬の引っかかりでは下げない
+      var slow = this.tier > 0 && (fps < Math.min(22, callFps * 0.75) || lat > 75); this.badWins = slow ? (this.badWins || 0) + 1 : 0;
+      if (slow && this.badWins < 3 && lat < 160) return; // 一瞬の引っかかりでは下げない
       if (slow) {
         this.badWins = 0;
         this.caps[spot] = this.tier - 1;
@@ -13190,7 +13285,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第61弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第62弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -13207,7 +13302,7 @@
    * ========================================================================== */
   var brookGeo = {
     // bind0 は使わない (画像の並びがほかのマップと違うので共用しない)
-    dev: null, pan: false, bglR: null, bglV: null, bglS: null, layoutT: null, layoutN: null, bindB: null, ubB: null, Q: null, mkTex: null, jobs: new Array(), shown: false, waitN: 0, PN: 8, made: 0, lost: 0, CEN: 0.0, LV: false, want: 0.0, NEAR: 12.0, TOP: 0.68,  small: false, rest: 0, mtAt: 0, bglU: null, bglG: null, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, ub: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
+    dev: null, pan: false, bglR: null, bglV: null, bglS: null, layoutT: null, layoutN: null, bindB: null, ubB: null, Q: null, mkTex: null, jobs: new Array(), shown: false, waitN: 0, PN: 8, made: 0, lost: 0, EYE: new Array(0.0, 4.8), CEN: 0.0, LV: false, want: 0.0, NEAR: 12.0, TOP: 0.68,  small: false, rest: 0, mtAt: 0, bglU: null, bglG: null, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, ub: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
     CW: 3072, CH: 900, N: 20, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0,
     setup: function(dev) {
       this.release(); this.dev = dev; this.pan = gpu.isMobile; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b, v) { return { binding: b, visibility: v || F, texture: { sampleType: 'float' } }; }; var sm = function(b, v) { return { binding: b, visibility: v || F, sampler: { type: 'filtering' } }; }; var un = { binding: 0, visibility: VF, buffer: { type: 'uniform' } };
@@ -13346,7 +13441,7 @@
       var one = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }; var mix = { format: hf, blend: { color: one, alpha: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' } } };
       var mkTree = function(fsE, vsE, l, out) { return dev.createRenderPipelineAsync({ layout: l, vertex: { module: mod, entryPoint: vsE, buffers: new Array({ arrayStride: 20, attributes: new Array(at(0, 'float16x4', 0), at(1, 'snorm8x4', 8), at(2, 'float16x2', 12), at(3, 'unorm8x4', 16)) }, ins(4)) }, fragment: { module: mod, entryPoint: fsE, targets: out || new Array({ format: hf }) }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, multisample: { count: 4 } }); };
       this.busy = Promise.all(new Array(mk('fs_near', ln, 1), mk('fs_far', ln, 1), mk('fs_cloud', ln, 1), mk('fs_sref', ln, 1), mk('fs_ground', lu, 4),
-        pan ? mkTree('fs_treeN', 'vs_treeN', this.layoutN) : mkTree('fs_tree', 'vs_tree', this.layoutT),
+        pan ? mkTree('fs_treeN', 'vs_treeN', this.layoutT) : mkTree('fs_tree', 'vs_tree', this.layoutT),
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: om, entryPoint: 'vs' }, fragment: { module: om, entryPoint: 'fs', targets: new Array(mix) }, primitive: tri }),
         mk('fs_hpan', lm, 1),
         mk('fs_leaf', ln, 1),
@@ -13360,7 +13455,10 @@
         // 15 = 遠い草木 (色と距離) / 16 = 遠い草木を背景に重ねる / 17 = 魚が岸に隠れる判定に使う距離
         !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'r16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
-        !pan ? null : mk('fs_pdist', this.layoutT, 1)
+        !pan ? null : mk('fs_pdist', this.layoutT, 1),
+        // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
+        !pan ? null : mkTree('fs_treeO', 'vs_treeN', this.layoutT),
+        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } })
       )).then(async function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); var i = 0; var k = 0;
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder();
@@ -13390,11 +13488,11 @@
         var got = await treePack.grab(name); if (this.dev !== dev) return; var h = treePack.head(got.buf); var J = h.json; var I = J.scenes.at(0).extras; if (I.spot !== 5 || I.ver !== 5 || I.stride !== 20) throw new Error('このマップのデータではありません');
         var raw = function(k) { var b = J.bufferViews.at(k); return new Uint8Array(got.buf, h.base + b.byteOffset, b.byteLength); };
         var sets = I.parts.map(function(p) { var b = J.bufferViews.at(p.q); var all = new Float32Array(got.buf.slice(h.base + b.byteOffset, h.base + b.byteOffset + b.byteLength)); return { v: buf('brookV' + p.k, raw(p.v), B.VERTEX), i: buf('brookI' + p.k, raw(p.i), B.INDEX), n: p.n, q: buf('brookQ' + p.k, all, B.VERTEX), c: p.c, all: all, d: new Float32Array(all.length), on: p.c, r: p.r, m: p.m, sm: new Uint8Array(p.c).fill(15), far: self.farOf(p, all), at: null }; });
-        this.W = { sets: sets, far: null, farN: 0 }; this.cullKey = ''; this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true);
+        this.W = { sets: sets, far: null, farN: 0 }; this.ready2(raw, I.parts); this.cullKey = ''; this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true);
       } catch (e) { this.W = null; this.from = '草木なし (GLBを使えません: ' + (e && e.message ? e.message : e) + ')'; console.warn('SPOT 5 GLB:', e); note(false); }
     },
-    // 1 = 動かない遠い物。しだれ柳は風で大きく揺れるので、遠くても毎回描く
-    farOf: function(p, all) { var f = new Uint8Array(p.c); var i = 0; for (i = 0; i < p.c; i++) f[i] = p.k !== 19 && Math.hypot(all[i * 8], all[i * 8 + 2] - 4.8) >= this.NEAR ? 1 : 0; return f; },
+    // 1 = 動かない遠い物。しだれ柳は風で大きく揺れるので、遠くても毎回描く。葉が重なる桜・広葉樹・低木は7mから
+    farOf: function(p, all) { var f = new Uint8Array(p.c); var i = 0; for (i = 0; i < p.c; i++) f[i] = p.k !== 19 && Math.hypot(all[i * 8], all[i * 8 + 2] - 4.8) >= (p.k === 12 || p.k === 16 || p.k === 4 ? 7.0 : this.NEAR) ? 1 : 0; return f; },
     // 画面に入る木だけを、近い順のまま詰めて送る。視点が動いた時だけ計算する
     cull: function(env) {
       var key = new Array(env.camX, env.camPanYaw, gpu.rtW, gpu.rtH).join('_'); if (this.cullKey === key) return; this.cullKey = key; var self = this; var half = Math.min(1.5, Math.atan((gpu.rtW / Math.max(1, gpu.rtH)) * env.fovScale) + 0.03);
@@ -13496,7 +13594,7 @@
   var paddyGeo = {
     // bind0 は使わない (画像の並びがほかのマップと違うので共用しない)
     dev: null, pan: false, bglU: null, bglN: null, bglM: null, bglG: null, bglR: null, bglT: null, bglV: null, bglS: null, layoutT: null, layoutN: null, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, bindM: null, bindB: null, ub: null, ubB: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, Q: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, rest: 0, mtAt: 0, strip: 0, small: false, season: -1, gen: 0, jobs: new Array(), shown: false, waitN: 0, ready: false, busy: null,
-    CW: 3072, CH: 900, N: 20, PN: 8, made: 0, lost: 0, CEN: 0.0, LV: false, want: 0.0, NEAR: 12.0, TOP: 0.42, NW: 4096, FW: 4096, MW: 4096, MH: 792, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0, train: new Array(-9e3, -9e3),
+    CW: 3072, CH: 900, N: 20, PN: 8, made: 0, lost: 0, EYE: new Array(0.0, 0.7), CEN: 0.0, LV: false, want: 0.0, NEAR: 12.0, TOP: 0.42, NW: 4096, FW: 4096, MW: 4096, MH: 792, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0, train: new Array(-9e3, -9e3),
     setup: function(dev) {
       this.release(); this.dev = dev; this.pan = gpu.isMobile; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b, v) { return { binding: b, visibility: v || F, texture: { sampleType: 'float' } }; }; var sm = function(b, v) { return { binding: b, visibility: v || F, sampler: { type: 'filtering' } }; }; var un = { binding: 0, visibility: VF, buffer: { type: 'uniform' } }; var G = function(e) { return dev.createBindGroupLayout({ entries: e }); }; var L = function(b) { return dev.createPipelineLayout({ bindGroupLayouts: b }); };
       this.bglU = G(new Array(un, tx(1, VF), sm(2, VF), tx(3, VF), tx(4, VF), sm(5, VF), tx(6, VF), tx(7, VF), tx(8), tx(9))); this.bglR = G(new Array(tx(0), tx(1))); this.bglM = G(new Array(un, tx(1), sm(2), tx(3), tx(4), sm(5))); this.bglN = G(new Array(un, tx(1), sm(2))); this.bglG = G(new Array(tx(0), tx(1), tx(2), tx(3))); this.bglT = G(new Array(tx(0))); this.bglV = G(new Array(tx(0), tx(1))); this.bglS = G(new Array(tx(2), tx(3)));
@@ -13637,7 +13735,7 @@
       var one = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }; var mix = { format: hf, blend: { color: one, alpha: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' } } };
       var mkTree = function(fsE, vsE, l, out) { return dev.createRenderPipelineAsync({ layout: l, vertex: { module: mod, entryPoint: vsE, buffers: new Array({ arrayStride: 20, attributes: new Array(at(0, 'float16x4', 0), at(1, 'snorm8x4', 8), at(2, 'float16x2', 12), at(3, 'unorm8x4', 16)) }, ins(4)) }, fragment: { module: mod, entryPoint: fsE, targets: out || new Array({ format: hf }) }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, multisample: { count: 4 } }); };
       this.busy = Promise.all(new Array(mk('fs_near', ln, 1), mk('fs_far', ln, 1), mk('fs_cloud', ln, 1), mk('fs_sref', ln, 1), mk('fs_ground', lu, 4),
-        pan ? mkTree('fs_treeN', 'vs_treeN', this.layoutN) : mkTree('fs_tree', 'vs_tree', this.layoutT),
+        pan ? mkTree('fs_treeN', 'vs_treeN', this.layoutT) : mkTree('fs_tree', 'vs_tree', this.layoutT),
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: om, entryPoint: 'vs' }, fragment: { module: om, entryPoint: 'fs', targets: new Array(mix) }, primitive: tri }),
         mk('fs_hpan', lm, 1),
         mk('fs_leaf', ln, 1),
@@ -13651,7 +13749,10 @@
         // 15 = 遠い草木 (色と距離) / 16 = 遠い草木を背景に重ねる / 17 = 魚が岸に隠れる判定に使う距離
         !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'r16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
-        !pan ? null : mk('fs_pdist', this.layoutT, 1)
+        !pan ? null : mk('fs_pdist', this.layoutT, 1),
+        // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
+        !pan ? null : mkTree('fs_treeO', 'vs_treeN', this.layoutT),
+        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } })
       )).then(async function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); var i = 0;
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder();
@@ -13686,7 +13787,7 @@
           for (i = 0; i < p.c; i++) far[i] = p.k !== 62 && all[i * 8 + 7] < 7.5 && Math.hypot(all[i * 8], all[i * 8 + 2] - 0.7) >= self.NEAR ? 1 : 0; // 1 = 動かない遠い物
           return { k: p.k, v: buf('paddyV' + p.k, raw(p.v), B.VERTEX), i: buf('paddyI' + p.k, raw(p.i), B.INDEX), n: p.n, q: buf('paddyQ' + p.k, all, B.VERTEX), c: p.c, all: all, d: new Float32Array(all.length), on: 0, r: p.r, m: p.m, sm: new Uint8Array(raw(p.s)), far: far, at: null };
         });
-        this.W = { sets: sets, far: null, farN: 0 }; this.cullKey = ''; this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true);
+        this.W = { sets: sets, far: null, farN: 0 }; this.ready2(raw, I.parts); this.cullKey = ''; this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true);
       } catch (e) { this.W = null; this.from = '草木なし (GLBを使えません: ' + (e && e.message ? e.message : e) + ')'; console.warn('SPOT 11 GLB:', e); note(false); }
     },
     // 画面に入る物だけを詰めて送る。車は、いまいる車の形だけ。視点か車の顔ぶれが変わった時だけ計算する
@@ -13715,6 +13816,14 @@
       });
       if (!W.far || W.farN < n) { if (W.far) this.kill(new Array(W.far)); W.farN = Math.ceil(n * 1.25) + 8; W.far = this.dev.createBuffer({ label: 'paddyFarQ', size: W.farN * 32, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
       var all = new Float32Array(Math.max(1, n) * 8); out.forEach(function(q, k) { all.set(q, k * 8); }); this.dev.queue.writeBuffer(W.far, 0, all);
+    },
+    // 読み込んだ後に一度だけ: 1本ずつを近い順に並べ、葉のすき間が無い形 (草の葉だけ) に印を付ける
+    ready2: function(raw, parts) {
+      if (!this.pan || !this.W) return; var self = this; this.W.sets.forEach(function(s, n) {
+        var b = raw(parts.at(n).v); var d = new DataView(b.buffer, b.byteOffset, b.byteLength); var o = 0; s.solid = true; for (o = 0; o < b.byteLength; o += 20) if (d.getUint16(o + 6, true) !== 0x4880) { s.solid = false; break; } // 0x4880 = 9.0 (草の葉)
+        var c = self.EYE; var ix = new Array(); var i = 0; for (i = 0; i < s.c; i++) ix.push(i); ix.sort(function(a, e) { return Math.hypot(s.all[a * 8] - c.at(0), s.all[a * 8 + 2] - c.at(1)) - Math.hypot(s.all[e * 8] - c.at(0), s.all[e * 8 + 2] - c.at(1)); });
+        var A = new Float32Array(s.all.length); var F = new Uint8Array(s.c); var M = new Uint8Array(s.c); ix.forEach(function(k, m) { A.set(s.all.subarray(k * 8, k * 8 + 8), m * 8); F[m] = s.far[k]; M[m] = s.sm[k]; }); s.all = A; s.far = F; s.sm = M;
+      });
     },
     bake: function(kind, W, H, n) { var i = 0; this.jobs = this.jobs.filter(function(j) { return j.kind !== kind; }); for (i = 0; i < n; i++) this.jobs.push({ kind: kind, W: W, y0: Math.floor(H * i / n), y1: Math.floor(H * (i + 1) / n) }); },
     // 背景の前に呼ぶ。雲 → 映り込みの空 → 地形と山の焼き直し → 動かない景色 の順に、必要な分だけ描き直す
@@ -13819,11 +13928,15 @@
     // 立体物を輪郭なめらかに描く。k=5 はふつうの絵、13 は水に映る側 (低い草は省く)
     trees: function(enc, k, color, depth, out) {
       var p = enc.beginRenderPass({ colorAttachments: new Array({ view: color, resolveTarget: out, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'discard' }), depthStencilAttachment: { view: depth, depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
-      p.setPipeline(this.pipes.at(k)); p.setBindGroup(0, this.bindU); p.setBindGroup(1, this.bind); if (k === 13) p.setBindGroup(2, this.V.bindR); else if (this.pan) p.setBindGroup(2, this.Q.bindS); this.W.sets.forEach(function(s) { if (s.on < 1 || (k === 13 && !s.m)) return; p.setVertexBuffer(0, s.v); p.setVertexBuffer(1, s.q); p.setIndexBuffer(s.i, 'uint16'); p.drawIndexed(s.n, s.on); }); p.end();
+      p.setBindGroup(0, this.bindU); p.setBindGroup(1, this.bind); var two = this.pan && k === 5; if (k === 13) p.setBindGroup(2, this.V.bindR); else if (this.pan) p.setBindGroup(2, this.Q.bindS);
+      var put = function(s) { p.setVertexBuffer(0, s.v); p.setVertexBuffer(1, s.q); p.setIndexBuffer(s.i, 'uint16'); p.drawIndexed(s.n, s.on); };
+      // スマホとタブレット: 地面と遠い草木の奥行き → 透けない草 → 葉や穂 の順に描き、隠れる点の計算を省く
+      if (two) { p.setPipeline(this.pipes.at(19)); p.draw(6); p.setPipeline(this.pipes.at(18)); this.W.sets.forEach(function(s) { if (s.on > 0 && s.solid) put(s); }); }
+      p.setPipeline(this.pipes.at(k)); this.W.sets.forEach(function(s) { if (s.on < 1 || (k === 13 && !s.m) || (two && s.solid)) return; put(s); }); p.end();
     },
     // 背景の後に呼ぶ。草木・稲・道路や鉄道・車・人を輪郭なめらかに描いて重ねる
     plants: function(enc, env) {
-      if (!this.ready || !this.bind) return; var trees = this.W; var still = this.pan && gpu.isAndroid && this.treeKey === this.key && performance.now() - this.treeAt < 55; if (trees && !still) { this.treeKey = this.key; this.treeAt = performance.now(); this.cull(env); this.trees(enc, 5, this.V.ms.at(0), this.V.ms.at(1), this.V.tree); }
+      if (!this.ready || !this.bind) return; var trees = this.W; var still = this.pan && this.treeKey === this.key && performance.now() - this.treeAt < (gpu.isAndroid ? 55 : 28); if (trees && !still) { this.treeKey = this.key; this.treeAt = performance.now(); this.cull(env); this.trees(enc, 5, this.V.ms.at(0), this.V.ms.at(1), this.V.tree); }
       var q = enc.beginRenderPass({ colorAttachments: new Array({ view: gpu.hdrBgView, loadOp: 'load', storeOp: 'store' }) }); q.setBlendConstant({ r: 0, g: 0, b: 0, a: 40.0 });
       if (this.pan && this.Q.far) { q.setPipeline(this.pipes.at(16)); q.setBindGroup(0, this.bindU); q.setBindGroup(1, this.bind); q.setBindGroup(2, this.Q.bindS); q.draw(6); }
       if (trees) { q.setPipeline(this.pipes.at(6)); q.setBindGroup(0, this.V.bindT); q.draw(3); } q.setPipeline(this.pipes.at(9)); q.setBindGroup(0, this.bindU); q.setBindGroup(1, this.bind); q.setVertexBuffer(0, this.spray); q.draw(84, this.SPRAY.length / 8); q.end();
@@ -13832,7 +13945,7 @@
   // 保存する絵は大きいので、いま見ているマップの分だけを持つ
   function onePan(me) { new Array(brookGeo, paddyGeo, abyssGeo).forEach(function(g) { if (g !== me && g.Q) { g.drop(); g.shown = false; g.waitN = 0; } }); }
   // 保存用の絵・横長の絵・草木を描く処理は、SPOT 5 と SPOT 11 で同じ物を使う (SPOT 8 は下で足す)
-  new Array('kill', 'drop', 'fit', 'mkSet', 'wide', 'split', 'facet', 'trees', 'plants').forEach(function(k) { brookGeo[k] = paddyGeo[k]; });
+  new Array('kill', 'drop', 'fit', 'mkSet', 'wide', 'split', 'facet', 'trees', 'plants', 'ready2').forEach(function(k) { brookGeo[k] = paddyGeo[k]; });
 
   /* ==========================================================================
    * 9-B. SPOT 8 秘境の渓谷の下ごしらえと立体物 (全機種共通)
@@ -13842,7 +13955,7 @@
    * ========================================================================== */
   var abyssGeo = {
     // bind0 は使わない (画像の並びがほかのマップと違うので共用しない)
-    dev: null, pan: false, bglU: null, bglG: null, bglR: null, bglV: null, bglS: null, layoutT: null, layoutN: null, bindB: null, ubB: null, Q: null, mkTex: null, jobs: new Array(), shown: false, waitN: 0, rest: 0, mtAt: 0, small: false, PN: 8, made: 0, lost: 0, NEAR: 12.0, TOP: 0.84, CEN: -0.32, LV: true, want: 0.0, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, ub: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
+    dev: null, pan: false, bglU: null, bglG: null, bglR: null, bglV: null, bglS: null, layoutT: null, layoutN: null, bindB: null, ubB: null, Q: null, mkTex: null, jobs: new Array(), shown: false, waitN: 0, rest: 0, mtAt: 0, small: false, PN: 8, made: 0, lost: 0, EYE: new Array(4.6, 5.6), NEAR: 12.0, TOP: 0.84, CEN: -0.32, LV: true, want: 0.0, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, ub: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
     CW: 3072, CH: 900, N: 20, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0,
     setup: function(dev) {
       this.release(); this.dev = dev; this.pan = gpu.isMobile; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b, v) { return { binding: b, visibility: v || F, texture: { sampleType: 'float' } }; }; var sm = function(b, v) { return { binding: b, visibility: v || F, sampler: { type: 'filtering' } }; }; var un = { binding: 0, visibility: VF, buffer: { type: 'uniform' } };
@@ -14084,7 +14197,7 @@
       var one = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }; var mix = { format: hf, blend: { color: one, alpha: { srcFactor: 'constant', dstFactor: 'one-minus-src-alpha', operation: 'add' } } };
       var mkTree = function(fsE, vsE, l, out) { return dev.createRenderPipelineAsync({ layout: l, vertex: { module: mod, entryPoint: vsE, buffers: new Array({ arrayStride: 20, attributes: new Array(at(0, 'float16x4', 0), at(1, 'snorm8x4', 8), at(2, 'float16x2', 12), at(3, 'unorm8x4', 16)) }, ins(4)) }, fragment: { module: mod, entryPoint: fsE, targets: out || new Array({ format: hf }) }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, multisample: { count: 4 } }); };
       this.busy = Promise.all(new Array(mk('fs_near', ln, 1), mk('fs_far', ln, 1), mk('fs_cloud', ln, 1), mk('fs_sref', ln, 1), mk('fs_ground', lu, 4),
-        pan ? mkTree('fs_treeN', 'vs_treeN', this.layoutN) : mkTree('fs_tree', 'vs_tree', this.layoutT),
+        pan ? mkTree('fs_treeN', 'vs_treeN', this.layoutT) : mkTree('fs_tree', 'vs_tree', this.layoutT),
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: om, entryPoint: 'vs' }, fragment: { module: om, entryPoint: 'fs', targets: new Array(mix) }, primitive: tri }),
         mk('fs_mtn', lm, 1),
         mk('fs_flow', ln, 1),
@@ -14097,7 +14210,10 @@
         null,
         !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'r16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
-        !pan ? null : mk('fs_pdist', this.layoutT, 1)
+        !pan ? null : mk('fs_pdist', this.layoutT, 1),
+        // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
+        !pan ? null : mkTree('fs_treeO', 'vs_treeN', this.layoutT),
+        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } })
       )).then(async function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); var i = 0; var k = 0;
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder();
@@ -14129,7 +14245,7 @@
         var got = await treePack.grab(name); if (this.dev !== dev) return; var h = treePack.head(got.buf); var J = h.json; var I = J.scenes.at(0).extras; if (I.spot !== 8 || I.ver !== 4 || I.stride !== 20) throw new Error('このマップのデータではありません');
         var raw = function(k) { var b = J.bufferViews.at(k); return new Uint8Array(got.buf, h.base + b.byteOffset, b.byteLength); };
         var sets = I.parts.map(function(p) { var b = J.bufferViews.at(p.q); var all = new Float32Array(got.buf.slice(h.base + b.byteOffset, h.base + b.byteOffset + b.byteLength)); return { v: buf('abyssV' + p.k, raw(p.v), B.VERTEX), i: buf('abyssI' + p.k, raw(p.i), B.INDEX), n: p.n, q: buf('abyssQ' + p.k, all, B.VERTEX), c: p.c, all: all, d: new Float32Array(all.length), on: p.c, r: self.RAD[p.k] || 6.0, m: p.k < 13, sm: new Uint8Array(p.c).fill(15), far: self.farOf(p, all), at: null }; });
-        this.W = { sets: sets, far: null, farN: 0 }; this.cullKey = ''; this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true);
+        this.W = { sets: sets, far: null, farN: 0 }; this.ready2(raw, I.parts); this.cullKey = ''; this.from = got.from + ' (' + name + ' ' + (got.buf.byteLength / 1048576).toFixed(1) + 'MB)'; note(true);
       } catch (e) { this.W = null; this.from = '草木なし (GLBを使えません: ' + (e && e.message ? e.message : e) + ')'; console.warn('SPOT 8 GLB:', e); note(false); }
     },
     // 画面に入る木だけを、近い順のまま詰めて送る。視点が動いた時だけ計算する
@@ -14165,7 +14281,7 @@
       return this.bind;
     }
   };
-  new Array('kill', 'drop', 'fit', 'mkSet', 'wide', 'split', 'facet', 'trees', 'plants').forEach(function(k) { abyssGeo[k] = paddyGeo[k]; }); // 横長の絵の処理は SPOT 11 と同じ物
+  new Array('kill', 'drop', 'fit', 'mkSet', 'wide', 'split', 'facet', 'trees', 'plants', 'ready2').forEach(function(k) { abyssGeo[k] = paddyGeo[k]; }); // 横長の絵の処理は SPOT 11 と同じ物
 
 
   /* ==========================================================================
@@ -16810,8 +16926,8 @@
    * ========================================================================== */
   var PROFILES = {
     pc: { name: 'PC', goal: 60, floor: 54, latMax: 14, leaf: new Array(1.0, 0.75, 0.55, 0.40), px: new Array(1.0, 1.0, 0.85, 0.72), layer: new Array(1.0, 0.85, 0.72, 0.60), plantMs: new Array(40, 48, 60, 75), bgMs: new Array(30, 30, 38, 46), bg0Ms: new Array(0, 0, 30, 38), bg6Ms: new Array(0, 0, 30, 38) },
-    ios: { name: 'iOS', goal: 30, floor: 27, latMax: 28, leaf: new Array(1.0, 0.80, 0.62, 0.48), px: new Array(1.0, 0.90, 0.80, 0.70), layer: new Array(1.0, 0.90, 0.80, 0.70), plantMs: new Array(30, 30, 45, 60), bgMs: new Array(30, 30, 30, 40), bg0Ms: new Array(30, 30, 30, 40), bg6Ms: new Array(0, 0, 30, 40) },
-    android: { name: 'Android', goal: 30, floor: 28, latMax: 28, leaf: new Array(1.0, 0.76, 0.56, 0.40), px: new Array(1.0, 0.90, 0.80, 0.70), layer: new Array(0.90, 0.82, 0.74, 0.66), plantMs: new Array(60, 75, 95, 120), bgMs: new Array(30, 45, 60, 62), bg0Ms: new Array(30, 30, 45, 60), bg6Ms: new Array(30, 30, 45, 60) }
+    ios: { name: 'iOS', goal: 30, floor: 23, latMax: 28, leaf: new Array(1.0, 0.80, 0.62, 0.48), px: new Array(1.0, 0.90, 0.80, 0.70), layer: new Array(1.0, 0.90, 0.80, 0.70), plantMs: new Array(30, 30, 45, 60), bgMs: new Array(30, 30, 30, 40), bg0Ms: new Array(30, 30, 30, 40), bg6Ms: new Array(0, 0, 30, 40) },
+    android: { name: 'Android', goal: 30, floor: 24, latMax: 28, leaf: new Array(1.0, 0.76, 0.56, 0.40), px: new Array(1.0, 0.90, 0.80, 0.70), layer: new Array(0.90, 0.82, 0.74, 0.66), plantMs: new Array(60, 75, 95, 120), bgMs: new Array(30, 45, 60, 62), bg0Ms: new Array(30, 30, 45, 60), bg6Ms: new Array(30, 30, 45, 60) }
   };
   function detectProfile() {
     var ua = String((typeof navigator !== 'undefined' && navigator.userAgent) || ''); var touch = Number(navigator.maxTouchPoints) || 0;
@@ -16854,9 +16970,9 @@
       if ((spot !== 5 && spot !== 11 && spot !== 8 && spot !== 0 && spot !== 1 && spot !== 2 && spot !== 3 && spot !== 4 && spot !== 6 && spot !== 7 && spot !== 9 && spot !== 10) || this.forced >= 0 || calls < 12 || document.hidden) return;
       // GPUが詰まっている時だけ軽くする (30Hz表示や省電力で呼び出し自体が少ない場合は対象外)
       var mob = gpu.profile !== 'pc'; // スマホは待機中30fps制限のため、頼まれた回数のうち何回描けたかで重さを見る
-      if (fps < p.floor && (lat > (mob ? p.latMax * 1.8 : p.latMax) || fps < calls * 0.85)) {
+      if (fps < p.floor && (lat > (mob ? p.latMax * 1.8 : p.latMax) || fps < calls * (mob ? 0.75 : 0.85))) {
         this.high = 0; this.low++; if (this.raised && this.low >= 2) this.raised = 2;
-        if (this.low >= 2 && this.level < 3) { this.level++; this.low = 0; this.reset(now, 1200); }
+        if (this.low >= (mob ? 3 : 2) && this.level < 3) { this.level++; this.low = 0; this.reset(now, 1200); }
       } else {
         this.low = 0;
         // 余裕が15秒ほど続いたら1度だけ1段戻す
@@ -16909,7 +17025,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第61弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第62弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -17032,7 +17148,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v61',
+    KEY: 'nogaminFishingGpuBoot_v62',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -17185,7 +17301,8 @@
   }
 
   // 背景の本番の計算。SPOT 0 と 2 の Android は、細かい絵を重ねるだけの軽い計算を使う
-  function mainEntry(sk) { return gpu.isAndroid && sk === 2 ? 'fs_lite' : (gpu.isAndroid && sk === 0 ? 'fs_lite0' : 'fs_main'); }
+  function mainEntry(sk) { return gpu.isAndroid && sk === 2 ? 'fs_lite' : (gpu.isAndroid && sk === 0 ? 'fs_lite0' : (gpu.isMobile && sk === 11 ? 'fs_mainC' : 'fs_main')); }
+  function mainVert(sk) { return gpu.isMobile && sk === 11 ? 'vs_mainC' : 'vs_main'; }
 
   function ensureRenderTargets(outW, outH, bgW, bgH, thW, thH) {
     if (gpu.rtW === outW && gpu.rtH === outH && gpu.bgW === bgW && gpu.bgH === bgH && gpu.thW === thW && gpu.thH === thH) return;
@@ -17311,7 +17428,7 @@
     }
     gpu.device.createRenderPipelineAsync({
       layout: spotKey === 1 ? isoGeo.layout : spotKey === 2 ? estGeo.layout : spotKey === 5 ? brookGeo.layout : spotKey === 11 ? paddyGeo.layout : spotKey === 8 ? abyssGeo.layout : (spotKey === 0 ? pierGeo.layout : (spotKey === 4 ? landGeo.layout : (spotKey === 6 ? bayGeo.layout : (spotKey === 3 ? trollGeo.layout : (spotKey === 9 ? surfGeo.layout : (spotKey === 10 ? lakeGeo.layout : (spotKey === 7 ? magmaGeo.layout : gpu.mainLayout))))))),
-      vertex: { module: spotMod, entryPoint: 'vs_main' },
+      vertex: { module: spotMod, entryPoint: mainVert(spotKey) },
       fragment: { module: spotMod, entryPoint: mainEntry(spotKey), targets: new Array({ format: 'rgba16float' }) },
       primitive: { topology: 'triangle-list' }
     }).then(function(pipe) {
@@ -17464,7 +17581,7 @@
     var pipes = await Promise.all(new Array(
       device.createRenderPipelineAsync({
         layout: initSpotKey === 1 ? isoLayout : initSpotKey === 2 ? estLayout : initSpotKey === 5 ? brookLayout : initSpotKey === 11 ? paddyLayout : initSpotKey === 8 ? abyssLayout : (initSpotKey === 0 ? pierLayout : (initSpotKey === 4 ? landLayout : (initSpotKey === 6 ? bayLayout : (initSpotKey === 3 ? trollLayout : (initSpotKey === 9 ? surfLayout : (initSpotKey === 10 ? lakeLayout : (initSpotKey === 7 ? magmaLayout : mainLayout))))))),
-        vertex: { module: mainMod, entryPoint: 'vs_main' },
+        vertex: { module: mainMod, entryPoint: mainVert(initSpotKey) },
         fragment: { module: mainMod, entryPoint: mainEntry(initSpotKey), targets: new Array({ format: 'rgba16float' }) },
         primitive: { topology: 'triangle-list' }
       }),
@@ -17650,6 +17767,9 @@
       canvas.height = canH;
     }
     if (document.hidden) return;
+    if (gpu.firstFramePainted) { // 120Hzなどの画面や、キャスト中に頼まれる回数が多い時に、描きすぎないようにする
+      var nowCap = performance.now(); if (nowCap < (gpu.capAt || 0) - (gpu.isAndroid ? 6 : 3)) return; gpu.capAt = gpu.isAndroid ? nowCap + 34.5 : Math.max((gpu.capAt || 0) + 16.2, nowCap); // 30回と60回。画面の更新とのわずかなずれでコマが抜けないよう、少し短くする
+    }
     // SPOT 5 モバイル: GPU処理が2フレーム分たまったら描画を見送り、操作への遅延蓄積を防ぐ
     if (gpu.ownVeg) iosQ.step(spotKey, gpu.paintedFrames < 12 || (getPreset(spotKey).useThreeLayer && !gpu.safeMode && !threeLayer.failed && !iosVeg.failed && !gpu.threeHasValidTex));
     if (tuned && !gpu.ownVeg) abyssQ.step(isMobileOrTabletGpu, gpu.paintedFrames < 60 || !gpu.firstFramePainted, spotKey);
@@ -17743,6 +17863,7 @@
     var nowBg = performance.now();
     var bg30 = isLite5 || gpu.ownVeg || tuned;
     var needBg = !bg30 || gpu.bgCamKey !== camKeyBg + '_' + spotKey || (nowBg - gpu.bgLastTime) >= (tuned ? pace.of(spotKey < 0 ? 'bgMs' : (spotKey === 0 || spotKey === 5 || spotKey === 8 || spotKey === 1 || spotKey === 2 || spotKey === 3 || spotKey === 4 || spotKey === 6 || spotKey === 7 || spotKey === 9 || spotKey === 10 || spotKey === 11 ? 'bg6Ms' : 'bg0Ms')) - 1 : 30);
+    if (!needBg && gpu.isAndroid && (spotKey === 5 || spotKey === 8 || spotKey === 11) && pace.level === 0 && pace.lat < 24 && nowBg - gpu.bgLastTime >= 15) needBg = true;
     if (woods && needBg && plantNow && gpu.bgCamKey === camKeyBg + '_' + spotKey && nowBg - gpu.bgLastTime < 40) needBg = false; // 植物を描いたフレームでは水を次へ回す
     if (needBg) pace.bgN++;
     if (needBg) {
