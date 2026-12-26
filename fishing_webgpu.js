@@ -12913,7 +12913,10 @@
       this.restart(now, 0);
       // 画面切替直後など呼び出し自体が少ない区間は判定しない
       if (callFps < 8) return;
-      if (this.tier > 0 && (fps < Math.min(26, callFps * 0.85) || lat > 60)) {
+      var slow = this.tier > 0 && (fps < Math.min(26, callFps * 0.85) || lat > 60); this.badWins = slow ? (this.badWins || 0) + 1 : 0;
+      if (slow && this.badWins < 2 && lat < 140) return; // 一瞬の引っかかりでは下げない
+      if (slow) {
+        this.badWins = 0;
         this.caps[spot] = this.tier - 1;
         this.setTier(this.tier - 1, now);
         return;
@@ -12962,7 +12965,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第58弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第59弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -12979,7 +12982,7 @@
    * ========================================================================== */
   var brookGeo = {
     // bind0 は使わない (画像の並びがほかのマップと違うので共用しない)
-    dev: null, pan: false, bglR: null, bglV: null, bglS: null, layoutT: null, layoutN: null, bindB: null, ubB: null, Q: null, mkTex: null, jobs: new Array(), shown: false, waitN: 0, PN: 8, NEAR: 12.0, TOP: 0.68,  small: false, rest: 0, mtAt: 0, bglU: null, bglG: null, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, ub: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
+    dev: null, pan: false, bglR: null, bglV: null, bglS: null, layoutT: null, layoutN: null, bindB: null, ubB: null, Q: null, mkTex: null, jobs: new Array(), shown: false, waitN: 0, PN: 8, made: 0, lost: 0, NEAR: 12.0, TOP: 0.68,  small: false, rest: 0, mtAt: 0, bglU: null, bglG: null, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, ub: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
     CW: 3072, CH: 900, N: 20, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0,
     setup: function(dev) {
       this.release(); this.dev = dev; this.pan = gpu.isMobile; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b, v) { return { binding: b, visibility: v || F, texture: { sampleType: 'float' } }; }; var sm = function(b, v) { return { binding: b, visibility: v || F, sampler: { type: 'filtering' } }; }; var un = { binding: 0, visibility: VF, buffer: { type: 'uniform' } };
@@ -13179,7 +13182,7 @@
     // 背景の前に呼ぶ。雲 → 映り込みの空 → 水に映る山 → 動かない地形 の順に、必要な分だけ描き直す
     pass: function(enc, w, h, env) {
       if (paddyGeo.Q) { paddyGeo.drop(); paddyGeo.shown = false; paddyGeo.waitN = 0; } if (!this.ready) return null; var self = this; var now = performance.now(); w = Math.max(1, w); h = Math.max(1, h); var i = 0; var dev = this.dev;
-      if (this.size !== w + 'x' + h) { this.drop(Boolean(this.Q && Math.abs(this.Q.asp / (w / h) - 1.0) < 0.012)); this.size = w + 'x' + h; this.fit(w, h, env); } // 縦横の比が同じなら、画質の段が変わっても保存した絵は使い続ける
+      if (this.size !== w + 'x' + h) { this.drop(true); this.size = w + 'x' + h; this.fit(w, h, env); } // 画質の段や画面の高さが変わっても、保存した絵は使い続ける
       // 原本と同じ並びの値を作る。視点は、なめらかに固定した後の値から逆算する
       var f = bakeMgr.uData; var U = this.U; for (i = 0; i < 52; i++) U[i] = f[i]; U[0] = w; U[1] = h; U[10] = env.basePitch + 0.30; U[17] = this.seaW; U[19] = env.camX / 1.19; U[3] = Math.min(1.25, f[3]); U[20] = this.driftX; U[24] = env.camPanYaw / 0.80; U[25] = (env.camY - 2.55) / 0.4; U[26] = f[63]; if (this.pan) this.wide(enc, w, h, env, null, 0); else dev.queue.writeBuffer(this.ub, 0, U);
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(0, cut.at(0), self.CW, cut.at(1)); p.draw(6); p.end(); };
@@ -13268,7 +13271,7 @@
   var paddyGeo = {
     // bind0 は使わない (画像の並びがほかのマップと違うので共用しない)
     dev: null, pan: false, bglU: null, bglN: null, bglM: null, bglG: null, bglR: null, bglT: null, bglV: null, bglS: null, layoutT: null, layoutN: null, layout: null, pipes: null, still: new Array(), bind0: null, bindU: null, bindN: null, bindM: null, bindB: null, ub: null, ubB: null, U: new Float32Array(68), V: null, tex: new Array(), views: null, bind: null, msTex: new Array(), W: null, Q: null, size: '', key: '', envKey: '', skyKey: '', mtnKey: '', cullKey: '', from: '', drawAt: 0, refAt: 0, rest: 0, mtAt: 0, strip: 0, small: false, season: -1, gen: 0, jobs: new Array(), shown: false, waitN: 0, ready: false, busy: null,
-    CW: 3072, CH: 900, N: 20, PN: 8, NEAR: 12.0, TOP: 0.42, NW: 4096, FW: 4096, MW: 4096, MH: 792, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0, train: new Array(-9e3, -9e3),
+    CW: 3072, CH: 900, N: 20, PN: 8, made: 0, lost: 0, NEAR: 12.0, TOP: 0.42, NW: 4096, FW: 4096, MW: 4096, MH: 792, seaT: -1.0, seaA: 0.0, seaW: 0.0, driftX: 0.0, train: new Array(-9e3, -9e3),
     setup: function(dev) {
       this.release(); this.dev = dev; this.pan = gpu.isMobile; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b, v) { return { binding: b, visibility: v || F, texture: { sampleType: 'float' } }; }; var sm = function(b, v) { return { binding: b, visibility: v || F, sampler: { type: 'filtering' } }; }; var un = { binding: 0, visibility: VF, buffer: { type: 'uniform' } }; var G = function(e) { return dev.createBindGroupLayout({ entries: e }); }; var L = function(b) { return dev.createPipelineLayout({ bindGroupLayouts: b }); };
       this.bglU = G(new Array(un, tx(1, VF), sm(2, VF), tx(3), tx(4), sm(5), tx(6), tx(7), tx(8), tx(9))); this.bglR = G(new Array(tx(0), tx(1))); this.bglM = G(new Array(un, tx(1), sm(2), tx(3), tx(4), sm(5))); this.bglN = G(new Array(un, tx(1), sm(2))); this.bglG = G(new Array(tx(0), tx(1), tx(2), tx(3))); this.bglT = G(new Array(tx(0))); this.bglV = G(new Array(tx(0), tx(1))); this.bglS = G(new Array(tx(2), tx(3)));
@@ -13492,7 +13495,7 @@
     // 背景の前に呼ぶ。雲 → 映り込みの空 → 地形と山の焼き直し → 動かない景色 の順に、必要な分だけ描き直す
     pass: function(enc, w, h, env) {
       if (brookGeo.Q) { brookGeo.drop(); brookGeo.shown = false; brookGeo.waitN = 0; } if (!this.ready) return null; var self = this; var now = performance.now(); w = Math.max(1, w); h = Math.max(1, h); var i = 0; var dev = this.dev;
-      if (this.size !== w + 'x' + h) { this.drop(Boolean(this.Q && Math.abs(this.Q.asp / (w / h) - 1.0) < 0.012)); this.size = w + 'x' + h; this.fit(w, h, env); } // 縦横の比が同じなら、画質の段が変わっても保存した絵は使い続ける
+      if (this.size !== w + 'x' + h) { this.drop(true); this.size = w + 'x' + h; this.fit(w, h, env); } // 画質の段や画面の高さが変わっても、保存した絵は使い続ける
       // 原本と同じ並びの値を作る。視点は、なめらかに固定した後の値から逆算する
       var f = bakeMgr.uData; var U = this.U; for (i = 0; i < 52; i++) U[i] = f[i]; U[0] = w; U[1] = h; U[10] = env.basePitch + 0.30; U[17] = this.seaW; U[19] = env.camX / 1.19; U[3] = Math.min(1.25, f[3]); U[20] = this.driftX % 100000.0; U[24] = env.camPanYaw / 0.80; U[25] = (env.camY - 4.55) / 0.4; U[26] = f[63];
       paddyTraffic.update(U, f[2], f[4] > 2.5, f[15] > 0.5 ? 1.0 : (f[13] > 0.1 || f[14] > 0.3 || f[16] > 0.1 ? 0.6 : 0.0)); this.train = new Array(0, 1).map(function(id) { var a = f[2] + id * 88.0; var k = Math.floor(a / 190.0); var j = Math.sin(k * 12.9 + id * 47.0) * 437.5; j -= Math.floor(j); return -290.0 + (a - k * 190.0 - 22.0 - j * 95.0) * 70.0; }); U[62] = this.train.at(0); U[63] = this.train.at(1);
@@ -13521,11 +13524,14 @@
       var T = function(f, n, use, k) { return dev.createTexture({ label: 'paddy_' + f, size: { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }, sampleCount: n, format: f, usage: use }); };
       var tt = T(hf, 1, RT, 1.0); this.tex.push(tt); this.V.tree = tt.createView(); this.V.bindT = dev.createBindGroup({ layout: this.bglT, entries: new Array({ binding: 0, resource: this.V.tree }) }); this.msTex.push(T(hf, 4, A, 1.0), T('depth24plus', 4, A, 1.0));
       if (this.pan) {
-        var ds = T(hf, 1, RT, 1.0); this.tex.push(ds); this.V.dist = ds.createView(); this.views = new Array(this.V.dist); this.V.ms = this.msTex.map(function(t) { return t.createView(); }); if (this.Q) { this.Q.dk = ''; return; }
+        var ds = T(hf, 1, RT, 1.0); this.tex.push(ds); this.V.dist = ds.createView(); this.views = new Array(this.V.dist); this.V.ms = this.msTex.map(function(t) { return t.createView(); }); 
+        // 案内文などで画面の高さが変わっても、写せる範囲なら今の絵を使い続ける。足りない時 (画面を回した時など) だけ作り直す
+        if (this.Q) { var hv = Math.atan(env.fovScale * w / h); if (0.80 + hv <= this.Q.R + 0.004) { this.Q.half = hv; this.Q.dk = ''; this.Q.fastKey = ''; return; } this.kill(this.Q.tex); this.Q = null; this.lost++; }
         // 保存する絵の細かさは端末ごとに決めておく (画質の段で変えない)
         var asp = w / h; h = Math.round(Math.sqrt((gpu.isAndroid ? 230000 : iosQ.maxTier() > 1 ? 760000 : 420000) / asp)); w = Math.round(h * asp);
         // 横長の絵の寸法。8枚の細い透視図を左から並べた形なので、まっすぐな線は曲がらない。縦は傾き (高さ ÷ 距離) で決める
-        var fov = env.fovScale; var half = Math.atan(fov * w / h); var R = Math.min(1.95, 0.83 + half); var N = this.PN; var TN = Math.tan(R / N); var px = 2.0 * fov / h; var k = gpu.isAndroid ? 1.05 : 1.15; var v0 = -0.65 - fov - 0.01; var vH = this.TOP - v0; var sw = Math.min(256, Math.round(2.0 * TN / px * k)); var th = Math.min(1280, Math.round(vH / px * k)); var mw = Math.max(8, Math.round(sw * 0.42)); var mh = Math.max(8, Math.round(th * 0.42));
+        var fov = env.fovScale; var half = Math.atan(fov * w / h); var R = Math.min(1.95, 0.83 + Math.atan(fov * w / h * 1.18)); // 高さが15%ほど縮んでも足りるように広めに描く
+         var N = this.PN; var TN = Math.tan(R / N); var px = 2.0 * fov / h; var k = gpu.isAndroid ? 1.05 : 1.15; var v0 = -0.65 - fov - 0.01; var vH = this.TOP - v0; var sw = Math.min(280, Math.round(2.0 * TN / px * k)); var th = Math.min(1280, Math.round(vH / px * k)); var mw = Math.max(8, Math.round(sw * 0.42)); var mh = Math.max(8, Math.round(th * 0.42));
         this.Q = { asp: asp, tex: new Array(), a: null, b: null, on: 0, at: -1, done: 0, pos: '', posAt: 0, fast: null, fastKey: '', dk: '', P: new Array(N, TN, v0, vH), R: R, half: half, sw: sw, th: th, mw: mw, mh: mh, tmp: null };
         var Q = this.Q; var M = function(label, tw, tH, f, n, use) { var t = dev.createTexture({ label: label, size: { width: Math.max(1, Math.round(tw)), height: Math.max(1, Math.round(tH)) }, sampleCount: n, format: f, usage: use }); Q.tex.push(t); return t; }; this.mkTex = M;
         // 列車・車・人と足元の物が水に映る絵。画面と同じ向きで小さく描く
@@ -13565,7 +13571,7 @@
       var STEP = 16; var ALL = STEP + 4 + N; var go = this.shown && ok ? 1 : 4;
       while (Q.at >= 0 && go-- > 0) {
         var s = Q.at; if (s < STEP + 4) { var gr = s < STEP; var H = gr ? B.th : B.mh; var y0 = Math.floor(H * (gr ? s / STEP : (s - STEP) / 4)); var y1 = Math.floor(H * (gr ? (s + 1) / STEP : (s - STEP + 1) / 4)); var d = { colorAttachments: (gr ? B.g : B.mir).map(function(v) { return { view: v, clearValue: zero, loadOp: y0 > 0 ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(gr ? dbg.timed(d, 0) : d); if (y1 > y0) { p.setPipeline(this.pipes.at(gr ? 4 : 12)); p.setBindGroup(0, this.bindB.at(N)); p.setScissorRect(0, y0, gr ? B.tw : B.mw, y1 - y0); p.draw(6); } p.end(); } else this.facet(enc, B, s - STEP - 4);
-        Q.at++; if (Q.at >= ALL) { B.ok = true; Q.on = 1 - Q.on; Q.at = -1; Q.done = now; on = B; ok = usable(); send(); }
+        Q.at++; if (Q.at >= ALL) { B.ok = true; Q.on = 1 - Q.on; Q.at = -1; Q.done = now; this.made++; on = B; ok = usable(); send(); }
       }
       if (!this.shown) { this.waitN++; this.shown = Boolean(on && on.ok) || this.waitN > 200; if (!this.shown) return 'wait'; } // 最初は、景色がそろうまで読み込み画面のまま待つ
       var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_'); if (!ok && Q.fastKey !== cam + mood) { Q.fastKey = cam + mood; run(Q.fast.g, 4, true, null); run(Q.fast.mir, 12, true, null); }
@@ -16449,8 +16455,8 @@
     },
     drop: function() { if (this.tex) { try { this.tex.destroy(); } catch (e) {} } this.tex = null; this.view = null; this.bind = null; },
     release: function() { this.drop(); this.dev = null; this.pipe = null; this.bgl = null; },
-    // 使うマップか。今は SPOT 0 と 2 の Android
-    active: function(spot) { return (spot === 2 || spot === 0) && gpu.isAndroid && !this.failed && Boolean(this.pipe) && this.dev === gpu.device && !retroFx.active(); },
+    // 使うマップか。今は SPOT 0 と 2 の Android と、SPOT 5 と 11 の iPad・iPhone
+    active: function(spot) { return ((spot === 2 || spot === 0) && gpu.isAndroid || (spot === 5 || spot === 11) && gpu.isApple) && !this.failed && Boolean(this.pipe) && this.dev === gpu.device && !retroFx.active(); },
     // 中身の細かさ (画面の1点あたり)。重い時は1段ずつ粗くする
     dpr: function() { return new Array(1.45, 1.30, 1.15, 1.05).at(pace.level); },
     target: function(w, h) {
@@ -16665,7 +16671,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第58弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第59弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -16673,6 +16679,7 @@
       if (spot === 10) L.push('木のデータ: ' + (lakeGeo.from || '読み込み中'));
       if (spot === 8) L.push('木のデータ: ' + (abyssGeo.from || '読み込み中'));
       if (spot === 11) L.push('田園のデータ: ' + (paddyGeo.from || '読み込み中'));
+      if ((spot === 5 || spot === 11) && gpu.isMobile) { var gS = spot === 5 ? brookGeo : paddyGeo; L.push('保存した景色: ' + (gS.Q && gS.Q.far ? '表示中' : '準備中') + '  描き直し ' + gS.made + '回  作り直し ' + gS.lost + '回'); }
       if (spot === 5) L.push('木のデータ: ' + (brookGeo.from || '読み込み中'));
       if (this.gpuT.at(1)) L.push('GPU実時間: 背景 ' + this.gpuT.at(1) + '  仕上げ ' + this.gpuT.at(2) + (spot === 0 || spot === 1 || spot === 2 || spot === 3 || spot === 4 || spot === 6 || spot === 7 || spot === 9 || spot === 10 || spot === 11 ? '  保存画像 ' + (this.gpuT.at(0) || '-') : ''));
       L.push('解像度: 背景 ' + gpu.bgW + 'x' + gpu.bgH + (spot === 2 && estGeo.wat ? '  水面 ' + estGeo.wat.w + 'x' + estGeo.wat.h : '') + (spot === 0 && pierGeo.wideSet && pierGeo.wideSet.wat ? '  水面 ' + pierGeo.wideSet.wat.w + 'x' + pierGeo.wideSet.wat.h : '') + '  植物 ' + gpu.thW + 'x' + gpu.thH + '  出力 ' + gpu.rtW + 'x' + gpu.rtH);
@@ -16787,7 +16794,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v58',
+    KEY: 'nogaminFishingGpuBoot_v59',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -17283,7 +17290,7 @@
     gpu.compPipe = pipes.at(4);
     try { await fadeFx.prepare(device, format); } catch (eFade) { fadeFx.release(); iosDiag('フェードの準備失敗 (フェードなしで続行)', eFade); }
     filmFx.release(); try { await filmFx.prepare(device, format); } catch (eFilm) { filmFx.release(); iosDiag('写真らしい仕上げの準備失敗 (従来の仕上げで続行)', eFilm); }
-    if (gpu.isAndroid) { try { await sharpFx.prepare(device, format); } catch (eSharp) { sharpFx.release(); iosDiag('拡大処理の準備失敗 (ふつうの表示で続行)', eSharp); } }
+    if (gpu.isMobile) { try { await sharpFx.prepare(device, format); } catch (eSharp) { sharpFx.release(); iosDiag('拡大処理の準備失敗 (ふつうの表示で続行)', eSharp); } }
     retroFx.release(); retroFx.failed = false; try { await retroFx.prepare(device, format); } catch (eRetroP) { retroFx.release(); iosDiag('レトロモードの準備失敗 (ふつうの表示で続行)', eRetroP); }
     gpu.pipelineCache.clear();
     gpu.pendingSpots.clear();
@@ -17370,10 +17377,10 @@
     var cssH = (params.cssH > 15) ? params.cssH : (canvas.clientHeight || 270);
     var hq = gpu.ownVeg ? iosQ.get() : null;
     var dprOut = Math.min(window.devicePixelRatio || 1, hq ? hq.dpr : (isMobileOrTabletGpu ? 1.15 : 1.25));
-    var crisp = sharpFx.active(spotKey); if (crisp) dprOut = Math.min(window.devicePixelRatio || 1, sharpFx.dpr()); // 輪郭を保つ拡大を使うマップは、中身を少し細かくする
+    var crisp = sharpFx.active(spotKey); if (crisp && gpu.isAndroid) dprOut = Math.min(window.devicePixelRatio || 1, sharpFx.dpr()); // 輪郭を保つ拡大を使うマップは、中身を少し細かくする
     var outW = Math.max(1, Math.round(cssW * dprOut));
     var outH = Math.max(1, Math.round(cssH * dprOut));
-    var maxOutPixels = crisp ? 430000 : hq ? hq.out : isMobileOrTabletGpu ? (768 * 432) : (1600 * 900);
+    var maxOutPixels = crisp && gpu.isAndroid ? 430000 : hq ? hq.out : isMobileOrTabletGpu ? (768 * 432) : (1600 * 900);
     if (outW * outH > maxOutPixels) {
       var fitOut = Math.sqrt(maxOutPixels / (outW * outH));
       outW = Math.max(1, Math.round(outW * fitOut));
@@ -17381,7 +17388,7 @@
     }
     // レトロモード: 画面 (canW x canH) はそのまま、中身だけ縦540本までで描く
     var canW = outW; var canH = outH; var retroNow = retroFx.active(); if (retroNow && outH > 540) { outW = Math.max(1, Math.round(outW * 540 / outH)); outH = 540; }
-    if (crisp) { var dprC = Math.min(window.devicePixelRatio || 1, 2.0, Math.sqrt(1150000 / Math.max(1, cssW * cssH))); canW = Math.max(outW, Math.round(cssW * dprC)); canH = Math.max(outH, Math.round(cssH * dprC)); }
+    if (crisp) { var dprC = Math.min(window.devicePixelRatio || 1, 2.0, Math.sqrt((gpu.isApple ? 2000000 : 1150000) / Math.max(1, cssW * cssH))); canW = Math.max(outW, Math.round(cssW * dprC)); canH = Math.max(outH, Math.round(cssH * dprC)); }
     var bgW = outW;
     var bgH = outH;
     var maxBgPixels = hq ? hq.bg : isMobileOrTabletGpu ? (448 * 252) : (800 * 450);
@@ -17428,7 +17435,7 @@
     var ssK = hq ? hq.ss : 1.0;
     if (woods) ssK = ssK * pace.of('layer');
     if (spotKey === 1 || spotKey === 2 || spotKey === 9) ssK = 1.0; // 立体物はなめらか処理 (MSAA) つきで描くので、出力と同じ大きさでよい
-    if (crisp) ssK = 0.86; // 草木はなめらか処理つきなので、少し小さくてよい
+    if (crisp && gpu.isAndroid) ssK = 0.86; // 草木はなめらか処理つきなので、少し小さくてよい
     var thW = (isLite5 || gpu.ownVeg) ? Math.round(outW * ssK) : (woods || spotKey === 1 || spotKey === 2 || spotKey === 9 ? Math.round(outW * ssK) : layW);
     var thH = (isLite5 || gpu.ownVeg) ? Math.round(outH * ssK) : (woods || spotKey === 1 || spotKey === 2 || spotKey === 9 ? Math.round(outH * ssK) : layH);
     ensureRenderTargets(outW, outH, bgW, bgH, thW, thH);
