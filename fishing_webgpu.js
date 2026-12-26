@@ -6144,7 +6144,7 @@
     'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}struct FallV {@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) q: vec2<f32>, @location(2) f: vec4<f32> };' +
     '@group(2) @binding(2) var u_sc: texture_2d<f32>;@group(2) @binding(3) var u_sd: texture_2d<f32>;struct TreeS {@location(0) c: vec4<f32>, @location(1) d: vec4<f32>, @builtin(sample_mask) m: u32 };' +
     '@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;' +
-    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), 0.0, 1.0);o.m = t.m;return o;}struct TreeN {' +
+    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), cos(fract(in.k.w) * 6.98), sin(fract(in.k.w) * 6.98));o.m = t.m;return o;}struct TreeN {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32>, @location(4) sh: vec2<f32>, @location(5) fa: vec3<f32>, @location(6) fm: vec3<f32>, @location(7) @interpolate(flat) sd: vec4<f32>, @location(8) @interpolate(flat) sc: vec4<f32>, @location(9) @interpolate(flat) sa: vec4<f32>, @location(10) @interpolate(flat) gnd: vec4<f32> };' +
     'fn envHl() {let ori = eyeP();let bp = -PT + u._pad0.x;let a = yawA();gHlOri = ori + vec3<f32>(0.0, 0.12, 0.05);gHlAim = normalize(vec3<f32>(sin(a), bp - 0.03, cos(a)));gHlPower = max(u.u_lightA.z, 0.0);' +
     'gHlCol = vec3<f32>(1.08, 1.00, 0.90) * gHlPower;}fn litP(p: vec3<f32>) -> f32 {var sh = 1.0;let L = gSunDir;if (L.y > 0.03 && gBad < 0.85) {var s = 2.6;for (var i: i32 = 0;i < SHN;i = i + 1) {' +
@@ -6216,17 +6216,15 @@
     't = g + 0.10;}let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
     'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return GdepF(vec4<f32>(0.0), clamp((z - 1.0) / z, 0.0, 1.0));}fn swayUv(dir: vec3<f32>, uv: vec2<f32>) -> vec2<f32> {' +
     'let r = vec2<f32>(5.0, 4.0) / vec2<f32>(textureDimensions(u_sd));' +
-    'let s = textureSampleLevel(u_sd, u_linSamp, uv, 0.0).xy * 1.5 + textureSampleLevel(u_sd, u_linSamp, uv + r, 0.0).xy + textureSampleLevel(u_sd, u_linSamp, uv - r, 0.0).xy + textureSampleLevel(u_sd, u_linSamp, uv + vec2<f32>(r.x, -r.y), 0.0).xy + textureSampleLevel(u_sd, u_linSamp, uv - vec2<f32>(r.x, -r.y), 0.0).xy;' +
-    'if (s.y < 0.02) {return uv;}let d = max(s.x / s.y, 5.0);let p = eyeP() + dir * d;let wd = 1.6 * u.u_panC.z;let t = u.u_time;let f = sst(0.1, 4.5, p.y) + 0.12 * sst(0.04, 0.8, p.y);let ph = uv.x * 31.0;let yy = dir.y * 14.0;' +
-    'let g = 0.55 + 0.45 * sin(t * 0.55 + ph * 0.3) * sin(t * 0.31 + ph);let a = f * wd * sst(0.0, 1.6, s.y);' +
-    'let sw = a * (0.17 * (g - 0.55) + (0.070 * sin(t * 1.9 + ph + yy * 0.5) + 0.040 * sin(t * 3.7 + ph * 1.7 + yy * 1.1)) * (0.5 + g) + 0.007 * sin(t * 6.1 + uv.x * 110.0 + yy * 3.0));' +
-    'let sy = a * 0.012 * sin(t * 4.3 + uv.x * 70.0 + yy * 2.3);let k = 1.0 / (max(length(dir.xz), 0.2) * max(d, 13.0));let sa = sw * k;' +
-    'return clamp(uv + vec2<f32>(sa / (1.0 + abs(sa) / 0.03) / (2.0 * atan(u.u_panD.y) * u.u_panD.x), clamp(sy * k, -0.01, 0.01) / u.u_panD.w), vec2<f32>(0.0), vec2<f32>(1.0));}' +
-    '@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = swayUv(dir, panT(dir, u.u_panD, u.u_panC.y));let e = 1.0 / vec2<f32>(textureDimensions(u_sc));' +
-    'var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);' +
-    'let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
-    'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
-    'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
+    'let s = textureSampleLevel(u_sd, u_linSamp, uv, 0.0) * 1.5 + textureSampleLevel(u_sd, u_linSamp, uv + r, 0.0) + textureSampleLevel(u_sd, u_linSamp, uv - r, 0.0) + textureSampleLevel(u_sd, u_linSamp, uv + vec2<f32>(r.x, -r.y), 0.0) + textureSampleLevel(u_sd, u_linSamp, uv - vec2<f32>(r.x, -r.y), 0.0);' +
+    'if (s.y < 0.02) {return uv;}let d = max(s.x / s.y, 5.0);let ph = s.zw / max(length(s.zw), 0.02);let h = eyeP().y + dir.y * d;let t = u.u_time;let f = sst(0.1, 5.5, h) + 0.10 * sst(0.04, 0.8, h);' +
+    'let g = 0.55 + 0.45 * sin(t * 0.55 + uv.x * 3.0) * sin(t * 0.31);let a = f * 1.6 * u.u_panC.z * sst(0.0, 1.6, s.y);' +
+    'let sw = a * (0.17 * (g - 0.55) + (0.085 * (sin(t * 1.9) * ph.x + cos(t * 1.9) * ph.y) + 0.030 * (sin(t * 3.1) * ph.x + cos(t * 3.1) * ph.y)) * (0.5 + g));let sa = sw / (max(length(dir.xz), 0.2) * max(d, 13.0));' +
+    'return clamp(uv + vec2<f32>(sa / (1.0 + abs(sa) / 0.03) / (2.0 * atan(u.u_panD.y) * u.u_panD.x), 0.0), vec2<f32>(0.0), vec2<f32>(1.0));}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);' +
+    'let uv = swayUv(dir, panT(dir, u.u_panD, u.u_panC.y));let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {' +
+    'let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);' +
+    'let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}' +
+    'if (u.u_lightA.z > 0.01) {envAll(dir);let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
     'c = vec4<f32>(c.rgb * (vec3<f32>(1.0) + min(hlIrr(p, -dir) / max(am, vec3<f32>(0.004)), vec3<f32>(14.0))), c.a);}return c;}@fragment fn fs_pdist(in: VsOut) -> @location(0) vec4<f32> {' +
     'return textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0);}@vertex fn vs_fall(@builtin(vertex_index) vid: u32, @location(0) sa: vec4<f32>, @location(1) sb: vec4<f32>) -> FallV {var o: FallV;o.pos = vec4<f32>(0.0, 0.0, 2.0, 1.0);' +
     'let j = f32(vid / 6u);let c = vid % 6u;let q = vec2<f32>(select(-1.0, 1.0, c == 1u || c == 3u || c == 4u), select(-1.0, 1.0, c == 2u || c == 4u || c == 5u));let t = u.u_time;let se = u.u_season;let ty = sb.w;' +
@@ -7067,7 +7065,7 @@
     'm = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}struct FallV {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) q: vec2<f32>, @location(2) f: vec4<f32> };@group(2) @binding(2) var u_sc: texture_2d<f32>;@group(2) @binding(3) var u_sd: texture_2d<f32>;struct TreeS {' +
     '@location(0) c: vec4<f32>, @location(1) d: vec4<f32>, @builtin(sample_mask) m: u32 };@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;' +
-    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), 0.0, 1.0);o.m = t.m;return o;}struct TreeN {' +
+    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), cos(fract(in.k.w) * 6.98), sin(fract(in.k.w) * 6.98));o.m = t.m;return o;}struct TreeN {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32>, @location(4) sh: vec2<f32>, @location(5) fa: vec3<f32>, @location(6) fm: vec3<f32>, @location(7) @interpolate(flat) sd: vec4<f32>, @location(8) @interpolate(flat) sc: vec4<f32>, @location(9) @interpolate(flat) sa: vec4<f32>, @location(10) @interpolate(flat) gnd: vec4<f32>, @location(11) cl: vec3<f32> };' +
     'fn envHl() {let ori = eyeP();let bp = -PT + u._pad0.x;let a = yawA();gHlOri = ori + vec3<f32>(0.0, 0.12, 0.05);gHlAim = normalize(vec3<f32>(sin(a), bp - 0.03, cos(a)));gHlPower = max(u.u_lightA.z, 0.0);' +
     'gHlCol = vec3<f32>(1.08, 1.00, 0.90) * gHlPower;}fn litP(p: vec3<f32>) -> f32 {var sh = 1.0;let L = gSunDir;if (L.y > 0.03 && gBad < 0.85) {var s = 2.6;for (var i: i32 = 0;i < SHN;i = i + 1) {' +
@@ -7794,14 +7792,14 @@
     'return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}' +
     'let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}' +
     'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;' +
-    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), 0.0, 1.0);o.m = t.m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {' +
-    'return fsTreeN(in);}@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, u.u_boatA.y + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);' +
-    'return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}struct GdepF {@location(0) c: vec4<f32>, @builtin(frag_depth) z: f32 }@fragment fn fs_gdep(in: VsOut) -> GdepF {let dir = viewDir(in.v_uv);var t = 1e6;' +
-    'let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {' +
-    't = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return GdepF(vec4<f32>(0.0), clamp((z - 1.0) / z, 0.0, 1.0));}' +
-    '@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);' +
-    'if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);' +
-    'let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
+    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), cos(fract(in.k.w) * 6.98), sin(fract(in.k.w) * 6.98));o.m = t.m;return o;}' +
+    '@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {' +
+    'let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, u.u_boatA.y + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}struct GdepF {' +
+    '@location(0) c: vec4<f32>, @builtin(frag_depth) z: f32 }@fragment fn fs_gdep(in: VsOut) -> GdepF {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
+    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
+    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return GdepF(vec4<f32>(0.0), clamp((z - 1.0) / z, 0.0, 1.0));}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);' +
+    'let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
+    'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
     'c = vec4<f32>(c.rgb * (vec3<f32>(1.0) + min(hlIrr(p, -dir) / max(am, vec3<f32>(0.004)), vec3<f32>(14.0))), c.a);}return c;}@fragment fn fs_pdist(in: VsOut) -> @location(0) vec4<f32> {' +
@@ -13296,7 +13294,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第62弾d ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第62弾e ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -13464,7 +13462,7 @@
         // 葉の絵の小さい版を作る。すき間が消えないように、濃さを少しずつ足す
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: lm2, entryPoint: 'vs' }, fragment: { module: lm2, entryPoint: 'fs', targets: new Array({ format: hf }) }, primitive: tri }),
         // 15 = 遠い草木 (色と距離) / 16 = 遠い草木を背景に重ねる / 17 = 魚が岸に隠れる判定に使う距離
-        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rg16float' })),
+        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rgba16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
         !pan ? null : mk('fs_pdist', this.layoutT, 1),
         // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
@@ -13518,7 +13516,7 @@
       onePan(this); if (!this.ready) return null; var self = this; var now = performance.now(); w = Math.max(1, w); h = Math.max(1, h); var i = 0; var dev = this.dev;
       if (this.size !== w + 'x' + h) { this.drop(true); this.size = w + 'x' + h; this.fit(w, h, env); } // 画質の段や画面の高さが変わっても、保存した絵は使い続ける
       // 原本と同じ並びの値を作る。視点は、なめらかに固定した後の値から逆算する
-      var f = bakeMgr.uData; var U = this.U; for (i = 0; i < 52; i++) U[i] = f[i]; U[0] = w; U[1] = h; U[10] = env.basePitch + 0.30; U[17] = this.seaW; U[19] = env.camX / 1.19; U[3] = Math.min(1.25, f[3]); U[20] = this.driftX; U[24] = env.camPanYaw / 0.80; U[25] = (env.camY - 2.55) / 0.4; U[26] = f[63]; if (this.pan) { var gw = Math.min(1.0, env.windMs / 0.8) * Math.min(2.5, 0.30 + env.windMs * 0.10); this.treeW = this.treeW < 0.0 ? gw : this.treeW + (gw - this.treeW) * 0.03; U[62] = this.treeW; } if (this.pan) this.wide(enc, w, h, env, null, 0); else dev.queue.writeBuffer(this.ub, 0, U);
+      var f = bakeMgr.uData; var U = this.U; for (i = 0; i < 52; i++) U[i] = f[i]; U[0] = w; U[1] = h; U[10] = env.basePitch + 0.30; U[17] = this.seaW; U[19] = env.camX / 1.19; U[3] = Math.min(1.25, f[3]); U[20] = this.driftX; U[24] = env.camPanYaw / 0.80; U[25] = (env.camY - 2.55) / 0.4; U[26] = f[63]; if (this.pan) { var gw = Math.min(1.0, env.windMs / 0.8) * Math.min(2.8, 0.75 + env.windMs * 0.11); this.treeW = this.treeW < 0.0 ? gw : this.treeW + (gw - this.treeW) * 0.03; U[62] = this.treeW; } if (this.pan) this.wide(enc, w, h, env, null, 0); else dev.queue.writeBuffer(this.ub, 0, U);
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(0, cut.at(0), self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 17; i++) v.push(f[i].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
@@ -13758,7 +13756,7 @@
         // 葉の絵の小さい版を作る。すき間が消えないように、濃さを少しずつ足す
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: lm2, entryPoint: 'vs' }, fragment: { module: lm2, entryPoint: 'fs', targets: new Array({ format: hf }) }, primitive: tri }),
         // 15 = 遠い草木 (色と距離) / 16 = 遠い草木を背景に重ねる / 17 = 魚が岸に隠れる判定に使う距離
-        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rg16float' })),
+        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rgba16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
         !pan ? null : mk('fs_pdist', this.layoutT, 1),
         // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
@@ -13882,7 +13880,7 @@
         // 列車・車・人と足元の物が水に映る絵。画面と同じ向きで小さく描く
         var va = M('paddyMv', w * 0.4, h * 0.4, hf, 1, RT); this.V.mv = va.createView(); Q.mv = new Array(M('paddyMvC', w * 0.4, h * 0.4, hf, 4, A).createView(), M('paddyMvZ', w * 0.4, h * 0.4, 'depth24plus', 4, A).createView()); Q.noMt = dev.createBindGroup({ layout: this.bglV, entries: new Array({ binding: 0, resource: this.V.no }, { binding: 1, resource: this.V.mv }) }); this.mtAt = 0;
         var fast = this.mkSet(gpu.isAndroid ? w * 0.5 : w * 0.7, gpu.isAndroid ? h * 0.5 : h * 0.7, w * 0.4, h * 0.4, false); Q.fast = fast; 
-        var CP = A | GPUTextureUsage.COPY_SRC; Q.tmp = { c: M('paddyFc', sw, th, hf, 4, A).createView(), d: M('paddyFd', sw, th, 'rg16float', 4, A).createView(), z: M('paddyFz', sw, th, 'depth24plus', 4, A).createView(), rc: M('paddyRc', sw, th, hf, 1, CP), rd: M('paddyRd', sw, th, 'rg16float', 1, CP), mc: M('paddyMc', mw, mh, hf, 4, A).createView(), mz: M('paddyMz', mw, mh, 'depth24plus', 4, A).createView(), mr: M('paddyMr', mw, mh, hf, 1, CP) }; return;
+        var CP = A | GPUTextureUsage.COPY_SRC; Q.tmp = { c: M('paddyFc', sw, th, hf, 4, A).createView(), d: M('paddyFd', sw, th, 'rgba16float', 4, A).createView(), z: M('paddyFz', sw, th, 'depth24plus', 4, A).createView(), rc: M('paddyRc', sw, th, hf, 1, CP), rd: M('paddyRd', sw, th, 'rgba16float', 1, CP), mc: M('paddyMc', mw, mh, hf, 4, A).createView(), mz: M('paddyMz', mw, mh, 'depth24plus', 4, A).createView(), mr: M('paddyMr', mw, mh, hf, 1, CP) }; return;
       }
       var set = function(k) { var g = new Array(); for (q = 0; q < 4; q++) { var t = T(hf, 1, RT, k); self.tex.push(t); g.push(t.createView()); } return { g: g, bind: dev.createBindGroup({ layout: self.bglG, entries: g.map(function(v, n) { return { binding: n, resource: v }; }) }), dist: new Array(g.at(2)) }; };
       this.V.fine = set(1.0); this.V.fast = set(0.7); this.small = false; this.rest = 0; this.views = this.V.fine.dist; this.bind = this.V.fine.bind; // 3枚目の赤が距離 (魚が岸に隠れる判定にも使う)
@@ -13895,7 +13893,7 @@
     mkSet: function(tw, th, mw, mh, trees) {
       var dev = this.dev; var RT = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING; var CD = GPUTextureUsage.COPY_DST | RT; var M = this.mkTex; var hf = 'rgba16float'; var g = new Array(); var i = 0; for (i = 0; i < 4; i++) g.push(M('paddyG' + i, tw, th, hf, 1, RT).createView()); var mc = M('paddyMirC', mw, mh, hf, 1, RT).createView(); var md = M('paddyMirD', mw, mh, hf, 1, RT).createView();
       var S = { g: g, mir: new Array(mc, md), bind: dev.createBindGroup({ layout: this.bglG, entries: g.map(function(v, n) { return { binding: n, resource: v }; }) }), bindR: dev.createBindGroup({ layout: this.bglR, entries: new Array({ binding: 0, resource: md }, { binding: 1, resource: mc }) }), tw: Math.round(tw), th: Math.round(th), mw: Math.round(mw), mh: Math.round(mh), P: null, c: 0.0, ok: false, key: '', pos: '', sc: null, bindS: null, bindMt: null };
-      if (trees) { S.sc = M('paddySc', tw, th, hf, 1, CD); S.sd = M('paddySd', tw, th, 'rg16float', 1, CD); S.mt = M('paddyMt', mw, mh, hf, 1, CD); S.bindS = dev.createBindGroup({ layout: this.bglS, entries: new Array({ binding: 2, resource: S.sc.createView() }, { binding: 3, resource: S.sd.createView() }) }); S.bindMt = dev.createBindGroup({ layout: this.bglV, entries: new Array({ binding: 0, resource: S.mt.createView() }, { binding: 1, resource: this.V.mv }) }); }
+      if (trees) { S.sc = M('paddySc', tw, th, hf, 1, CD); S.sd = M('paddySd', tw, th, 'rgba16float', 1, CD); S.mt = M('paddyMt', mw, mh, hf, 1, CD); S.bindS = dev.createBindGroup({ layout: this.bglS, entries: new Array({ binding: 2, resource: S.sc.createView() }, { binding: 3, resource: S.sd.createView() }) }); S.bindMt = dev.createBindGroup({ layout: this.bglV, entries: new Array({ binding: 0, resource: S.mt.createView() }, { binding: 1, resource: this.V.mv }) }); }
       return S;
     },
     // スマホとタブレット: 横長の絵を後ろで少しずつ描き、できたら入れ替える。run が無い時は、今使う絵を選んで値を送るだけ
@@ -14219,7 +14217,7 @@
         !pan ? null : mk('fs_mir', lu, 2),
         !pan ? null : mkTree('fs_mtree', 'vs_mtree', lay(new Array(this.bglU, this.bglG, this.bglR))),
         null,
-        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rg16float' })),
+        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rgba16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
         !pan ? null : mk('fs_pdist', this.layoutT, 1),
         // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
@@ -17036,7 +17034,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第62弾d】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第62弾e】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
