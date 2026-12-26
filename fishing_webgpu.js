@@ -6142,7 +6142,8 @@
     'let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}' +
     'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}struct FallV {@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) q: vec2<f32>, @location(2) f: vec4<f32> };' +
     '@group(2) @binding(2) var u_sc: texture_2d<f32>;@group(2) @binding(3) var u_sd: texture_2d<f32>;struct TreeS {@location(0) c: vec4<f32>, @location(1) d: vec4<f32>, @builtin(sample_mask) m: u32 };' +
-    '@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;o.d = vec4<f32>(length(in.w - eyeP()), 0.0, 0.0, 1.0);o.m = t.m;return o;}struct TreeN {' +
+    '@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;' +
+    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), 0.0, 1.0);o.m = t.m;return o;}struct TreeN {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32>, @location(4) sh: vec2<f32>, @location(5) fa: vec3<f32>, @location(6) fm: vec3<f32>, @location(7) @interpolate(flat) sd: vec4<f32>, @location(8) @interpolate(flat) sc: vec4<f32>, @location(9) @interpolate(flat) sa: vec4<f32>, @location(10) @interpolate(flat) gnd: vec4<f32> };' +
     'fn envHl() {let ori = eyeP();let bp = -PT + u._pad0.x;let a = yawA();gHlOri = ori + vec3<f32>(0.0, 0.12, 0.05);gHlAim = normalize(vec3<f32>(sin(a), bp - 0.03, cos(a)));gHlPower = max(u.u_lightA.z, 0.0);' +
     'gHlCol = vec3<f32>(1.08, 1.00, 0.90) * gHlPower;}fn litP(p: vec3<f32>) -> f32 {var sh = 1.0;let L = gSunDir;if (L.y > 0.03 && gBad < 0.85) {var s = 2.6;for (var i: i32 = 0;i < SHN;i = i + 1) {' +
@@ -6210,11 +6211,19 @@
     'let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {' +
     'if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}' +
     '@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, 0.0 + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}' +
-    '@fragment fn fs_gdep(in: VsOut) -> @builtin(frag_depth) f32 {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
-    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
-    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return clamp((z - 1.0) / z, 0.0, 1.0);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);' +
-    'let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
-    'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
+    'struct GdepF {@location(0) c: vec4<f32>, @builtin(frag_depth) z: f32 }@fragment fn fs_gdep(in: VsOut) -> GdepF {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {' +
+    't = g + 0.10;}let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
+    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return GdepF(vec4<f32>(0.0), clamp((z - 1.0) / z, 0.0, 1.0));}fn swayUv(dir: vec3<f32>, uv: vec2<f32>) -> vec2<f32> {' +
+    'let r = vec2<f32>(5.0, 4.0) / vec2<f32>(textureDimensions(u_sd));' +
+    'let s = textureSampleLevel(u_sd, u_linSamp, uv, 0.0).xy * 1.5 + textureSampleLevel(u_sd, u_linSamp, uv + r, 0.0).xy + textureSampleLevel(u_sd, u_linSamp, uv - r, 0.0).xy + textureSampleLevel(u_sd, u_linSamp, uv + vec2<f32>(r.x, -r.y), 0.0).xy + textureSampleLevel(u_sd, u_linSamp, uv - vec2<f32>(r.x, -r.y), 0.0).xy;' +
+    'if (s.y < 0.02) {return uv;}let d = max(s.x / s.y, 5.0);let p = eyeP() + dir * d;let wd = 0.28 + 3.6 * clamp(abs(u.u_weatherB.y) / 20.0, 0.0, 1.6);let t = u.u_time;let f = sst(0.1, 4.5, p.y) + 0.12 * sst(0.04, 0.8, p.y);' +
+    'let ph = uv.x * 31.0;let yy = dir.y * 14.0;let g = 0.55 + 0.45 * sin(t * 0.55 + ph * 0.3) * sin(t * 0.31 + ph);let a = f * wd * sst(0.0, 1.6, s.y);' +
+    'let sw = a * (0.17 * (g - 0.55) + (0.070 * sin(t * 1.9 + ph + yy * 0.5) + 0.040 * sin(t * 3.7 + ph * 1.7 + yy * 1.1)) * (0.5 + g) + 0.007 * sin(t * 6.1 + uv.x * 110.0 + yy * 3.0));' +
+    'let sy = a * 0.012 * sin(t * 4.3 + uv.x * 70.0 + yy * 2.3);let k = 1.0 / (max(length(dir.xz), 0.2) * max(d, 13.0));let sa = sw * k;' +
+    'return clamp(uv + vec2<f32>(sa / (1.0 + abs(sa) / 0.03) / (2.0 * atan(u.u_panD.y) * u.u_panD.x), clamp(sy * k, -0.01, 0.01) / u.u_panD.w), vec2<f32>(0.0), vec2<f32>(1.0));}' +
+    '@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = swayUv(dir, panT(dir, u.u_panD, u.u_panC.y));let e = 1.0 / vec2<f32>(textureDimensions(u_sc));' +
+    'var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);' +
+    'let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
     'c = vec4<f32>(c.rgb * (vec3<f32>(1.0) + min(hlIrr(p, -dir) / max(am, vec3<f32>(0.004)), vec3<f32>(14.0))), c.a);}return c;}@fragment fn fs_pdist(in: VsOut) -> @location(0) vec4<f32> {' +
@@ -7056,8 +7065,8 @@
     'let c = treeShade(in.w, in.n, in.uv, in.k, w);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {' +
     'm = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}struct FallV {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) q: vec2<f32>, @location(2) f: vec4<f32> };@group(2) @binding(2) var u_sc: texture_2d<f32>;@group(2) @binding(3) var u_sd: texture_2d<f32>;struct TreeS {' +
-    '@location(0) c: vec4<f32>, @location(1) d: vec4<f32>, @builtin(sample_mask) m: u32 };@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;o.d = vec4<f32>(length(in.w - eyeP()), 0.0, 0.0, 1.0);' +
-    'o.m = t.m;return o;}struct TreeN {' +
+    '@location(0) c: vec4<f32>, @location(1) d: vec4<f32>, @builtin(sample_mask) m: u32 };@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;' +
+    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), 0.0, 1.0);o.m = t.m;return o;}struct TreeN {' +
     '@builtin(position) pos: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: vec4<f32>, @location(4) sh: vec2<f32>, @location(5) fa: vec3<f32>, @location(6) fm: vec3<f32>, @location(7) @interpolate(flat) sd: vec4<f32>, @location(8) @interpolate(flat) sc: vec4<f32>, @location(9) @interpolate(flat) sa: vec4<f32>, @location(10) @interpolate(flat) gnd: vec4<f32>, @location(11) cl: vec3<f32> };' +
     'fn envHl() {let ori = eyeP();let bp = -PT + u._pad0.x;let a = yawA();gHlOri = ori + vec3<f32>(0.0, 0.12, 0.05);gHlAim = normalize(vec3<f32>(sin(a), bp - 0.03, cos(a)));gHlPower = max(u.u_lightA.z, 0.0);' +
     'gHlCol = vec3<f32>(1.08, 1.00, 0.90) * gHlPower;}fn litP(p: vec3<f32>) -> f32 {var sh = 1.0;let L = gSunDir;if (L.y > 0.03 && gBad < 0.85) {var s = 2.6;for (var i: i32 = 0;i < SHN;i = i + 1) {' +
@@ -7209,10 +7218,10 @@
     'let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {' +
     'if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}' +
     '@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, 0.0 + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}' +
-    '@fragment fn fs_gdep(in: VsOut) -> @builtin(frag_depth) f32 {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
-    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
-    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return clamp((z - 1.0) / z, 0.0, 1.0);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);' +
-    'let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
+    'struct GdepF {@location(0) c: vec4<f32>, @builtin(frag_depth) z: f32 }@fragment fn fs_gdep(in: VsOut) -> GdepF {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {' +
+    't = g + 0.10;}let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
+    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return GdepF(vec4<f32>(0.0), clamp((z - 1.0) / z, 0.0, 1.0));}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);' +
+    'let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
     'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
@@ -7783,14 +7792,15 @@
     'var c = alb * (sun + amb + hlIrr(p, n)) + tr * cs * sh;if (k.x > 0.5) {c = c + (gSkyAmb * 0.020 + gSunCol * cs * sh * nl * 0.012) * ao;}c = c + alb * vec3<f32>(0.42, 0.50, 0.62) * gBolt;' +
     'return vec4<f32>(max(c * v.fm + v.fa, vec3<f32>(0.0)), al);}fn fsTreeN(in: TreeN) -> TreeF {var o: TreeF;let w = length(fwidth(in.uv));let c = treeShadeN(in.w, in.n, in.uv, in.k, w, in);if (c.a < 0.03) {discard;}' +
     'let h = hash21(floor(in.pos.xy) + in.k.z * 37.0);var m: u32 = 0u;for (var i: u32 = 0u;i < 4u;i = i + 1u) {if (c.a > fract(h + f32(i) * 0.25) * 0.94 + 0.04) {m = m | (1u << i);}}if (m == 0u) {discard;}' +
-    'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;o.d = vec4<f32>(length(in.w - eyeP()), 0.0, 0.0, 1.0);o.m = t.m;return o;}' +
-    '@fragment fn fs_treeN(in: TreeN) -> TreeF {return fsTreeN(in);}@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {' +
-    'let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, u.u_boatA.y + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}' +
-    '@fragment fn fs_gdep(in: VsOut) -> @builtin(frag_depth) f32 {let dir = viewDir(in.v_uv);var t = 1e6;let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}' +
-    'let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {t = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();' +
-    'let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return clamp((z - 1.0) / z, 0.0, 1.0);}@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);' +
-    'let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);' +
-    'let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
+    'o.c = vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);o.m = m;return o;}@fragment fn fs_treeS(in: TreeV) -> TreeS {let t = fsTreeC(in);var o: TreeS;o.c = t.c;' +
+    'o.d = vec4<f32>(length(in.w - eyeP()), select(1.0, 0.0, (in.k.x > 2.5 && in.k.x < 4.5) || (in.k.x > 29.5 && in.k.x < 39.5) || in.k.x > 49.5), 0.0, 1.0);o.m = t.m;return o;}@fragment fn fs_treeN(in: TreeN) -> TreeF {' +
+    'return fsTreeN(in);}@fragment fn fs_treeO(in: TreeN) -> @location(0) vec4<f32> {let c = treeShadeN(vec3<f32>(in.w.x, max(in.w.y, u.u_boatA.y + 0.002), in.w.z), in.n, in.uv, in.k, length(fwidth(in.uv)), in);' +
+    'return vec4<f32>(min(c.rgb, vec3<f32>(24.0)), 1.0);}struct GdepF {@location(0) c: vec4<f32>, @builtin(frag_depth) z: f32 }@fragment fn fs_gdep(in: VsOut) -> GdepF {let dir = viewDir(in.v_uv);var t = 1e6;' +
+    'let g = textureLoad(u_g2, gP(vec2<i32>(in.pos.xy)), 0).x;if (g > 0.0) {t = g + 0.10;}let q = vec2<i32>(panT(dir, u.u_panD, u.u_panC.y) * vec2<f32>(textureDimensions(u_sc)));let a = textureLoad(u_sc, q, 0).a;if (a > 0.45) {' +
+    't = min(t, textureLoad(u_sd, q, 0).x / a + 0.6);}let y = yawA();let z = max(t * dot(dir, vec3<f32>(sin(y), 0.0, cos(y))), 1.0);return GdepF(vec4<f32>(0.0), clamp((z - 1.0) / z, 0.0, 1.0));}' +
+    '@fragment fn fs_sover(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let uv = panT(dir, u.u_panD, u.u_panC.y);let e = 1.0 / vec2<f32>(textureDimensions(u_sc));var c = textureSampleLevel(u_sc, u_linSamp, uv, 0.0);' +
+    'if (!LT) {let a = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(e.x, 0.0), 0.0);let b = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(e.x, 0.0), 0.0);' +
+    'let f = textureSampleLevel(u_sc, u_linSamp, uv + vec2<f32>(0.0, e.y), 0.0);let g = textureSampleLevel(u_sc, u_linSamp, uv - vec2<f32>(0.0, e.y), 0.0);' +
     'c = clamp(c + (c - (a + b + f + g) * 0.25) * 0.55, min(c, min(min(a, b), min(f, g))), max(c, max(max(a, b), max(f, g))));}if (c.a < 0.004) {discard;}if (u.u_lightA.z > 0.01) {envAll(dir);' +
     'let p = eyeP() + dir * textureSampleLevel(u_sd, u_linSamp, uv, 0.0).x / c.a;let am = gSkyAmb * 0.7 + gGndAmb * 0.3 + gSunCol * 0.25;' +
     'c = vec4<f32>(c.rgb * (vec3<f32>(1.0) + min(hlIrr(p, -dir) / max(am, vec3<f32>(0.004)), vec3<f32>(14.0))), c.a);}return c;}@fragment fn fs_pdist(in: VsOut) -> @location(0) vec4<f32> {' +
@@ -13285,7 +13295,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第62弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第62弾c ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -13453,12 +13463,12 @@
         // 葉の絵の小さい版を作る。すき間が消えないように、濃さを少しずつ足す
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: lm2, entryPoint: 'vs' }, fragment: { module: lm2, entryPoint: 'fs', targets: new Array({ format: hf }) }, primitive: tri }),
         // 15 = 遠い草木 (色と距離) / 16 = 遠い草木を背景に重ねる / 17 = 魚が岸に隠れる判定に使う距離
-        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'r16float' })),
+        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rg16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
         !pan ? null : mk('fs_pdist', this.layoutT, 1),
         // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
         !pan ? null : mkTree('fs_treeO', 'vs_treeN', this.layoutT),
-        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } })
+        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } }).catch(function(e) { console.error('[NogaminWebGPU] gdep', e); return null; })
       )).then(async function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); var i = 0; var k = 0;
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder();
@@ -13747,12 +13757,12 @@
         // 葉の絵の小さい版を作る。すき間が消えないように、濃さを少しずつ足す
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglT)), vertex: { module: lm2, entryPoint: 'vs' }, fragment: { module: lm2, entryPoint: 'fs', targets: new Array({ format: hf }) }, primitive: tri }),
         // 15 = 遠い草木 (色と距離) / 16 = 遠い草木を背景に重ねる / 17 = 魚が岸に隠れる判定に使う距離
-        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'r16float' })),
+        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rg16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
         !pan ? null : mk('fs_pdist', this.layoutT, 1),
         // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
         !pan ? null : mkTree('fs_treeO', 'vs_treeN', this.layoutT),
-        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } })
+        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } }).catch(function(e) { console.error('[NogaminWebGPU] gdep', e); return null; })
       )).then(async function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); var i = 0;
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder();
@@ -13871,7 +13881,7 @@
         // 列車・車・人と足元の物が水に映る絵。画面と同じ向きで小さく描く
         var va = M('paddyMv', w * 0.4, h * 0.4, hf, 1, RT); this.V.mv = va.createView(); Q.mv = new Array(M('paddyMvC', w * 0.4, h * 0.4, hf, 4, A).createView(), M('paddyMvZ', w * 0.4, h * 0.4, 'depth24plus', 4, A).createView()); Q.noMt = dev.createBindGroup({ layout: this.bglV, entries: new Array({ binding: 0, resource: this.V.no }, { binding: 1, resource: this.V.mv }) }); this.mtAt = 0;
         var fast = this.mkSet(gpu.isAndroid ? w * 0.5 : w * 0.7, gpu.isAndroid ? h * 0.5 : h * 0.7, w * 0.4, h * 0.4, false); Q.fast = fast; 
-        var CP = A | GPUTextureUsage.COPY_SRC; Q.tmp = { c: M('paddyFc', sw, th, hf, 4, A).createView(), d: M('paddyFd', sw, th, 'r16float', 4, A).createView(), z: M('paddyFz', sw, th, 'depth24plus', 4, A).createView(), rc: M('paddyRc', sw, th, hf, 1, CP), rd: M('paddyRd', sw, th, 'r16float', 1, CP), mc: M('paddyMc', mw, mh, hf, 4, A).createView(), mz: M('paddyMz', mw, mh, 'depth24plus', 4, A).createView(), mr: M('paddyMr', mw, mh, hf, 1, CP) }; return;
+        var CP = A | GPUTextureUsage.COPY_SRC; Q.tmp = { c: M('paddyFc', sw, th, hf, 4, A).createView(), d: M('paddyFd', sw, th, 'rg16float', 4, A).createView(), z: M('paddyFz', sw, th, 'depth24plus', 4, A).createView(), rc: M('paddyRc', sw, th, hf, 1, CP), rd: M('paddyRd', sw, th, 'rg16float', 1, CP), mc: M('paddyMc', mw, mh, hf, 4, A).createView(), mz: M('paddyMz', mw, mh, 'depth24plus', 4, A).createView(), mr: M('paddyMr', mw, mh, hf, 1, CP) }; return;
       }
       var set = function(k) { var g = new Array(); for (q = 0; q < 4; q++) { var t = T(hf, 1, RT, k); self.tex.push(t); g.push(t.createView()); } return { g: g, bind: dev.createBindGroup({ layout: self.bglG, entries: g.map(function(v, n) { return { binding: n, resource: v }; }) }), dist: new Array(g.at(2)) }; };
       this.V.fine = set(1.0); this.V.fast = set(0.7); this.small = false; this.rest = 0; this.views = this.V.fine.dist; this.bind = this.V.fine.bind; // 3枚目の赤が距離 (魚が岸に隠れる判定にも使う)
@@ -13884,7 +13894,7 @@
     mkSet: function(tw, th, mw, mh, trees) {
       var dev = this.dev; var RT = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING; var CD = GPUTextureUsage.COPY_DST | RT; var M = this.mkTex; var hf = 'rgba16float'; var g = new Array(); var i = 0; for (i = 0; i < 4; i++) g.push(M('paddyG' + i, tw, th, hf, 1, RT).createView()); var mc = M('paddyMirC', mw, mh, hf, 1, RT).createView(); var md = M('paddyMirD', mw, mh, hf, 1, RT).createView();
       var S = { g: g, mir: new Array(mc, md), bind: dev.createBindGroup({ layout: this.bglG, entries: g.map(function(v, n) { return { binding: n, resource: v }; }) }), bindR: dev.createBindGroup({ layout: this.bglR, entries: new Array({ binding: 0, resource: md }, { binding: 1, resource: mc }) }), tw: Math.round(tw), th: Math.round(th), mw: Math.round(mw), mh: Math.round(mh), P: null, c: 0.0, ok: false, key: '', pos: '', sc: null, bindS: null, bindMt: null };
-      if (trees) { S.sc = M('paddySc', tw, th, hf, 1, CD); S.sd = M('paddySd', tw, th, 'r16float', 1, CD); S.mt = M('paddyMt', mw, mh, hf, 1, CD); S.bindS = dev.createBindGroup({ layout: this.bglS, entries: new Array({ binding: 2, resource: S.sc.createView() }, { binding: 3, resource: S.sd.createView() }) }); S.bindMt = dev.createBindGroup({ layout: this.bglV, entries: new Array({ binding: 0, resource: S.mt.createView() }, { binding: 1, resource: this.V.mv }) }); }
+      if (trees) { S.sc = M('paddySc', tw, th, hf, 1, CD); S.sd = M('paddySd', tw, th, 'rg16float', 1, CD); S.mt = M('paddyMt', mw, mh, hf, 1, CD); S.bindS = dev.createBindGroup({ layout: this.bglS, entries: new Array({ binding: 2, resource: S.sc.createView() }, { binding: 3, resource: S.sd.createView() }) }); S.bindMt = dev.createBindGroup({ layout: this.bglV, entries: new Array({ binding: 0, resource: S.mt.createView() }, { binding: 1, resource: this.V.mv }) }); }
       return S;
     },
     // スマホとタブレット: 横長の絵を後ろで少しずつ描き、できたら入れ替える。run が無い時は、今使う絵を選んで値を送るだけ
@@ -13931,7 +13941,7 @@
       p.setBindGroup(0, this.bindU); p.setBindGroup(1, this.bind); var two = this.pan && k === 5; if (k === 13) p.setBindGroup(2, this.V.bindR); else if (this.pan) p.setBindGroup(2, this.Q.bindS);
       var put = function(s) { p.setVertexBuffer(0, s.v); p.setVertexBuffer(1, s.q); p.setIndexBuffer(s.i, 'uint16'); p.drawIndexed(s.n, s.on); };
       // スマホとタブレット: 地面と遠い草木の奥行き → 透けない草 → 葉や穂 の順に描き、隠れる点の計算を省く
-      if (two) { p.setPipeline(this.pipes.at(19)); p.draw(6); p.setPipeline(this.pipes.at(18)); this.W.sets.forEach(function(s) { if (s.on > 0 && s.solid) put(s); }); }
+      if (two) { if (this.pipes.at(19)) { p.setPipeline(this.pipes.at(19)); p.draw(6); } p.setPipeline(this.pipes.at(18)); this.W.sets.forEach(function(s) { if (s.on > 0 && s.solid) put(s); }); }
       p.setPipeline(this.pipes.at(k)); this.W.sets.forEach(function(s) { if (s.on < 1 || (k === 13 && !s.m) || (two && s.solid)) return; put(s); }); p.end();
     },
     // 背景の後に呼ぶ。草木・稲・道路や鉄道・車・人を輪郭なめらかに描いて重ねる
@@ -14208,12 +14218,12 @@
         !pan ? null : mk('fs_mir', lu, 2),
         !pan ? null : mkTree('fs_mtree', 'vs_mtree', lay(new Array(this.bglU, this.bglG, this.bglR))),
         null,
-        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'r16float' })),
+        !pan ? null : mkTree('fs_treeS', 'vs_tree', this.layoutT, new Array({ format: hf }, { format: 'rg16float' })),
         !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_sover', targets: new Array(mix) }, primitive: tri }),
         !pan ? null : mk('fs_pdist', this.layoutT, 1),
         // 18 = 透けない草 (隠れた点を計算しない) / 19 = 地面と遠い草木の奥行きだけを先に置く
         !pan ? null : mkTree('fs_treeO', 'vs_treeN', this.layoutT),
-        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } })
+        !pan ? null : dev.createRenderPipelineAsync({ layout: this.layoutN, vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: 'fs_gdep', targets: new Array({ format: hf, writeMask: 0 }) }, primitive: tri, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' }, multisample: { count: 4 } }).catch(function(e) { console.error('[NogaminWebGPU] gdep', e); return null; })
       )).then(async function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); var i = 0; var k = 0;
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder();
@@ -16809,8 +16819,8 @@
     },
     drop: function() { if (this.tex) { try { this.tex.destroy(); } catch (e) {} } this.tex = null; this.view = null; this.bind = null; },
     release: function() { this.drop(); this.dev = null; this.pipe = null; this.bgl = null; },
-    // 使うマップか。今は SPOT 0 と 2 と 8 の Android と、SPOT 5 と 8 と 11 の iPad・iPhone
-    active: function(spot) { return ((spot === 2 || spot === 0 || spot === 8) && gpu.isAndroid || (spot === 5 || spot === 8 || spot === 11) && gpu.isApple) && !this.failed && Boolean(this.pipe) && this.dev === gpu.device && !retroFx.active(); },
+    // 使うマップか。今は SPOT 0 と 2 と 5 と 8 と 11 の Android と、SPOT 5 と 8 と 11 の iPad・iPhone
+    active: function(spot) { return ((spot === 2 || spot === 0 || spot === 8 || spot === 5 || spot === 11) && gpu.isAndroid || (spot === 5 || spot === 8 || spot === 11) && gpu.isApple) && !this.failed && Boolean(this.pipe) && this.dev === gpu.device && !retroFx.active(); },
     // 中身の細かさ (画面の1点あたり)。重い時は1段ずつ粗くする
     dpr: function() { return new Array(1.45, 1.30, 1.15, 1.05).at(pace.level); },
     target: function(w, h) {
@@ -16976,7 +16986,7 @@
       } else {
         this.low = 0;
         // 余裕が15秒ほど続いたら1度だけ1段戻す
-        if (this.level > 0 && this.raised !== 2 && (mob ? calls >= 20 && fps >= Math.min(p.goal, calls) * 0.92 && lat < p.latMax * 0.8 : fps >= p.goal * 0.96 && lat < p.latMax * 0.45)) { this.high++; if (this.high >= 10) { this.level--; this.high = 0; this.raised = 1; this.reset(now, 1200); } } else this.high = 0;
+        if (this.level > 0 && this.raised !== 2 && (mob ? calls >= 20 && fps >= Math.min(p.goal, calls) * 0.80 && lat < p.latMax * 1.5 : fps >= p.goal * 0.96 && lat < p.latMax * 0.45)) { this.high++; if (this.high >= (mob ? 6 : 10)) { this.level--; this.high = 0; this.raised = 1; this.reset(now, 1200); } } else this.high = 0;
       }
     }
   };
@@ -17025,7 +17035,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第62弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第62弾c】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -17735,7 +17745,7 @@
     var crisp = sharpFx.active(spotKey); if (crisp && gpu.isAndroid) dprOut = Math.min(window.devicePixelRatio || 1, sharpFx.dpr()); // 輪郭を保つ拡大を使うマップは、中身を少し細かくする
     var outW = Math.max(1, Math.round(cssW * dprOut));
     var outH = Math.max(1, Math.round(cssH * dprOut));
-    var maxOutPixels = crisp && gpu.isAndroid ? 430000 : hq ? hq.out : isMobileOrTabletGpu ? (768 * 432) : (1600 * 900);
+    var maxOutPixels = crisp && gpu.isAndroid ? (spotKey === 5 || spotKey === 11 ? 768 * 432 : 430000) : hq ? hq.out : isMobileOrTabletGpu ? (768 * 432) : (1600 * 900);
     if (outW * outH > maxOutPixels) {
       var fitOut = Math.sqrt(maxOutPixels / (outW * outH));
       outW = Math.max(1, Math.round(outW * fitOut));
@@ -17752,7 +17762,8 @@
     var layW = Math.max(1, Math.round(outW * fit8)); var layH = Math.max(1, Math.round(outH * fit8));
     var woods = false; // 写実的な木を別の層に描くマップ (第47弾で SPOT 8 も背景と一緒に描くようになり、今は無い)
     var tuned = woods || spotKey === 5 || spotKey === 8 || spotKey === 0 || spotKey === 1 || spotKey === 2 || spotKey === 3 || spotKey === 4 || spotKey === 6 || spotKey === 7 || spotKey === 9 || spotKey === 10 || spotKey === 11; // 負荷に応じて自動調整するマップ
-    if (tuned) maxBgPixels = pace.of('px') * pace.of('px') * (hq ? (iosQ.forcedLow || (gpu.isAndroid && iosQ.tier === 0) ? hq.bg : ((spotKey === 5 || spotKey === 8 || spotKey === 11) && gpu.isApple && iosQ.tier === 2 ? hq.out : hq.bg8)) : abyssQ.px(isMobileOrTabletGpu));
+    var pxK = pace.of('px'); if (gpu.isAndroid && (spotKey === 5 || spotKey === 11)) pxK = Math.max(pxK, 0.82);
+    if (tuned) maxBgPixels = pxK * pxK * (hq ? (iosQ.forcedLow || (gpu.isAndroid && iosQ.tier === 0) ? hq.bg : ((spotKey === 5 || spotKey === 8 || spotKey === 11) && gpu.isApple && iosQ.tier === 2 ? hq.out : hq.bg8)) : abyssQ.px(isMobileOrTabletGpu));
     else abyssQ.leave();
     if (retroNow) maxBgPixels = Math.min(maxBgPixels, gpu.isAndroid ? 200000 : 410000);
     if (bgW * bgH > maxBgPixels) {
