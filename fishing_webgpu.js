@@ -5751,7 +5751,7 @@
     'let wd = (0.125 + 0.060 * st) * sst(-0.10, 0.12, el) * sst(0.98, 0.42, el) * (0.75 + 1.1 * (zig(el * 17.0, 405.0) + 0.35));let lf = step(q.x, c);let wl = wd * (0.8 + 0.9 * zig(el * 23.0, 406.0 + lf));var b = 9.0;' +
     'for (var i: i32 = 0;i < 9;i = i + 1) {let r = cellv(vec2<f32>(f32(i) * 3.0 + 60.0, 420.0));let r2 = cellv(vec2<f32>(f32(i) * 3.0 + 61.0, 423.0));let y0 = 0.05 + 0.085 * f32(i) + 0.03 * r.r;let sd = select(-1.0, 1.0, i % 2 == 0);' +
     'let x0 = riftX(y0);let x = (q.x - x0) * sd;let L = (0.14 + 0.36 * r.g) * (1.0 + 0.5 * st);if (x < 0.0 || x > L) {continue;}' +
-    'let y = y0 + x * (r.b - 0.35) * 1.3 + zig(x * 34.0, 430.0 + f32(i)) * 0.045 + zig(x * 95.0, 445.0 + f32(i)) * 0.012;let w = 0.0042 * sq(1.0 - x / L) * (0.6 + 0.8 * r2.r);b = min(b, abs(el - y) - w);}' +
+    'let y = y0 + x * (r.b - 0.35) * 1.3 + zig(x * 34.0, 430.0 + f32(i)) * 0.045 + zig(x * 95.0, 445.0 + f32(i)) * 0.012;let w = 0.0042 * sq(1.0 - x / L) * (0.6 + 0.8 * r2.r);b = min(b, abs(el - y) - w + 0.075 * sq(sst(0.45, 1.0, x / L)));}' +
     'let ce = facet(q * vec2<f32>(15.0, 13.0) + vec2<f32>(zig(q.y * 20.0, 460.0), zig(q.x * 20.0, 461.0)) * 0.5);o.m = vec4<f32>(q.x - c, wl, b, ce.y);o.w = vec4<f32>(ce.z, 0.0, 0.0, 1.0);return o;}' +
     'fn riftUv(q: vec2<f32>) -> vec2<f32> {return vec2<f32>((q.x + 1.70) / 2.30, 1.0 - (clamp(q.y, -0.009, 1.149) + 0.01) / 1.16);}fn riftD(q: vec2<f32>) -> vec4<f32> {if (q.x > 0.60 || q.x < -1.7) {' +
     'return vec4<f32>(1.0, 1.0, 0.0, 1.0);}let el = q.y;let st = stormK();let br = 0.92 + 0.08 * sin(u.u_time * 0.5) + 0.10 * st * sin(u.u_time * 7.0) ;let m = textureSampleLevel(u_rift, u_linSamp, riftUv(q), 0.0);' +
@@ -5799,7 +5799,7 @@
     'let c = cloudParts(dir, L, vec3<f32>(1.08, 0.96, 0.80), vec3<f32>(0.46, 0.72, 0.92), 0.0, 0.20, u.u_time, 6.0, 1.0, 1.0);return vec4<f32>(min(c.rgb, vec3<f32>(60.0)), c.w);}' +
     '@fragment fn fs_sref(in: VsOut) -> @location(0) vec4<f32> {let dir = panoDir(vec2<f32>(in.v_uv.x, 1.0 - in.v_uv.y));envSet(dir);let b = max(dot(dir, BF), 0.0);let r = max(dot(dir, normalize(vec3<f32>(-0.52, 0.36, 0.78))), 0.0);' +
     'let n = nebC(dir);return vec4<f32>(n.rgb * 0.8 + horG(dir) + mix(cHot(), cCool(), 0.4) * (pow(b, 22.0) * 0.9 + pow(b, 5.0) * 0.10) + vec3<f32>(0.42, 0.66, 0.90) * (pow(r, 60.0) * 0.9 + pow(r, 9.0) * 0.12), 1.0);}' +
-    'fn airV(c: vec3<f32>, p: vec3<f32>, t: f32) -> vec3<f32> {let fg = 0.03;let k = 1.0 - exp(-t * (0.0016 + 0.012 * fg + 0.0016 * gBad) - max(t - 60.0, 0.0) * 0.0011);let d = normalize(p - eyeP());' +
+    'fn airV(c: vec3<f32>, p: vec3<f32>, t: f32) -> vec3<f32> {let fg = 0.03;let k = 1.0 - exp(-t * (0.0016 + 0.012 * fg + 0.0016 * gBad) - max(t - 60.0, 0.0) * 0.0011 - clamp(t - 34.0, 0.0, 90.0) * 0.0026);let d = normalize(p - eyeP());' +
     'return mix(c, horG(vec3<f32>(d.x, max(d.y, 0.01), d.z)) * 0.80 + gSkyAmb * 0.10, clamp(k, 0.0, 0.97));}const EY: vec3<f32> = vec3<f32>(0.0, 3.10, 0.4);fn zNear(x: f32) -> f32 {' +
     'return 4.1 + (nzL(vec2<f32>(x * 0.55, 3.0), 1.0).r - 0.5) * 3.2 + (nzL(vec2<f32>(x * 1.7, 9.0), 1.0).g - 0.5) * 1.1 + 3.4 * sst(5.5, 9.5, abs(x + 0.6)) - 2.5 * sst(12.5, 19.0, abs(x));}' +
     'fn stones(q: vec2<f32>, cs: f32, on: f32) -> vec2<f32> {let w = (nzL(q * 1.9 / cs + 3.0, 1.0).rg - 0.5) * 0.12;let g = q / cs + w;let n = floor(g);var o = vec2<f32>(-1.0, 0.0);for (var j: i32 = -1;j <= 1;j = j + 1) {' +
@@ -13655,7 +13655,7 @@
       for (i = 0; i < U.length; i++) {
         var stop = new AbortController(); var timer = setTimeout(function() { stop.abort(); }, 15000);
         try {
-          var r = await fetch(U.at(i) + name + '?v=' + this.VER, { signal: stop.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
+          var r = await fetch(U.at(i) + name + '?v=' + (name.indexOf('rift13') === 0 ? '9' : this.VER), { signal: stop.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
           var b = await r.arrayBuffer(); this.head(b); clearTimeout(timer); return { buf: b, from: 'GitHubのGLB' };
         } catch (e2) { why.push((i === 0 ? 'GitHub: ' : 'jsDelivr: ') + (e2 && e2.message ? e2.message : e2)); }
         clearTimeout(timer);
@@ -15857,7 +15857,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第84弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第85弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -19621,6 +19621,7 @@
       // 着水判定と魚に使う高さ。背景と同じ地形から作った 50cm 目の表 (x -24〜24 / z -2〜46)
       landH: function(x, z) {
         if (!this.hBuf) { var s = atob(C.HT); var b = new Uint8Array(s.length); var i = 0; for (i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); this.hBuf = b; }
+        if (C.posts) for (var k = 0; k < C.posts.length; k += 3) if (Math.hypot(x - C.posts.at(k), z - C.posts.at(k + 1)) < C.posts.at(k + 2)) return 0.5; // 海から生えた爪の根元 (x, z, 半径)
         if (x < -24.0 || x > 23.9 || z < -2.0 || z > 45.9) return C.outH; var u = (x + 24.0) * 2.0; var v = (z + 2.0) * 2.0; var a = Math.min(95, Math.floor(u)); var c = Math.min(95, Math.floor(v)); var f = u - a; var g = v - c; var o = c * 97 + a; var B = this.hBuf; return mixNum(mixNum(B[o], B[o + 1], f), mixNum(B[o + 97], B[o + 98], f), g) * 0.1 - 6.0;
       },
       depthAt: function(x, z) { return Math.max(0.0, -this.landH(x, z)); },
@@ -19820,7 +19821,7 @@
       '6enp6urs7u7u7u7u7u3s6ujm5ePi4eDg4ODg4OHh4uLj4+Pj5OXn6Ors7e7v8PHx8PDw8PDw8O/w8PDw8PDx8fHx8fLy8/Pz8/P09PX29/j4+fn6+fr59/Xz8e/t7Ovq6erq6uvs7e3u7u/u7u3t7Oro5+Xk4+Hh4eDg4ODh4uLi4+Tk4+Tl5ujp6+zt7u/v7+7u7u7u7+/v7+/v7+/v7+/w8fHx8fHy8vLy8/P09PX29vf4' +
       '+fn5+Pb18/Hw7+3s6+vr6+vr7O3t7u/v7u7t7ezr6efl5OPi4eDg4OHh4uLi4uPk5Q=='
   });
-  var riftGeo = sceneGeo({ spot: 13, label: 'rift', glb: 'rift13', eye: new Array(0.0, 3.10), PT: 0.08, uSize: 384, wide: true, near: new Array(4096, 4096, 2048), hill: 600, pad: 2.0, mirMs: new Array(16, 130), outH: -3.0,
+  var riftGeo = sceneGeo({ spot: 13, label: 'rift', glb: 'rift13', eye: new Array(0.0, 3.10), PT: 0.08, uSize: 384, wide: true, near: new Array(4096, 4096, 2048), hill: 600, posts: new Array(-21.5, 16.4, 0.6, 24.0, 16.1, 0.6, -30.7, 17.9, 1.4, 33.0, 15.4, 1.5, -45.0, 46.7, 5.4, 59.7, 36.4, 5.5, -77.1, 46.9, 5.7, 97.0, 28.6, 6.5), pad: 2.0, mirMs: new Array(16, 130), outH: -3.0,
     // 天気も季節も無い場所。昇るしずく9個の位置は、1点ごとではなく1コマに1回だけ計算して渡す
     fill: function(U, f) {
       var i = 0; U[9] = 1.0; U[12] = 0.2; U[13] = 0.0; U[14] = 0.0; U[15] = 0.0; U[16] = 0.0; U[18] = 1.0; U[17] = clampNum(U[17], -9.0, 9.0); U[3] = Math.min(0.9, U[3]); var ss = function(a, b, x) { var t = clampNum((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); };
@@ -19852,21 +19853,21 @@
       'JCAgHh4eHx4fIB0eIR8fHSMyQkZGSElHSE1RUkhHOSUhIiQiIB8eHR0gHR8fIyQkIh4eHyAeHh8fHyQgHx4fHx4eHh8eHx8gHx8fHx8gISIeHh4hHiEfIB4eHiAgHiAkJSQfHh8eHx8fIR0dHh8fHyAmM0VGR0xISU1MTk1ISEQlICIkJB8gHh0dHSAeISEhIh0fICIeHh4fHh4eHh8fHx0eHh8eHh8gHx4fHyAfISAeHh4f' +
       'Hx4fIB4eHh8fHR8eHyAgHR8fHx8gIB0eHR4eHh4fHys3RkZJR0ZIR0ZJSUk6JCAeIB8eHx4eHR8eHh8hISAhIiMlHx4fIB4eHh4fIB4fHh8fHh8gIR0eHh8gIB0gHh4fHx8gIB4eHh4fHh4hICAgHR4eHyAhIB0dHR4eHR4eHh8eMkJIUExISkE4QkZFNiIgIB8eHh8dHh0gHx8gISEeIyQlIx4fHyEeHx8fIB4fHx8cHSEg' +
       'ISAgHh8fHx0eHR4eHx4fHx4fHyEgHR4eHyAhHx4fHiAhHh0dHh4eHR0dHh4eHiY3OTg6NiwjICczNCciHx4eHh8gHh4hICAgISIfHiUkIyEeHx8eHh8fIB8eHx8gHR0eIB4eHx8gHB0dHh4fHR4fIR4fHiAgHR4fHh8gHR4eICAgHR0dHR0eHR0eHh8fHx4eLCklJiUgIB8eISQeHx4eHh8eHh8fHyAgISEfHR4fHx0dHR8e' +
-      'Hh8fHx8fHx8fIB4eHh4mJCAhHR0eHR8eHR4fHyAfHx8gHR4eHx8fHR4gICEgHh0dHR0dHR0fIB4eHh8eHyMgIiQjISAeHx8eHx8eHh8eHx8gICEiISEdISMhHxwgHR0fHR8fIB4eHh8fHR0fIB0eJyUgHh4eHh4eICAfHx4fHx8gHh8fISAfHB0eHyEgHR0dHR4eHh4gIB4eHiAfHx4iICEiIyMgHh8fHxwfHh8fHh8gICEj' +
-      'JCUeHSIjHx8cHh4eHR4eHx4fHh8fHh8eHx4fJCYkHh4eHh4dIiIfHx4eHyAgHh8gICEfHR4eHx4gHR8dHR4eHR4eHx8fHh8fHx4eISAfISMgHh4fIB0dIB8gHh8fICEiJSQkHx4eICAdHh4dHh4eHx8dIyMhIB8gHyAeICMkHx4eHh8gHSAhISIeIR8gHh8gIiEdHx4gHx8fHR0dIB4eHR4dHiEeHiAfHyAhHx8gHh0eHh0e' +
-      'Hx8cHR4gICAfICAhHyIlICAgHx4dHiAeHyEeHh8eHiQlIiIhISAdHh8fIB8fHx8eHh8hISEfHx8gHR4gICEdHh4fHx8gHR0eHh4eHR0eHh8fHR0eHx4dHyAhHR0eHx4fHh4fHR0eICEfHyAgHx0dIB8fHx4eHh8eHR0eHh8fIB8jJCMhIiEdHh4fHh4eHh8fIB4fISMgHh8fHx4fICEdHh4fHyAdHR4dHh4eHR0dHiAeHh4e' +
+      'Hh8fHx8fHx8fIB4eHh4mJCAhHR0eHR8eHR4fHyAfHx8gHR4eHx8fHR4gICEgHh0dHR0dHR0fIB4eHh8eHyMgIiQjISAeHx8eHx8eHh8eHx8gICEiISEdISMhHxwgHR0fHR8fIB4eHh8fHR0fIB0eJyUgHh4eHh4eICAfHx4fHx8gHh9BISAfHB0eHyEgHR0dHR4eHh4gIB4eHiAfHx4iICEiIyMgHh8fHxwfHh8fHh8gICEj' +
+      'JCUeHSIjHx8cHh4eHR4eHx4fHh8fHh8eHx4fJCYkHh4eHh4dIiIfHx4eHyAgHkFBQUEfHR4eHx4gHR8dHR4eHR4eHx8fHh8fHx4eISAfISMgHh4fIB0dIB8gHh8fICEiJSQkHx4eICAdHh4dHh4eHx8dIyMhIB8gHyAeICMkHx4eHh8gHSAhISIeIR8gHkFBQUFBQR4gHx8fHR0dIB4eHR4dHiEeHiAfHyAhHx8gHh0eHh0e' +
+      'Hx8cHR4gICAfICAhHyIlICAgHx4dHiAeHyEeHh8eHiQlIiIhISAdHh8fIB8fHx8eHh8hISEfHx8gHUFBQUFBQR4fHx8gHR0eHh4eHR0eHh8fHR0eHx4dHyAhHR0eHx4fHh4fHR0eICEfHyAgHx0dIB8fHx4eHh8eHR0eHh8fIB8jJCMhIiEdHh4fHh4eHh8fIB4fISMgHh8fHx4fQUFBQR4fHyAdHR4dHh4eHR0dHiAeHh4e' +
       'Hh0eHh4gHx4gHhwfHx0eHx0eHiAeHyAhIR0eHh8eHx8eHx0fHh4eHh8fHx8gISMjICEhHh8fHx8gHx8dHh4fHx4gHyAgHh4fICAeHh4fICAeHh0eHh4dHh8eHh4fHh4eHyAfIB8fHh8gIB4gHR0gHx8dHh4fHx8gIB8dHh8fIR8fHyAfHB4eHh8gHx8hIR8hHyAdHR4gIB4eISMgHiAfHx4eIiEgIB4gICEdHh8fIB8dHh8e' +
       'Hx4eHR8gHh4fHx8fHx0gHyAfHiEhIR4eHh0eIB0fISQiIB8gICEdHR4fHh4eHx8eHh4eHh4fHx8fIR8hIh8fHyAhIB4eICAhIiAfIB0fISYkIR4fHyAeHh8fIB4eHiEfIB4eHh8eHiAfHx8fICAeIB8hHR8jIyAeHh8gHh0dICIkIiEgICEhICAfHh0eHyEgHh8fIB8eHx8gICAfIiQhHR4fIB4eHyAdHyEfICAfHyQlIyAm' +
       'JB8eHyEhIB4eHh4eHx4eHx8fHSAeHyEfHR4fHh8fHh8eISEgHh4fHx0dHiEjIyEgHh8gHx8eHx0eHh8eHh8fHx4eHx8fICAeHiIgHh4fIB8eHyAfHh4fIB8fHh8iIh4gJSQhHyAhISAfHh4fHx4fHh8fHh4fHh4gHB0gIB8fHh4fHiEfHh4fHx8dICAiIyEgHx8gHh8fIB4eHh8eHh8fHx4eHh8fICAeHx4fHh4fISAeHx8g' +
-      'HR4eIB4eHR8eHx0eISMiHyAhIR4gIiMhHx0gHx8fHh4eHx4eHx0eHh8eHR4fHyAdHR4gIB8dIyIgHh0fHh8iIiIgHyEdIB8gHx8gHR0dHh8gICAeICAhHR4fHyAeHx8fHR4fHx8eHiEgHx0eHx8gHyAgIiAeISMjIR4eIB4fHh4eHh4eHR0dHh8eHR4eHx8eHR0eHx8cISQkIx0eHh8hIiMiHyAdHR4hHh8gIB0eHh4fHx8e' +
-      'HiAfHyAiHyAgIR4fHR0eIB4fIB8gHx0eHiAfHh8gICEeHyEjIh4eHh8eIB4eHh4fHR0eHh4eHR0eHx8dHR0dHR0dHSMlJCEeHh8gHiIjIR8hHh4dHx4hIR0gHh4fHx8eHR8gHx4hIx8gIB8fHB4eHx4fHx8gIB0eHyAfHSAfICEdHh8eHx4gICEeHx8eHiEhHR8eHh4fHR0eHx8eHx0gHR0dHR4hJCIfIB8fHh4eIyEfHR0e' +
-      'Hh4fICMhIB8eIiAdHh4fHiAgHyAkJCMjHx4eHx8eHyAgIR0eHx8gIB4fICEeHh8eHx4eIB8fHh8dHh8fHx0dHh4eHR0eHh8eHx4dIB8eHR4eHyMgICAhHiAeIB8gHR0dHR4eHyQkIiEgHyQhHh0eHh8gICEgIiQkJB0dHx8fICAgIB8eHiAhIB4fICEhHh4hHiAeHh4fHh8dHR0fHx4hHh0fHR0eHx4hICAeICAeIB0eHh8g' +
-      'ICEhHSAgHyAgHh0eHh4fHx8iIiQjISAiIR0gHx8dHh4hIB8iIh8gHyAeHyEgHx8fICEgIR4fHyEgHh4fHyAgHx4fHh8gHh4gHx8eHh8eHh4dHh4fHh8gHx8fHR4eHh4fICEgHiEgICAeICAfHh8eHh8fICEjIyEfHyAeHh8eHR0fICAeHx8fICAdHh4gHR4fHyEhISIhICAiHh0eIB8eIB8fHx8dHh4eHh4cHh4fHh4eHx4d' +
-      'HR4fHx8eHh4eHh8fICEfHR8fIB8eIyMgHyAeHh8hHx4gISIfHh4eHx8eHR4eHh8hIB8eHx8hHx4fHR4iIR8gIR4iIh8gIB8fHh4dHiEgHyEeHx8eHh4gHh4fIB4eHyAdHR0eIB8dHx0gIB4fICAfHiAgHyIfISQjIR8iIB8gICAfHx8hIR8eISEfIB8fHh4fHx8eHx8gHx8fICAjJyYgIB4fIiQiIB8dIB8eHh4eHx4eHx4f' +
-      'IB4eHh8fHx4fHh8eHh4dHh8dHiAfISEfHyAhHx4fICEhICEkIyEfISIhIB4eHh8gIR4fHyAfHB8fIB4eHx8eHiAgHx4fIR8hJSUkHh8eHh8hIR4fHyAdHh4eHx0eHh8fHx8fHh8eIB4eIB8fHR4eHh4dHR4gHyAfICAgHR4fHx8hIiAhIyMhHh4iIh8eHx8gIB4fHyAgHyAdHR4dHh8eHx8fHh8gIR0eICMiIB8eHx8gIB0e' +
-      'HyAgHyAgHh0eHh4eHx8fHh8gHx4fICAeICAeHh4eHx8gHh0eHyAiHh4eHyAgHyMgICMiIB8hIR4eHx8gHR8fIB8gIB4eHx4eHx8eHh8gIB4fIyQhHx8gHh4fHx8fHx4eHh8fIiMkJB4eHh4fHh8eHR0fHyAfHx8eHx8gHh4eHR4eHh4eHh8gIB8eHx8eHx8eHh8fHiAkJCMeHx8gHR0fHh4dIyMfHx4fHx8gHyAhHx8gIiUj' +
-      'IR8gHR4fISAgHR4eHx4fHiMiIiIdHx4eHx8dIB4eHx8fICEfHiAgIR4eHR4eHR4dHh8gIB0eHx8hIB4gHyAfIB8fJCQiHx8gHh4eHh4gHyQkHyAiIR8gHh8gHx8fICEiIyEhHh4fICAgHiAgHx4fHh4hISEdHh0eHx4eHiIeHx4eHx8gHh4gHyAdICAeHh4dHh4fIB4eHiAeHh8fHh8fHx8gICEfHx8fIB0eHx4eHx8iIR4g' +
-      'ICAgHh4gISAeHiEeHyEhIR4eHyAhHR0fHx8fHh4eHiAdHh4eHR8eHx4eHx0eHyEhHh0fHh4hHh8hHh0eHh4fICAeHx8fHx4fIB8eHyAfICAgHx8gHh8eHx4fHh8gHh4fHyEeIB4eIB8eHx8eHiIiIh8gHx8gHh0eHh8fHh4eIiAeHR4eHh4eIiEhHx0gHx8fHh0dHx8eHh8gHx8eHh8fICAdHx8gIB8hICAeHx8gISEgIR8g' +
+      'HR4eIB4eHR8eHx0eISMiHyAhIR4gIiMhHx0gHx8fHh4eHx4eHx0eHh8eHR4fHyAdHR4gIB8dIyIgHh0fHh8iIiIgHyEdIB8gHx8gHR0dHh8gICAeICAhHR4fHyAeHx8fHR4fHx8eHiEgHx0eHx8gHyAgIiAeISMjIR4eIB4fHh4eHh4eHR0dHh8eHR4eHx8eHR0eHx8cISQkIx0eQUFBIiMiHyAdHR4hHh8gIB0eHh4fHx8e' +
+      'HiAfHyAiHyAgIR4fHR0eIB4fIB8gHx0eHiAfHh8gICEeHyEjIh4eHh8eIB4eHh4fHR0eHh4eHR0eHx8dHR0dHR0dHSMlJCEeHkFBQUEjIR8hHh4dHx4hIR0gHh4fHx8eHR8gHx4hIx8gIB8fHB4eHx4fHx8gIB0eHyAfHSAfICEdHh8eHx4gICEeHx8eHiEhHR8eHh4fHR0eHx8eHx0gHR0dHR4hJCIfIEFBQUFBQUFBHR0e' +
+      'Hh4fICMhIB8eIiAdHh4fHiAgHyAkJCMjHx4eHx8eHyAgIR0eHx8gIB4fICEeHh8eHx4eIB8fHh8dHh8fHx0dHh4eHR0eHh8eHx4dIB8eHR4eHyMgICBBQUFBQUFBQUEdHR4eHyQkIiEgHyQhHh0eHh8gICEgIiQkJB0dHx8fICAgIB8eHiAhIB4fICEhHh4hHiAeHh4fHh8dHR0fHx4hHh0fHR0eHx4hICAeICAeIB0eHh8g' +
+      'ICEhQUFBQUFBQUEeHh4fHx8iIiQjISAiIR0gHx8dHh4hIB8iIh8gHyAeHyEgHx8fICEgIR4fHyEgHh4fHyAgHx4fHh8gHh4gHx8eHh8eHh4dHh4fHh8gHx8fHR4eHh4fICEgHiEgIEFBQUFBHh8eHh8fICEjIyEfHyAeHh8eHR0fICAeHx8fICAdHh4gHR4fHyEhISIhICAiHh0eIB8eIB8fHx8dHh4eHh4cHh4fHh4eHx4d' +
+      'HR4fHx8eHh4eHh8fICEfHR8fIB9BQUFBHyAeHh8hHx4gISIfHh4eHx8eHR4eHh8hIB8eHx8hHx4fHR4iIR8gIR4iIh8gIB8fHh4dHiEgHyEeHx8eHh4gHh4fIB4eHyAdHR0eIB8dHx0gIB4fICAfHiAgHyIfIUFBIR8iIB8gICBBQR8hIR8eISEfIB8fHh4fHx8eHx8gHx8fICAjJyYgIB4fIiQiIB8dIB8eHh4eHx4eHx4f' +
+      'IB4eHh8fHx4fHh8eHh4dHh8dHiAfISEfHyAhHx4fICEhICEkIyEfISIhIB5BQUFBIR4fHyAfHB8fIB4eHx8eHiAgHx4fIR8hJSUkHh8eHh8hIR4fHyAdHh4eHx0eHh8fHx8fHh8eIB4eIB8fHR4eHh4dHR4gHyAfICAgHR4fHx8hIiAhIyMhHh4iIh9BQUFBQUEfHyAgHyAdHR4dHh8eHx8fHh8gIR0eICMiIB8eHx8gIB0e' +
+      'HyAgHyAgHh0eHh4eHx8fHh8gHx4fICAeICAeHh4eHx8gHh0eHyAiHh4eHyAgHyMgICMiIB8hIR4eQUFBQUFBQUEgIB4eHx4eHx8eHh8gIB4fIyQhHx8gHh4fHx8fHx4eHh8fIiMkJB4eHh4fHh8eHR0fHyAfHx8eHx8gHh4eHR4eHh4eHh8gIB8eHx8eHx8eHh8fHiAkJCMeH0FBQUEfQUFBQSMfHx4fHx8gHyAhHx8gIiUj' +
+      'IR8gHR4fISAgHR4eHx4fHiMiIiIdHx4eHx8dIB4eHx8fICEfHiAgIR4eHR4eHR4dHh8gIB0eHx8hIB4gHyAfIB8fJCQiHx8gQUFBQUFBQSQkHyAiIR8gHh8gHx8fICEiIyEhHh4fICAgHiAgHx4fHh4hISEdHh0eHx4eHiIeHx4eHx8gHh4gHyAdICAeHh4dHh4fIB4eHiAeHh8fHh8fHx8gICEfHx8fIB0eH0FBQR8iIR4g' +
+      'ICAgHh4gISAeHiEeHyEhIR4eHyAhHR0fHx8fHh4eHiAdHh4eHR8eHx4eHx0eHyEhHh0fHh4hHh8hHh0eHh4fICAeHx8fHx4fIB8eHyAfICAgHx8gHh8eHx4fQUEgHh4fHyEeIB4eIB8eHx8eHiIiIh8gHx8gHh0eHh8fHh4eIiAeHR4eHh4eIiEhHx0gHx8fHh0dHx8eHh8gHx8eHh8fICAdHx8gIB8hICAeHx8gISEgIR8g' +
       'HyAgHh0fJCQhHh4fICIiICMiISEgHyAdHiElJCIhHh8fHh0eHh8fHR4fIiQhHh4fHh4eHiEiIx0dHh0gHR0eHx4eHh8eHh8hHx8fICAdHh8fHx8eHyAdHh8fHyMjIB8gIB0dHh0dHiIkIh4fICEiIR8mJSAiHx8gIB4iJyUkIx8fHR0eHh4eHh4eHyQkIyEgHx4eHx8gISEeHh4fHh4eHh8eHh4eHh8gICAfICAgHR4fIB4f' +
       'HyAeHh8fICAfISAgIR0eHh4gHR4dHx8fHyIfHyEgJSQeIB8dHR8gISYlJCMhHR4gHh0eHh0eHyIhIiIjJSQhHx8fIB4gIyAeHx4dHx4eHx8eHx8gICIgISAeHR4fHh4eHyAeHh4fICAeHiAgIB8fHyAgHh4eHR4gHiAhIR8gICMhHh8dHh4fIB8fIyEhHx4dIB4eHR4fHiIkJSQfIiQjIh8gIB0hIyMhIiIfHh4fHh8fHx8f' +
       'ICAiIR0dHh4eHx8fHx8eHR4fHyAhICEjIB0fHh4dIB0eHR4fHyAeHh4fHx8dHx8fHh8gISAiISAhHh0fHR0eIB0dICAiJCQiISEhIR8fHx0eHyMhIyEgHx8eIB8fHx4fHyEhHR4fHh0eHx4gHx8fHiAfHyAeHx4iIx4eHh8eHyEfHh4eHR8eHyAgHx8fHh4fHR4fISAhIyEgHx4hHR4eHyAgIB8fHyMjISAeHh8gHR4eHiAi' +
@@ -20240,7 +20241,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第84弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第85弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -20364,7 +20365,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v84',
+    KEY: 'nogaminFishingGpuBoot_v85',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
