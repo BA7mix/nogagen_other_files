@@ -6086,10 +6086,10 @@
     'let g = textureLoad(t_dist, vec2<i32>(clamp(i.pos.xy / vec2<f32>(e.sun.w, e.amb.w) * sz, vec2<f32>(0.0), sz - 1.0)), 0).r;if (g > 0.0 && g < d - 0.13) {discard;}' +
     'let v = -i.w / max(d, 0.01);var n = normalize(i.n + vec3<f32>(0.0, 1e-5, 0.0));if (dot(n, v) < 0.0) {n = -n;}let l = max(dot(n, e.dir.xyz), 0.0);let sp = pow(max(dot(n, normalize(e.dir.xyz + v)), 0.0), 24.0);' +
     'let a = vec3<f32>(sin(u.u_camAim.x), u.u_camAim.y - 0.08, cos(u.u_camAim.x));let c = smoothstep(0.86, 0.99, dot(-v, normalize(a)));' +
-    'let tn = (i.c - 2.0) * 2.5;let q = mix(mix(vec3<f32>(0.066, 0.068, 0.070), vec3<f32>(0.096, 0.081, 0.062), clamp(tn * 2.0, 0.0, 1.0)), vec3<f32>(0.175, 0.150, 0.112), clamp(tn * 2.0 - 1.0, 0.0, 1.0)) * select(vec3<f32>(1.0), vec3<f32>(1.25, 1.18, 1.05), u.u_timeMode > 2.5) * (e.sun.rgb * l + e.amb.rgb * (0.65 + 0.35 * n.y) + vec3<f32>(1.08, 1.0, 0.9) * e.hl.x * c * max(dot(n, v), 0.0) * 1.6 / (1.0 + 0.02 * d * d)) + e.sun.rgb * sp * 0.045;return vec4<f32>(q, 1.0);}';
+    'let tn = (i.c - 2.0) * 2.5;let q = mix(mix(vec3<f32>(0.074, 0.072, 0.066), vec3<f32>(0.112, 0.088, 0.056), clamp(tn * 2.0, 0.0, 1.0)), vec3<f32>(0.215, 0.170, 0.100), clamp(tn * 2.0 - 1.0, 0.0, 1.0)) * select(vec3<f32>(1.0), vec3<f32>(1.25, 1.18, 1.05), u.u_timeMode > 2.5) * (e.sun.rgb * l + e.amb.rgb * (0.65 + 0.35 * n.y) + vec3<f32>(1.08, 1.0, 0.9) * e.hl.x * c * max(dot(n, v), 0.0) * 1.6 / (1.0 + 0.02 * d * d)) + e.sun.rgb * sp * 0.045;return vec4<f32>(q, 1.0);}';
   var slaterFx = {
     dev: null, pipe: null, vb: null, ub: null, bgl: null, bind: null, bindView: null, buf: null, failed: false, hosts: null, mesh: null, L: new Float32Array(16),
-    NUM: function() { return gpu.isAndroid ? 11 : 18; },
+    NUM: function() { return gpu.isAndroid ? 24 : 44; },
     // SPOT 4: 群れの居場所のまわりだけの細かい高さ (8cmおき、1cm刻み)。[中心x, 中心z, 一番低い所]
     P4: new Array(new Array(-0.8, 2.8, -0.2), new Array(1.7, 2.7, -0.2), new Array(-2.6, 4.3, -0.2), new Array(3.2, 3.1, -0.2), new Array(-4.6, 4.4, -0.2), new Array(-5.4, 2.9, 0.803)),
     H4: '0M/GwLy0ubq2s7W4u7mqqq6xr7K2urSkp7/Cy8W/ubWtsbawr7K2urCjqKywrrG0trOfsb3Btq+wr6qqqqanrLC1t6GhpamurLCxsrCasbzArK+wr6Wqq6yppquxs66qo6uqqq6vr62VnbG8ra+wr6WnrK6xqKqusLKuqKqmqa2tq5uSla+zrrCwrKGnq6+wrqeqr7CooaClrayqlouXrrOxsLCupJqjsrKsrq' +
@@ -6153,7 +6153,7 @@
       return this.hosts[sk] = h;
     },
     start: function() {
-      var dev = this.dev = gpu.device; var self = this; this.pipe = null; this.failed = false; this.bind = null; this.bindView = null; var B = GPUBufferUsage; var G = GPUShaderStage; if (!this.mesh) this.mesh = isoGeo.slater(); this.buf = new Float32Array(this.mesh.length * 18);
+      var dev = this.dev = gpu.device; var self = this; this.pipe = null; this.failed = false; this.bind = null; this.bindView = null; var B = GPUBufferUsage; var G = GPUShaderStage; if (!this.mesh) this.mesh = isoGeo.slater(); this.buf = new Float32Array(this.mesh.length * 44);
       this.vb = dev.createBuffer({ label: 'slaterV', size: this.buf.byteLength, usage: B.VERTEX | B.COPY_DST }); this.ub = dev.createBuffer({ label: 'slaterU', size: 64, usage: B.UNIFORM | B.COPY_DST });
       this.bgl = dev.createBindGroupLayout({ entries: new Array({ binding: 0, visibility: G.VERTEX | G.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: G.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 2, visibility: G.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }) }); var m = dev.createShaderModule({ label: 'slater', code: SLATER_WGSL_SRC });
       dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: new Array(this.bgl) }), vertex: { module: m, entryPoint: 'vs_sl', buffers: new Array({ arrayStride: 28, attributes: new Array({ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32' }) }) }, fragment: { module: m, entryPoint: 'fs_sl', targets: new Array({ format: 'rgba16float', writeMask: 7 }) }, primitive: { topology: 'triangle-list', cullMode: 'none' } }) // 透明度には距離が入っているので書かない
@@ -6178,7 +6178,7 @@
     'o.pos = vec4<f32>(vx / (f * u.u_res.x / max(u.u_res.y, 1.0)), (r.y - u.u_camAim.y * vz) / f, (vz - 0.1) * 1.0005, vz);o.n = n;o.c = c;o.d = length(r);return o;}' +
     '@fragment fn fs_iso(i: RO, @builtin(front_facing) ff: bool) -> @location(0) vec4<f32> {let sz = vec2<f32>(textureDimensions(t_dist));' +
     'let g = textureLoad(t_dist, vec2<i32>(clamp(i.pos.xy / e.op.zw * sz, vec2<f32>(0.0), sz - 1.0)), 0).r;let fu = i.c > 1.5 && i.c < 2.5;let tn = (i.c - 2.0) * 2.5;if (g > 0.0 && g < i.d - select(0.0, 0.16, fu)) {discard;}let shark = i.c > 2.5;' +
-    'let alb = select(select(select(vec3<f32>(0.807, 0.838, 0.855), vec3<f32>(0.069, 0.084, 0.102), i.c > 0.5), vec3<f32>(0.0176, 0.0395, 0.0685), shark), mix(mix(vec3<f32>(0.066, 0.068, 0.070), vec3<f32>(0.096, 0.081, 0.062), clamp(tn * 2.0, 0.0, 1.0)), vec3<f32>(0.175, 0.150, 0.112), clamp(tn * 2.0 - 1.0, 0.0, 1.0)) * select(vec3<f32>(1.0), vec3<f32>(1.25, 1.18, 1.05), u.u_timeMode > 2.5), fu);let a = select(select(e.op.x, e.op.y, shark), 1.0, fu);' +
+    'let alb = select(select(select(vec3<f32>(0.807, 0.838, 0.855), vec3<f32>(0.069, 0.084, 0.102), i.c > 0.5), vec3<f32>(0.0176, 0.0395, 0.0685), shark), mix(mix(vec3<f32>(0.074, 0.072, 0.066), vec3<f32>(0.112, 0.088, 0.056), clamp(tn * 2.0, 0.0, 1.0)), vec3<f32>(0.215, 0.170, 0.100), clamp(tn * 2.0 - 1.0, 0.0, 1.0)) * select(vec3<f32>(1.0), vec3<f32>(1.25, 1.18, 1.05), u.u_timeMode > 2.5), fu);let a = select(select(e.op.x, e.op.y, shark), 1.0, fu);' +
     'let n = normalize(select(-i.n, i.n, ff) + vec3<f32>(0.0, 1e-5, 0.0));let c = alb * (e.sun.rgb * max(dot(n, vec3<f32>(e.sun.w, e.sky.w, e.gnd.w)), 0.0) + mix(e.gnd.rgb, e.sky.rgb, 0.5 + 0.5 * n.y)) * 0.3183099;' +
     'return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)) * a, a);}';
 
@@ -14720,7 +14720,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第76弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第77弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -18069,7 +18069,7 @@
         self.bind0 = dev.createBindGroup({ layout: M, entries: new Array({ binding: 0, resource: { buffer: gpu.uniformBuf } }, { binding: 1, resource: nT.createView() }, { binding: 2, resource: ns }, { binding: 3, resource: gpu.bakeTex.createView() }, { binding: 4, resource: gpu.linSamp }, { binding: 5, resource: gpu.tetraTex.createView() }) });
         self.V = { land: T('isoLand', lite ? 1024 : 2048, lite ? 1536 : 3072, 'rg16float').createView(), cloud: T('isoCloud', self.CW, self.CH, hf).createView(), ref: T('isoRef', lite ? 512 : 768, lite ? 192 : 256, hf).createView() }; draw(self.V.land, P.at(0), 6, self.bind0);
         self.bindL = dev.createBindGroup({ layout: self.bglL, entries: new Array({ binding: 0, resource: self.V.land }) }); self.bindS = dev.createBindGroup({ layout: self.bglS, entries: new Array({ binding: 0, resource: self.V.land }, { binding: 1, resource: self.V.cloud }, { binding: 2, resource: self.V.ref }) });
-        if (!self.mesh) self.mesh = self.shapes(); var m = self.mesh; var len = (m.body.length + m.wing.reduce(function(a, w) { return a + w.a.length + w.b.length; }, 0)) * 3 + m.shark.length + m.tail.length; if (!self.funaMesh) self.funaMesh = self.slater(); len += self.funaMesh.length * (gpu.isAndroid ? 12 : 20); self.buf = new Float32Array(len);
+        if (!self.mesh) self.mesh = self.shapes(); var m = self.mesh; var len = (m.body.length + m.wing.reduce(function(a, w) { return a + w.a.length + w.b.length; }, 0)) * 3 + m.shark.length + m.tail.length; if (!self.funaMesh) self.funaMesh = self.slater(); len += self.funaMesh.length * (gpu.isAndroid ? 24 : 42); self.buf = new Float32Array(len);
         self.vb = dev.createBuffer({ label: 'isoBird', size: self.buf.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); self.ub = dev.createBuffer({ label: 'isoU', size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); self.still.push(self.vb, self.ub);
         if (self.pan) { self.ubP = new Array(0, 1, 2).map(function(k) { var b = dev.createBuffer({ label: 'isoPan' + k, size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); self.still.push(b); return b; }); self.ubF = self.ubP.map(function(b) { return dev.createBindGroup({ layout: self.bglP, entries: new Array({ binding: 0, resource: { buffer: b } }) }); }); }
         dev.queue.submit(new Array(enc.finish())); self.pipes = P; self.refAt = 0; self.strip = 0; self.skyKey = ''; self.envKey = ''; self.ready = true; self.busy = null; gpu.stage = 'SPOT 1 準備ずみ';
@@ -18129,51 +18129,51 @@
 
     // フナムシの居場所: 画面から見えて、ふだんの波をかぶらない岩 (横の位置, 奥)。終わりの5つは足元の岩
     ROCKS: new Array(new Array(7, 23.8), new Array(7, 24.4), new Array(7.3, 25.6), new Array(7.6, 26.2), new Array(6.7, 25.9), new Array(5.8, 25.9), new Array(7.3, 26.8), new Array(9.1, 25), new Array(8.2, 26.2), new Array(5.8, 26.5), new Array(6.7, 26.5), new Array(7.3, 27.4), new Array(6.7, 27.1), new Array(9.7, 25.3), new Array(7.9, 27.4), new Array(6.1, 27.1), new Array(9.4, 25.9), new Array(8.5, 27.1), new Array(6.7, 27.7), new Array(7.3, 28.3), new Array(10, 25.9), new Array(9.7, 26.5), new Array(10.6, 25.9), new Array(10.3, 26.5), new Array(7.3, 29.2), new Array(7, 29.8), new Array(-2.0, 20.2), new Array(-1.2, 20.6), new Array(0.4, 20.7), new Array(1.0, 20.5), new Array(-0.4, 20.9)),
-    // フナムシの形 (体の長さ1、頭が前)。幅の広い小判形で、節の板が並ぶワラジムシの仲間の姿にする。触角と尾は、害虫に見えないよう実物より短め。頂点は 位置3・向き3・動く所の番号 (1-14 足先 / 21-24 触角)
+    // フナムシの形 (体の長さ1、頭が前)。触角は後ろへ曲げると尾の先に届く長さ、尾の棒は体の2/3で先が二又。背中は節の板が並ぶ。頂点は 位置3・向き3・動く所の番号 (1-14 足先 / 21-24 触角)
     slater: function() {
-      var o = new Array(); var i = 0; var j = 0; var P = function(u, v, id) { var w = 0.245 * Math.pow(Math.max(0.0, 1.0 - u * u), 0.40) * (1.0 + 0.16 * u); var a = v * Math.PI * 0.5; var n = new Array(Math.sin(a), Math.cos(a) * 1.4 + 0.1, u * 0.35); var l = Math.hypot(n.at(0), n.at(1), n.at(2)); o.push(Math.sin(a) * w, 0.05 + Math.cos(a) * w * 0.58, u * 0.5, n.at(0) / l, n.at(1) / l, n.at(2) / l, id); };
+      var o = new Array(); var i = 0; var j = 0; var P = function(u, v, id) { var w = 0.215 * Math.pow(Math.max(0.0, 1.0 - u * u), 0.40) * (1.0 + 0.16 * u); var a = v * Math.PI * 0.5; var n = new Array(Math.sin(a), Math.cos(a) * 1.4 + 0.1, u * 0.35); var l = Math.hypot(n.at(0), n.at(1), n.at(2)); o.push(Math.sin(a) * w, 0.05 + Math.cos(a) * w * 0.58, u * 0.5, n.at(0) / l, n.at(1) / l, n.at(2) / l, id); };
       // 8枚の節の板。後ろの縁は淡い筋、左右の縁は褐色 (id -1 板 / -2 淡い縁 / -3 左右の縁)
       for (i = 0; i < 8; i++) for (j = 0; j < 4; j++) { var u0 = 1.0 - i / 4; var um = u0 - 0.185; var u1 = u0 - 0.25; var v0 = j < 1 ? -1.0 : j < 2 ? -0.62 : j < 3 ? 0.0 : 0.62; var v1 = j < 1 ? -0.62 : j < 2 ? 0.0 : j < 3 ? 0.62 : 1.0; new Array(new Array(u0, um, j === 0 || j === 3 ? -3 : -1), new Array(um, u1, -2)).forEach(function(b) { P(b.at(0), v0, b.at(2)); P(b.at(1), v0, b.at(2)); P(b.at(1), v1, b.at(2)); P(b.at(0), v0, b.at(2)); P(b.at(1), v1, b.at(2)); P(b.at(0), v1, b.at(2)); }); }
       var thin = function(a, b, w, f0, f1) { o.push(a.at(0) - w, a.at(1), a.at(2) - w, 0, 1, 0, f0, a.at(0) + w, a.at(1), a.at(2) + w, 0, 1, 0, f0, b.at(0), b.at(1), b.at(2), 0, 1, 0, f1); };
       new Array(-1, 1).forEach(function(s) {
-        var q = s > 0 ? 1 : 0; var el = new Array(s * 0.20, 0.13, 0.66); thin(new Array(s * 0.06, 0.09, 0.45), el, 0.015, 0, 21 + q); thin(el, new Array(s * 0.42, 0.08, 0.92), 0.010, 21 + q, 23 + q);
-        var fk = new Array(s * 0.08, 0.05, -0.58); thin(new Array(s * 0.06, 0.06, -0.45), fk, 0.022, 0, 0); thin(fk, new Array(s * 0.11, 0.04, -0.80), 0.012, 0, 0); thin(fk, new Array(s * 0.17, 0.04, -0.78), 0.012, 0, 0);
+        var q = s > 0 ? 1 : 0; var el = new Array(s * 0.24, 0.17, 0.80); thin(new Array(s * 0.06, 0.09, 0.45), el, 0.022, 0, 21 + q); thin(el, new Array(s * 0.62, 0.10, 1.36), 0.014, 21 + q, 23 + q);
+        var fk = new Array(s * 0.10, 0.05, -0.62); thin(new Array(s * 0.06, 0.06, -0.45), fk, 0.022, 0, 0); thin(fk, new Array(s * 0.13, 0.04, -1.12), 0.014, 0, 0); thin(fk, new Array(s * 0.25, 0.04, -1.08), 0.014, 0, 0);
         for (i = 0; i < 7; i++) thin(new Array(s * 0.15, 0.07, 0.30 - i * 0.105), new Array(s * (0.34 + 0.01 * i), 0.0, 0.40 - i * 0.150), 0.018, 0, 1 + i * 2 + q);
       });
       return new Float32Array(o);
     },
     // 群れの動き。調べた生態に合わせる:
     //   仲間に寄って集まり、群れで岩の上を移動しながら餌を探す / 休む時と逃げる時は海と陸を結ぶ向き / 驚くと岩のすき間へ逃げこみ、しばらくして出てくる
-    //   歩きは1秒に体長の1〜2倍、走りは5〜6倍 (実物は約2.6倍と約8.5倍。急に走ると害虫に見えるので、おだやかにした)。遅い時は左右の足を交互に、速い時はそろえて動かし、波は尾から頭へ伝わる
+    //   歩きは1秒に体長の約2.6倍・走りは約8.5倍。遅い時は左右の足を交互に、速い時はそろえて動かし、波は尾から頭へ伝わる
     //   春=大人が中心 / 夏=春生まれの子が多い / 秋=育ち盛り / 冬=すき間で越冬し、ほとんど出ない。昼の盛りは減り、朝夕と夜に増える
     slaters: function(env, A, o) {
       var self = this; var t = env.timeSec; var F = this.funa; var i = 0; var R = this.ROCKS; var rnd = Math.random; var K = this.hook || null; var amp = Math.max(0.0, Number(env.waveAmp) || 0.0); var low = K ? K.low + amp * K.rise : 0.95 + amp * 0.9; // low = 波をかぶらない高さ
       var se = Math.round(Number(env.season) || 0) % 4; var night = env.timeMode > 2.5; var noon = env.timeMode < 0.5; var M = this.funaMesh;
       if (!F || F.se !== se) {
-        F = this.funa = { last: t, se: se, scare: t + 30.0, away: 0.0, list: new Array(), herd: new Array(0, 1, 2).map(function(g) { return { at: null, next: t + 6.0 + g * 5.0 }; }) }; var num = K ? K.num() : gpu.isAndroid ? 12 : 20; var foot = R.length - 5;
+        F = this.funa = { last: t, se: se, scare: t + 9.0, away: 0.0, list: new Array(), herd: new Array(0, 1, 2).map(function(g) { return { at: null, next: t + 6.0 + g * 5.0 }; }) }; var big = Math.floor(rnd() * (K ? 3 : 2)); var num = K ? K.num() : gpu.isAndroid ? 24 : 42; var foot = R.length - 5;
         var grp = new Array(0, 1, 2).map(function(g) { return R.map(function(p, n) { return n; }).filter(function(n) { return K ? R.at(n).at(2) === g : g === 2 ? n >= foot : n < foot && n % 2 === g; }); });
         var cm = function() { var q = rnd(); var u = rnd(); if (se === 0) return q < 0.12 ? 0.8 + u * 0.4 : q < 0.90 ? 3.4 + u * 1.1 : 4.5 + u * 0.6; if (se === 1) return q < 0.62 ? 1.0 + u * 1.3 : 3.8 + u * 1.3; if (se === 2) return q < 0.85 ? 2.2 + u * 1.6 : 3.8 + u * 0.7; return 3.0 + u * 1.0; };
         for (i = 0; i < num; i++) {
-          var g = K ? i % 3 : i % 6 === 5 ? 2 : i % 2; var pool = grp.at(g).length ? grp.at(g) : grp.at(0); if (F.herd.at(g).at === null) F.herd.at(g).at = R.at(pool.at(Math.floor(rnd() * pool.length))); var c = F.herd.at(g).at; var near = pool.filter(function(n) { return Math.hypot(R.at(n).at(0) - c.at(0), R.at(n).at(1) - c.at(1)) < 0.9; }); var h = R.at(near.at(Math.floor(rnd() * near.length))); var L = cm();
-          F.list.push({ g: g, hx: h.at(0), hz: h.at(1), hy: h.at(3) || 0.0, x: h.at(0) + (rnd() - 0.5) * 0.35, y: h.at(3) || 0.0, z: h.at(1) + (rnd() - 0.5) * 0.35, yaw: (rnd() < 0.5 ? 0.0 : Math.PI) + (rnd() - 0.5) * 0.9, n: null, run: 0.0, fast: false, wait: rnd() * 3.0, v: 0.0, side: rnd() < 0.5 ? -1 : 1, hide: 0.0, sz: L * 0.01 * (K ? 1.05 : g === 2 ? 1.05 : 1.7), wide: L > 3.6 && rnd() < 0.5 ? 1.12 : 0.96, k: 0.0, w: rnd(), step: rnd() * 6.0, tint: clampNum((L < 1.6 ? 0.55 : 0.0) + rnd() * 0.45, 0.0, 1.0), feel: rnd() * 6.0 });
+          var g = i % 10 < 6 ? big : i % 10 < 9 ? (big + 1) % (K ? 3 : 2) : 2; if (K && i % 10 === 9) g = (big + 2) % 3; var pool = grp.at(g).length ? grp.at(g) : grp.at(0); if (F.herd.at(g).at === null) F.herd.at(g).at = R.at(pool.at(Math.floor(rnd() * pool.length))); var c = F.herd.at(g).at; var near = pool.filter(function(n) { return Math.hypot(R.at(n).at(0) - c.at(0), R.at(n).at(1) - c.at(1)) < 0.9; }); var h = R.at(near.at(Math.floor(rnd() * near.length))); var L = cm();
+          F.list.push({ g: g, hx: h.at(0), hz: h.at(1), hy: h.at(3) || 0.0, x: h.at(0) + (rnd() - 0.5) * 0.35, y: h.at(3) || 0.0, z: h.at(1) + (rnd() - 0.5) * 0.35, yaw: (rnd() < 0.5 ? 0.0 : Math.PI) + (rnd() - 0.5) * 0.9, n: null, run: 0.0, fast: false, wait: rnd() * 3.0, v: 0.0, side: rnd() < 0.5 ? -1 : 1, hide: 0.0, sz: L * 0.01 * (K ? 1.25 : g === 2 ? 1.25 : 2.3), wide: L > 3.6 && rnd() < 0.5 ? 1.12 : 0.96, k: 0.0, w: rnd(), step: rnd() * 6.0, tint: clampNum((L < 1.6 ? 0.55 : 0.0) + rnd() * 0.45, 0.0, 1.0), feel: rnd() * 6.0 });
         }
         F.grp = grp;
       }
       var dt = clampNum(t - F.last, 0.0, 0.06); F.last = t; var storm = env.thunder > 0.45 || env.snow > 0.35 || amp > 1.25; var share = new Array(0.75, 1.0, 0.9, 0.06).at(se) * (noon ? (se === 1 ? 0.55 : 0.8) : 1.0) * (env.rain > 0.35 ? 0.5 : 1.0);
-      var scare = -1; if (t > F.scare || F.scare > t + 130.0) { scare = Math.floor(rnd() * 3); F.scare = t + 50.0 + rnd() * 70.0; F.away = rnd() < 0.75 ? Math.PI : 0.0; } // 逃げる向き: 主に陸側 (手前)
+      var scare = -1; if (t > F.scare || F.scare > t + 90.0) { scare = Math.floor(rnd() * 3); F.scare = t + 22.0 + rnd() * 34.0; F.away = rnd() < 0.75 ? Math.PI : 0.0; } // 逃げる向き: 主に陸側 (手前)
       // 群れごとの行き先。近くの別の岩場へ、みんなで少しずつ移る
-      F.herd.forEach(function(H, g) { if (t < H.next && H.next < t + 90.0) return; H.next = t + 12.0 + rnd() * 20.0; var pool = F.grp.at(g); if (!pool.length || H.at === null) return; var c = H.at; var can = pool.filter(function(n) { var d = Math.hypot(R.at(n).at(0) - c.at(0), R.at(n).at(1) - c.at(1)); return d > 0.2 && d < 1.1; }); if (can.length) H.at = R.at(can.at(Math.floor(rnd() * can.length))); F.list.forEach(function(f) { if (f.g !== g || rnd() < 0.25) return; f.hx = H.at.at(0) + (rnd() - 0.5) * 0.45; f.hz = H.at.at(1) + (rnd() - 0.5) * 0.45; f.hy = H.at.at(3) || 0.0; f.wait = Math.min(f.wait, rnd() * 4.0); }); });
+      F.herd.forEach(function(H, g) { if (t < H.next && H.next < t + 90.0) return; H.next = t + 12.0 + rnd() * 20.0; var pool = F.grp.at(g); if (!pool.length || H.at === null) return; var c = H.at; var can = pool.filter(function(n) { var d = Math.hypot(R.at(n).at(0) - c.at(0), R.at(n).at(1) - c.at(1)); return d > 0.2 && d < 1.1; }); if (can.length) H.at = R.at(can.at(Math.floor(rnd() * can.length))); F.list.forEach(function(f) { if (f.g !== g || rnd() < 0.25) return; f.hx = H.at.at(0) + (rnd() - 0.5) * 0.55; f.hz = H.at.at(1) + (rnd() - 0.5) * 0.45; f.hy = H.at.at(3) || 0.0; f.wait = Math.min(f.wait, rnd() * 4.0); }); });
       var sit = K && K.sit ? K.sit : function(f) { var e = 0.05; f.y = self.landH(f.x, f.z); var gx = clampNum((self.landH(f.x + e, f.z) - f.y) / e, -3.0, 3.0); var gz = clampNum((self.landH(f.x, f.z + e) - f.y) / e, -3.0, 3.0); var l = Math.sqrt(1.0 + gx * gx + gz * gz); f.n = new Array(-gx / l, 1.0 / l, -gz / l); };
       var near2 = function(a) { return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
       F.list.forEach(function(f, me) {
         if (!f.n) sit(f); f.hide = Math.max(0.0, f.hide - dt); var on = !storm && f.w < share && f.hide <= 0.0; if (on || f.run <= 0.0) f.k = clampNum(f.k + (on ? dt * 1.6 : -dt * 4.0), 0.0, 1.0); if (f.k <= 0.01) { if (!on) return; }
-        if (scare === f.g && f.k > 0.5) { f.run = 0.5 + rnd() * 0.9; f.fast = true; f.v = f.sz * (4.5 + rnd() * 2.0); f.yaw = F.away + (rnd() - 0.5) * 0.9; f.wait = f.run + 1.5 + rnd() * 5.0; if (rnd() < 0.55) f.hide = f.run + 5.0 + rnd() * 12.0; }
+        if (scare === f.g && f.k > 0.5) { f.run = 0.35 + rnd() * 0.75; f.fast = true; f.v = f.sz * (7.0 + rnd() * 2.6); f.yaw = F.away + (rnd() - 0.5) * 0.9; f.wait = f.run + 1.5 + rnd() * 5.0; if (rnd() < 0.55) f.hide = f.run + 5.0 + rnd() * 12.0; }
         f.wait -= dt; var hd = Math.hypot(f.hx - f.x, f.hz - f.z);
         if (f.run <= 0.0 && f.wait <= 0.0) { // 餌を探して歩く。群れから離れていたら仲間の方へ寄る
-          f.fast = false; f.run = 0.5 + rnd() * 1.8; f.v = f.sz * (0.8 + rnd() * 1.4); f.yaw = hd > 0.30 ? Math.atan2(f.hx - f.x, f.hz - f.z) + (rnd() - 0.5) * 0.9 : f.yaw + (rnd() - 0.5) * 2.0; f.rest = (Math.cos(f.yaw) > 0.0 ? 0.0 : Math.PI) + (rnd() - 0.5) * 0.7; f.wait = f.run + (0.4 + rnd() * rnd() * 7.0) * (noon ? 1.6 : 1.0);
+          f.fast = rnd() < 0.10; f.run = 0.5 + rnd() * 1.8; f.v = f.sz * (f.fast ? 5.0 + rnd() * 2.0 : 1.4 + rnd() * 2.2); f.yaw = hd > 0.30 ? Math.atan2(f.hx - f.x, f.hz - f.z) + (rnd() - 0.5) * 0.9 : f.yaw + (rnd() - 0.5) * 2.0; f.rest = (Math.cos(f.yaw) > 0.0 ? 0.0 : Math.PI) + (rnd() - 0.5) * 0.7; f.wait = f.run + (0.4 + rnd() * rnd() * 7.0) * (noon ? 1.6 : 1.0);
         }
         if (f.run > 0.0 && dt > 0.0) {
-          f.run -= dt; f.yaw += (rnd() - 0.5) * (f.fast ? 2.0 : 3.0) * dt; f.step += dt * f.v / f.sz * 9.0; var s = f.v * dt; var ok = false;
+          f.run -= dt; f.yaw += (rnd() - 0.5) * (f.fast ? 3.0 : 6.0) * dt; f.step += dt * f.v / f.sz * 9.0; var s = f.v * dt; var ok = false;
           if (K && K.walk) ok = K.walk(f, s, low); else { s *= Math.max(0.35, f.n.at(1)); var x = f.x + Math.sin(f.yaw) * s; var z = f.z + Math.cos(f.yaw) * s; var y = self.landH(x, z); var far = Math.hypot(x - f.hx, z - f.hz); ok = !(y < low || Math.abs(y - f.y) > 0.05 + s * 3.4 || (far > 0.95 && far > hd)); if (ok) { f.x = x; f.z = z; sit(f); } }
           if (!ok) { f.yaw += f.side * (0.9 + rnd() * 0.9); f.side = -f.side; } // ふさがれたら右・左と交互に曲がる
           if (f.run <= 0.0) { f.fast = false; for (var q = 0; q < F.list.length; q++) { var b = F.list.at(q); if (q !== me && b.k > 0.5 && Math.hypot(b.x - f.x, b.y - f.y, b.z - f.z) < (f.sz + b.sz) * 0.42) { f.run = 0.15; f.wait = 0.4 + rnd() * 2.0; break; } } } // 重ならない所まで歩いて止まる
@@ -18184,13 +18184,13 @@
       // 体の向きを面に合わせて、頂点を並べる
       function emit(f) {
         var n = f.n; var fx = Math.sin(f.yaw); var fz = Math.cos(f.yaw); var fy = K && K.walk ? Math.sin(f.yaw * 3.0) * 0.7 : 0.0; var fd = fx * n.at(0) + fy * n.at(1) + fz * n.at(2); var ax = fx - n.at(0) * fd; var ay = fy - n.at(1) * fd; var az = fz - n.at(2) * fd; var al = Math.hypot(ax, ay, az) || 1.0; ax /= al; ay /= al; az /= al; var nx = n.at(0); var ny = n.at(1); var nz = n.at(2); var bx = ny * az - nz * ay; var by = nz * ax - nx * az; var bz = nx * ay - ny * ax;
-        var q = f.sz * (0.55 + 0.45 * f.k); var sink = 0.004 - f.sz * 0.30 * (1.0 - f.k); var go = f.run > 0.0 ? 1.0 : 0.0; var both = f.fast ? 0.0 : Math.PI; var c = 2.0 + 0.4 * f.tint * 0.55; /* 板の色。節の縁と足は淡い */ var p = 0; var wave = t * 2.4 + f.feel;
+        var q = f.sz * (0.55 + 0.45 * f.k); var sink = 0.004 - f.sz * 0.30 * (1.0 - f.k); var go = f.run > 0.0 ? 1.0 : 0.0; var both = f.fast ? 0.0 : Math.PI; var c = 2.0 + 0.4 * f.tint * 0.72; /* 板の色。節の縁と足は淡い */ var p = 0; var wave = t * 5.0 + f.feel;
         for (p = 0; p < M.length; p += 7) {
           var lx = M[p] * q * f.wide; var ly = M[p + 1] * q + sink; var lz = M[p + 2] * q; var id = M[p + 6];
-          if (id > 20.5) { var sd = id % 2 < 0.5 ? 1.0 : -1.0; var am = id > 22.5 ? 1.0 : 0.35; lx += sd * Math.sin(wave + sd * 1.3 + Math.sin(t * 1.7 + f.feel)) * 0.07 * am * q; ly += (0.5 + 0.5 * Math.sin(wave * 0.7 + sd * 2.0)) * 0.10 * am * q; } // 触角で行き先を探る
+          if (id > 20.5) { var sd = id % 2 < 0.5 ? 1.0 : -1.0; var am = id > 22.5 ? 1.0 : 0.35; lx += sd * Math.sin(wave + sd * 1.3 + Math.sin(t * 1.7 + f.feel)) * 0.13 * am * q; ly += (0.5 + 0.5 * Math.sin(wave * 0.7 + sd * 2.0)) * 0.10 * am * q; } // 触角で行き先を探る
           else if (id > 0.5) { var leg = Math.floor((id - 1.0) / 2.0); var ph = f.step + leg * 0.95 + (id % 2 < 0.5 ? both : 0.0); lz += Math.sin(ph) * 0.085 * q * go; ly += Math.max(0.0, Math.cos(ph)) * 0.05 * q * go; }
           var u = M[p + 3]; var v = M[p + 4]; var w = M[p + 5];
-          A[o] = f.x + bx * lx + nx * ly + ax * lz; A[o + 1] = f.y + by * lx + ny * ly + ay * lz; A[o + 2] = -(f.z + bz * lx + nz * ly + az * lz); A[o + 3] = bx * u + nx * v + ax * w; A[o + 4] = by * u + ny * v + ay * w; A[o + 5] = -(bz * u + nz * v + az * w); A[o + 6] = id < -2.5 ? c + 0.06 : id < -1.5 ? 2.36 : id < -0.5 ? c : 2.26; o += 7;
+          A[o] = f.x + bx * lx + nx * ly + ax * lz; A[o + 1] = f.y + by * lx + ny * ly + ay * lz; A[o + 2] = -(f.z + bz * lx + nz * ly + az * lz); A[o + 3] = bx * u + nx * v + ax * w; A[o + 4] = by * u + ny * v + ay * w; A[o + 5] = -(bz * u + nz * v + az * w); A[o + 6] = id < -2.5 ? c + 0.07 : id < -1.5 ? c + 0.11 : id < -0.5 ? c : 2.27; o += 7;
         }
       }
     },
@@ -18652,7 +18652,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第76弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第77弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -18775,7 +18775,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v76',
+    KEY: 'nogaminFishingGpuBoot_v77',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
