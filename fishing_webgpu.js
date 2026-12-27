@@ -6055,6 +6055,120 @@
     'let g = 0.30 * pow(max(mix(vec3<f32>(lu), col, 0.66), vec3<f32>(0.0)) / 0.30, vec3<f32>(1.03)) * vec3<f32>(0.885, 0.985, 1.115);col = mix(col, g, sk);}else if ((abs(u.u_season - 2.0) < 0.2)) {' +
     'col = mix(col, col * vec3<f32>(1.045, 1.0, 0.94), sk);}col = clamp(col, vec3<f32>(0.0), vec3<f32>(60.0));return vec4<f32>(col, clamp(maxSolidT, 0.5, 400.0));}';
 
+  // SPOT 1 (Android): 前の描き方に足す、岩と島の横長の絵の部品
+  var SPOT1_PAN_WGSL_SRC =
+    'struct Pan1 {a: vec4<f32>, b: vec4<f32> };@group(3) @binding(0) var<uniform> pn: Pan1;fn pUv(d: vec3<f32>, uv: vec2<f32>) -> vec2<f32> {if (pn.b.z < 0.5) {return vec2<f32>(uv.x, 1.0 - uv.y);}' +
+    'return vec2<f32>((atan2(d.x, d.z) - pn.a.x) / pn.a.y, 1.0 - (d.y / max(length(d.xz), 1e-4) - pn.a.z) / pn.a.w);}fn pAt(q: vec2<f32>) -> vec2<i32> {' +
+    'return vec2<i32>(clamp(q, vec2<f32>(0.0), vec2<f32>(0.99999)) * vec2<f32>(textureDimensions(u_g0)));}fn pT(uv: vec2<f32>) -> f32 {let q = pUv(viewDir(uv), uv);if (q.y < 0.0) {return 0.0;}return textureLoad(u_g0, pAt(q), 0).w;}' +
+    '@fragment fn fs_groundP(in: VsOut) -> GOut {var o: GOut;let az = pn.a.x + in.v_uv.x * pn.a.y;let el = pn.a.z + in.v_uv.y * pn.a.w;var dir = normalize(vec3<f32>(sin(az), el, cos(az)));' +
+    'var px = pn.a.w / max(pn.b.y, 1.0) * inverseSqrt(1.0 + el * el);let dy = abs(dpdy(in.v_uv.y));if (pn.b.z < 0.5) {dir = viewDir(in.v_uv);px = pixW(in.v_uv, dy);}let ori = u.u_camPosFov.xyz;envSet(dir, 1.0);gHlPower = 0.0;' +
+    'if (dir.y >= 0.24) {return o;}var tMax = 330.0;if (dir.y < -0.00004) {tMax = min(330.0, (-1.60 - ori.y) / dir.y + 0.3);}let t = marchGround(ori, dir, tMax);if (t <= 0.0) {return o;}return rockStill(ori + dir * t, t, px);}' +
+    '@fragment fn fs_distP(in: VsOut) -> @location(0) vec4<f32> {return vec4<f32>(pT(in.v_uv), 0.0, 0.0, 1.0);}';
+  // 前の描き方のシェーダーを、横長の絵から岩と島を読む形にする
+  function isoPanSrc() {
+    return SPOT1_OLD_WGSL_SRC
+      .replace('let pi = vec2<i32>(in.pos.xy);', 'let gq = pUv(dir, in.v_uv);let pi = pAt(gq);')
+      .replace('let g0 = textureLoad(u_g0, pi, 0);', 'var g0 = vec4<f32>(0.0);if (gq.y >= 0.0) {g0 = textureLoad(u_g0, pi, 0);}var g1 = textureLoad(u_g1, pi, 0);var g2 = textureLoad(u_g2, pi, 0);var g3 = textureLoad(u_g3, pi, 0);let sm = textureSampleLevel(u_g0, u_linSamp, gq, 0.0);if (g0.w > 0.0 && abs(sm.w - g0.w) <= g0.w * 0.03) {g0 = vec4<f32>(sm.rgb, g0.w);g1 = textureSampleLevel(u_g1, u_linSamp, gq, 0.0);g2 = textureSampleLevel(u_g2, u_linSamp, gq, 0.0);g3 = textureSampleLevel(u_g3, u_linSamp, gq, 0.0);}')
+      .replace('rockLive(p, g0, textureLoad(u_g1, pi, 0), textureLoad(u_g2, pi, 0), textureLoad(u_g3, pi, 0), px, waveSum(p.xz, u.u_time, amp, 0.0).x, surgeAt(p.xz, u.u_time))', 'rockLive(p, g0, g1, g2, g3, px, waveSum(p.xz, u.u_time, amp, 0.0).x, surgeAt(p.xz, u.u_time)) + g3.rgb * hlIrr(p, normalize(gHlOri - p)) * 0.75')
+      .replace('(sst(0.972, 0.996, c) * 1.85 + sst(0.89, 0.975, c) * 0.24) * max(dot(n, -l), 0.0) / (1.0 + 0.016 * d * d)', '(sst(0.930, 0.995, c) * 1.9 + sst(0.70, 0.97, c) * 0.55) * max(dot(n, -l), 0.0) / (1.0 + 0.0060 * d * d)')
+      .replace('u.u_camAim.y - 0.03', 'u.u_camAim.y - 0.08') + SPOT1_PAN_WGSL_SRC;
+  }
+  /* ==========================================================================
+   * 9-E2. フナムシ (SPOT 0 のテトラ / SPOT 4 の岩)。動きと形は isoGeo の slaters / slater を使う
+   * ========================================================================== */
+  var SLATER_WGSL_SRC =
+    UNIFORM_STRUCT_WGSL +
+    'struct SlU {sun: vec4<f32>, dir: vec4<f32>, amb: vec4<f32>, hl: vec4<f32> };@group(0) @binding(0) var<uniform> u: Uniforms;@group(0) @binding(1) var<uniform> e: SlU;@group(0) @binding(2) var t_dist: texture_2d<f32>;' +
+    'struct SO {@builtin(position) pos: vec4<f32>, @location(0) n: vec3<f32>, @location(1) w: vec3<f32> };@vertex fn vs_sl(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>) -> SO {' +
+    'var o: SO;let r = vec3<f32>(p.x, p.y, -p.z) - u.u_camPosFov.xyz;let k = cos(u.u_camAim.x);let s = sin(u.u_camAim.x);let vx = r.x * k - r.z * s;let vz = r.x * s + r.z * k;let f = u.u_camPosFov.w;' +
+    'o.pos = vec4<f32>(vx / (f * u.u_res.x / max(u.u_res.y, 1.0)), (r.y - u.u_camAim.y * vz) / f, (vz - 0.1) * 0.99, vz);o.n = vec3<f32>(n.x, n.y, -n.z);o.w = r;return o;}' +
+    '@fragment fn fs_sl(i: SO) -> @location(0) vec4<f32> {let sz = vec2<f32>(textureDimensions(t_dist));let d = length(i.w);' +
+    'let g = textureLoad(t_dist, vec2<i32>(clamp(i.pos.xy / vec2<f32>(e.sun.w, e.amb.w) * sz, vec2<f32>(0.0), sz - 1.0)), 0).r;if (g > 0.0 && g < d - 0.13) {discard;}' +
+    'let v = -i.w / max(d, 0.01);var n = normalize(i.n + vec3<f32>(0.0, 1e-5, 0.0));if (dot(n, v) < 0.0) {n = -n;}let l = max(dot(n, e.dir.xyz), 0.0);let sp = pow(max(dot(n, normalize(e.dir.xyz + v)), 0.0), 24.0);' +
+    'let a = vec3<f32>(sin(u.u_camAim.x), u.u_camAim.y - 0.08, cos(u.u_camAim.x));let c = smoothstep(0.86, 0.99, dot(-v, normalize(a)));' +
+    'let q = vec3<f32>(0.030, 0.026, 0.021) * (e.sun.rgb * l + e.amb.rgb * (0.65 + 0.35 * n.y) + vec3<f32>(1.08, 1.0, 0.9) * e.hl.x * c * max(dot(n, v), 0.0) * 1.6 / (1.0 + 0.02 * d * d)) + e.sun.rgb * sp * 0.045;return vec4<f32>(q, 1.0);}';
+  var slaterFx = {
+    dev: null, pipe: null, vb: null, ub: null, bgl: null, bind: null, bindView: null, buf: null, failed: false, hosts: null, mesh: null, L: new Float32Array(16),
+    NUM: function() { return gpu.isAndroid ? 22 : 40; },
+    // SPOT 4: 群れの居場所のまわりだけの細かい高さ (8cmおき、1cm刻み)。[中心x, 中心z, 一番低い所]
+    P4: new Array(new Array(-0.8, 2.8, -0.2), new Array(1.7, 2.7, -0.2), new Array(-2.6, 4.3, -0.2), new Array(3.2, 3.1, -0.2), new Array(-4.6, 4.4, -0.2), new Array(-5.4, 2.9, 0.803)),
+    H4: '0M/GwLy0ubq2s7W4u7mqqq6xr7K2urSkp7/Cy8W/ubWtsbawr7K2urCjqKywrrG0trOfsb3Btq+wr6qqqqanrLC1t6GhpamurLCxsrCasbzArK+wr6Wqq6yppquxs66qo6uqqq6vr62VnbG8ra+wr6WnrK6xqKqusLKuqKqmqa2tq5uSla+zrrCwrKGnq6+wrqeqr7CooaClrayqlouXrrOxsLCupJqjsrKsrq' +
+      '6lqKWjoaGnrKyjhqOprrKwsLCvqKOSpbSxrK+llZqeoKSorK6knKKnrLKwtrOxqpOhpq2ytrGplpqgpqWpraypoKKnrLGytbKwn5SjpqyxtrKwn5iooqaqrK6sn6SorbG1tbCpmZ6hoaetsLCvqp+fpKerqq6ooKWprrK2sq6dnJ2amJ+nqqurqpWgpainq6+moKWqrrOysKanoJiQjZWboqShoKChoaKmrK+i' +
+      'oaWqrrCur6+rnZCHhIiSmJKZm6Wen6Clq62hoqSoq6+wsK+pmYl+eHqChYiMlp2dl6Glp6aknqOnqrCxs66lkH91bnN1eHmEjpCWmJmfpKOem6CiqK6utKuZgHNmaGxuZm96gIWNkJKYnp+akZWboKamsKCFcGBRVVtaSGhvc3qAg4aMk5KQioqNlJSPp4tvY0o+PDcsSlpja3F3dnyBh4WCfHt7cnRsmHFiUD' +
+      'wwHBcnN0RRXmZscnd7f3x4cmlscXBPfWVQMSIVEA0aJi49S1ZeZW1zdXV0bmRjZ2VQalhCIhAODQAQHB8qNT9GTVNUVllcWlNRWEk5dmIqFQ0IBQAAABggJiwyNjY1MjQ2MywxOCAZbGE8AwMBAAAAAAAGDhooKickHhwbGhsfGggMaVQqBAAAAAAAAAAAAAALGBcRCQMKDwwRCw0QXkAgAwAAAAAAAAAAAAAA' +
+      'AAAAAAAAAAAAAAAAVi4cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAy8zLxr2ut7m5sbi8vbi5u77Bw7i0uJu4wcrSysnIxryio6anqbe6uri5vL/DwK61pZW2v8jQxsXDw7qdo7qwtrq6uri4vMDCtLGsjZW1vsfPwsC/v7auuLqytLa2urm5tcC6sLCRj5SyvsXNvbu6ubGxtLiwr7K2ubq6sbuwqZWOk5ixu8' +
+      'LHs7KysKuxtbOqq7C0uLy6rayomYyRl5yyu77BpZ+sra2xtrKlqq+ytLSyqKWeno+Wm6Owt7vAm56rp6ywsbCnpqytrKuqoqerq5qXorO0ubq/mp2qqKysraypqaelp6Ofq7OurqedrbC2urq+mZ2jqKikpKSipqmqrqywta+wsK6nqbC1urm8nJaXqJ6QlJidpqyur7OysK6ysrKjpq+2urm7mYqYnI+Sl5yg' +
+      'qa2tsLC0q66zta6ip621urq2iJidkJSXo6SlpqanqK2poautqqaQm6Svt7uymJ2TlKKjpqalkpucnqOdmJKLm6Gclpicoa+ompugoKGjpKCWhImPkpWEgIiUoquUmKWop5aZnpSXmJqbmJCIenl7gHxtc36KmaKdpKirrZmbkY2LjIyOiYF8cHBxdF5faHOBiZGXoKaqqqGbg4J/f3+AenRwa2xvXjRaYWpvdH' +
+      '6Mlp6gpJ+Wdnd0dnd0cGtjZ2ZUNCZKXF5dZHV/io+UmJeNbG9pZW5oYVlXVj8wCg8oTVFYY2x2e4GHg3yBZmJiWUhKR0VCMSgQAAobL0JWY2VqcHVxbHJ3T01MPjIyMS8iHhgACAsQGy9FUFpdYWVmZ3NwNjUyKB0gIhYZGAwAAAUMGB4pPE9IV15kZ2VjJSkkHBYZEBAPDgEAAAAGDRQbJzUsR1JaXlhXHRwW' +
+      'DwsNAwUGBgAAAAAAAAgTGh8ZMDg/P0lKEQ0JBQAAAAAAAAAAAAAAAAAHDwcEGBIcKTAuAQAAAAAAAAAAAAAAAAAAAAAABgQAARIbJSkveHp2d3h8eX+Benl4eXt9foSKm6mvraaMbGJKgH54eHl5eoWHhXp5eYOFhIKJmqyuo5JzYEMxgH54e3p6eYaLioN6g4mLi4mNpK+rn3piUTUZfnp4eXp7eoGLi4d7hY' +
+      'uNjYuNprCtnYRrPiUQeH55fXp7e36FiIJ8hYuNjYyUqrCtmXtnVBoIeH55ent9fYJ8fX98gomOjo2grq6mkXJlRBcAen+Eg36BfoN+gX5/ho2Sl56qsKiZfGRXMRUAfIOJioiAfn9/gH99h42UnaivrqmRcmJHJA4AfX+GiIh/f4aIgoKEg4uSoa2wrKKGa1w0HQYAfX9/gIB/gYWJhoaGiI+eqK+vq5x9Z00k' +
+      'DgAAf4CBgYKCg4aJioyPnqeorbCsn49xYTkaAgAAgoODhISFh4qOkJOiramtsK6klHNUTCIJAAAAhYuGjouQkZOXoKOprq2wr6ylkW9SLw4AAAAAioyMk5Wio6OkpqirrK+xrqqhh3BZHhEAAAAAkZCWoKeqq6qpqqytrrCwrqiZfWxSFwcAAAAAlpWZp6qtrq2sra+vsLGvqqSPdWc8GgAAAAAAmpyipqqtrq' +
+      '6ur7Cxsa6rqJyCbVgoEAAAAAAAnqSmqaqsrq+wsbGxrqqilY92akIeAgAAAAAAoqeqq6usrrCxsbCvraaciGplXCoKAAAAAAAAoqirrK2usLGwr6+vrqWSe15OLhMAAAAAAAAApKiqra+wsK+urq6uraSSdFNIJQ4AAAAAAAAAp6eqrrCwr66qqqurpp6KcVk2GgYAAAAAAAAAqamsr7Cvrqmin6Kin5WDa1s4' +
+      'GAAAAAAAAAAArKyusK+tqqKWk5WXk4h1ZlUrFAAAAAAAAAAAr66vsK2qo5SFgoWIg3doYkgiDAAAAAAAAAAAsLCvraaek4BycHN2c2pkWzgcBgAAAAAAAAAAqq6spJqQhHNnZWdqa2VgSisXAAAAAAAAAAAAi5CVm626v8DGzdTa2K6il5OVk5Wbn6Wipre+jZSan6i3ur7DydDW2rGgm5aTlJieoqett7/EpJ' +
+      'acsLO4ur7CxszT1rKhnZeWl5yiqbe5vsO9q5err7S6ub3BxcrN0bWknpyenJ6ouL7Aw7+rsKaqrrS5ubzAxMPI0MewqKWipKW8v8PDv7CfsqmlrbS5urq+vsPIzsu8sKakqLi9w8G5rqKhr6Smq7G5uri1vsPJzsO+u7i0uLzCwreqpKWrqJiTo6u1vLWvsrvBxMTBv76+v8LCuKmlpqexoKWVmJufrKmfpa23' +
+      'vbzCw8PDxMK5raOiqKmqqZuXoqipmpibnqGrqaazvcDAvrewpqKlp6edoZKjqKuuoZqcn6Klk4qWn6OoqLCloaKlqKKekJWepKmqpJqdoKSkjYCEiY6RpKebnqKlqJ2ieomUnJ+jopWZnqKkhoCDhpimqqean6Ompp2qcn2Gj5KYmJCQlpyWfICDnaetq6mcoKSooqStanN7foaGfn+FlJJ+d4igpquuraycoa' +
+      'aqoa2xZWlvdHFtcHZ/jJCKdpOco6erq6qeoaSkoqawV11gZGVmcHJ6gYCFb4uUmp+jopyWmp+WnaSoS05QXWNnZmJydnF0YoGLkJWXkYiGi4iKkJeWMTBET1lfXFlOZGZqZnSAhoqFeXR3enR7gH5oHRAuNj48RUw+WVtfZm91d31xaGptZWdrbFNNDAIWGBklMTEqNUBYX2hscW1eWWFlXGZrSDpaBwAADBgj' +
+      'KCs4RVJeZmhobGRSVFJBVGRdU05UAAAIEhwhHCUxP05daGxmYlRLRj89RUU+QD5IAAAABg4QEh0lMkJSXmJbUkY4MCwsLykqJCozAAAAAAAABQ8aJS05Rk1HPjQqIBcgHhsfFhsgAAAAAAAAAAAKFSEsNz44MiwmHBUbFRYZERIWAAAAAAAAAAAABRAcKDEzLyohHBgLAhAQEBEU/P/++/by7uvo5eDTzcvJvZ' +
+      'aQiYuEfYF7f4B++/349fHt6efk3trUzMXArpKPiYmBfn56f39+5ffy7urm4+Ld2dXSzMC1npCNiIWAgX95eXx6pu/r5+Lf3NjV0s7QxLimmI6KhoOAfn55eHh/g9Dj3trW0c7LyMbJu7Gdko2NjYmEgX16eHh8e6DQxLu7vsC4ury8tauZlI6SkIyGgn18e3uBd4qzsre6vb+1t7m3rqGUkIyPj4uFf359fXyD' +
+      'eoqsq7W5vLu1tri6tKKVlI+PjIaDgH9+fX2Ad4utrq62uLe2t7m8saqclo6Lh4eHgoB/fn1+eZSpr7GusbS3uruwsq6jm5KSjIuMhYKBgICBfaipp6ytr7G6vbK1s6aim5ucmJCKiISEgoKGk66wnZysr7G0trSzrKikoqKfm5aMiomIhoeMprCuoqKtr6+wtrOurKmmpqaempSLjIyOjYyMrq+no6yvrq+xr7' +
+      'CvraqopqWblYyMj5OUl5KSr6ehq66trq+vr7Cwrquqqaafko+Qk5iZmJeWqqCnqqqsra6ur7Cvrq2sq6mloqGgmJeampufn5qWoaapq62vsK+vrq6traypp6enpZWVmZ+lnJiMhJqjp6uvr6+vr6+vr62sq6uop5eTmKKomY95coaWnqesrq+wsLCwr66trayqpqGdoKOoj3poYnaGlKCorK6vsLCur6+urayq' +
+      'qailpKWnf2dXXG17i5iip6qtr66ur6+vrqyrq6uqqaenaFdMTFtreYuWoKWoqKqrrK2vsK+tra6trKqqZkc5NDxEWG18jpicnZ+hoKOlqKytrq+wr62sXD8kHSInNz5UcICDiIyQj4yIgoKNlp+nr7CvRzIaEQwVGhs3TVpqbnR5enFgUlJgb4KQpK+wMiQWCQABAAshOUFYXF9jZFlMPT5LXXKCmKisJBwLAQ' +
+      'AAAAASKTpPVldTS0Y7ODRDWXGBk5+id4CEhoqOkZVeSDsrKykxN0V7foCEh4uOkJOWfoGFiYyQlJddPzEsKywxN0x/fYaHio6RlJaYfoOHi4+SlpliOjEtMS85Q3eHhIaKjZGUl5mYeHx/g4qPk5hoOzQzNjY/Z4aGhYiMkJOWmpqXcXV3fIOIjJBwPzs8Q0x7fYaDh4qOkpaZm5eWbW5wdXyBhYiIY2J9h4J9' +
+      'dXN5gImRlJebmpWTdGhvdHh8foGEh4uJhH94cVtmbnV/hYiPkY6Md3Vpb3d0d3l+g4iIgXt3b2dkZ2Rnb3J2g4qJenhxcnVzcHR4f4WGfXl2cG9wcG1uZF9hboCEfXpydXV4dHZ7eX18eXp7eHd4enl1XGJscnB6fnN0eXl5dnR8eXd7fH59foCAgoOAaGZxdXd6dmx7fHx5dnNzd3x+gICCg4eLjI2CbWhvc3' +
+      'h7dW1wdXh2dnZ5fX+BgoWHiIySlpWEb2tsc3V7d21vcnN0eHyAgYKDhYmMjpKWl5SFcW5vdXh1dHV2dXZ5fYGEhYaGi4+SlJaXlJGDb25vdHdrdnp7fX59goWIioiNkZOXmpmWko5/bG1ubnZganmAgoSHhoeMjI6SlpqamJWTkIx+am1tbHRZZG9/h4mKinqBj5OXm5uXlJGPjImBbmxqbW9PY2ZzgIuMSCk5' +
+      'd5aanZmUkI2KiIWCb2lqamE7YWRqcX5RJiMhTJicmZWRjImGg4B7b2hlYlUwXmFmZEMlIR8cJZOYko6Lh4SBf3h0cGhfWUYtWlhILh0bFxMWF3SRjIiEgH18d3NvbmZaTTYrUDomIx8VDxYZHTKJhYB8eXVxbmtqa15SPzMpLSIiIB0WEBYYHB1efHdxa2hmZGJgX1RMOC4pGhocGxgUDxMWGBQyZFhUVllbU1' +
+      'VXVlBFMy0pEw0UFRINBg4REBMjTExTVVhaUFJUUko7MC0oDwgJDAkAAQMJCxUmR0hPVFdWUVJUVlBBMi8q', h4: null,
+    R4: new Array(new Array(-1.5, 2.0, 0), new Array(-1.2, 2.0, 0), new Array(-0.9, 2.0, 0), new Array(-1.2, 2.3, 0), new Array(-0.9, 2.3, 0), new Array(-0.6, 2.3, 0), new Array(-0.3, 2.3, 0), new Array(-1.5, 2.6, 0), new Array(-1.2, 2.6, 0), new Array(-0.9, 2.6, 0), new Array(-0.6, 2.6, 0), new Array(-0.3, 2.6, 0), new Array(-0.6, 2.9, 0), new Array(-0.3, 2.9, 0), new Array(0.9, 2.0, 1), new Array(1.2, 2.0, 1), new Array(1.5, 2.0, 1), new Array(1.8, 2.0, 1), new Array(0.9, 2.3, 1), new Array(1.2, 2.3, 1), new Array(1.5, 2.3, 1), new Array(2.1, 2.3, 1), new Array(2.4, 2.3, 1), new Array(1.2, 2.6, 1), new Array(1.5, 2.6, 1), new Array(2.1, 2.6, 1), new Array(2.4, 2.6, 1), new Array(2.1, 2.9, 1), new Array(2.4, 2.9, 1), new Array(-2.1, 3.5, 2), new Array(-2.1, 3.8, 2), new Array(-2.7, 4.1, 2), new Array(-2.4, 4.1, 2), new Array(-3.3, 4.4, 2), new Array(-3.0, 4.4, 2), new Array(-2.7, 4.4, 2), new Array(-2.4, 4.4, 2), new Array(-3.3, 4.7, 2), new Array(-3.0, 4.7, 2), new Array(-2.7, 4.7, 2), new Array(-3.3, 5.0, 2), new Array(2.7, 2.6, 0), new Array(3.0, 2.6, 0), new Array(3.6, 2.6, 0), new Array(3.0, 2.9, 0), new Array(3.0, 3.2, 0), new Array(3.3, 3.2, 0), new Array(3.6, 3.2, 0), new Array(3.9, 3.2, 0), new Array(3.3, 3.5, 0), new Array(-4.8, 3.8, 1), new Array(-5.1, 4.1, 1), new Array(-4.8, 4.1, 1), new Array(-5.1, 4.4, 1), new Array(-4.8, 4.4, 1), new Array(-4.5, 4.4, 1), new Array(-5.1, 4.7, 1), new Array(-4.8, 4.7, 1), new Array(-4.5, 4.7, 1), new Array(-4.2, 4.7, 1), new Array(-4.8, 5.0, 1), new Array(-4.5, 5.0, 1), new Array(-4.2, 5.0, 1), new Array(-3.9, 5.0, 1), new Array(-5.4, 2.3, 2), new Array(-6.0, 2.9, 2), new Array(-5.7, 2.9, 2), new Array(-5.4, 2.9, 2), new Array(-5.1, 2.9, 2), new Array(-4.8, 2.9, 2), new Array(-6.0, 3.2, 2), new Array(-5.7, 3.2, 2), new Array(-5.4, 3.2, 2), new Array(-5.1, 3.2, 2), new Array(-4.8, 3.2, 2), new Array(-5.4, 3.5, 2), new Array(-5.1, 3.5, 2), new Array(-4.8, 3.5, 2)), // [横の位置, 奥, 群れ]
+    R0: new Array(new Array(-0.72, 5.56, 1, 2.2), new Array(1.09, 4.81, 1, 2.95), new Array(-1.99, 4.26, 0, 1.31), new Array(2.03, 5.68, 2, 1.16), new Array(0.38, 4.86, 1, 2.35), new Array(-0.4, 4.56, 1, 1.45), new Array(-0.83, 3.5, 1, 2.3), new Array(4.73, 3.63, 2, 1.04), new Array(2.52, 6.6, 2, 1.79), new Array(-4.44, 4.67, 0, 1.47), new Array(4.47, 4.82, 2, 1.6), new Array(-2.76, 4.39, 0, 2.08), new Array(0.58, 4.47, 1, 2.36), new Array(-1.26, 5.06, 1, 2.24), new Array(-0.17, 4.96, 1, 1.09), new Array(2.37, 5.87, 2, 1.43), new Array(1.94, 5.95, 2, 1.5), new Array(-2.37, 5.01, 0, 1.56), new Array(1.44, 4.28, 1, 1.77), new Array(5.22, 4.38, 2, 2.63), new Array(3.11, 3.71, 2, 2.02), new Array(-4.84, 3.32, 0, 1.75), new Array(2.43, 4.4, 2, 1.71), new Array(0.1, 4.64, 1, 1.4), new Array(-4.77, 4.04, 0, 1.11), new Array(-2, 5.85, 0, 1.38), new Array(-2.98, 4.14, 0, 1.82), new Array(-0.04, 6.13, 1, 1.04), new Array(0.36, 6.27, 1, 1.09), new Array(-3.07, 4.44, 0, 2.65), new Array(2.5, 4.04, 2, 1.49), new Array(2.04, 6.15, 2, 1.88), new Array(3.21, 4.19, 2, 2.1), new Array(-2.07, 6, 0, 1.77), new Array(-0.05, 6.65, 1, 1.18), new Array(3.45, 3.71, 2, 2.27), new Array(0.35, 4.6, 1, 2.01), new Array(-3.52, 3.27, 0, 1.26), new Array(-4.73, 4.56, 0, 1.76), new Array(-4.62, 4.23, 0, 1.5), new Array(2.62, 5.49, 2, 2.16), new Array(6.36, 3.93, 2, 1.7), new Array(-2.46, 6.28, 0, 1.74), new Array(2.33, 4.79, 2, 1.56), new Array(2.62, 4.87, 2, 1.95), new Array(-2.86, 3.84, 0, 1), new Array(-2.45, 5.81, 0, 1.6), new Array(-2.67, 4.8, 0, 2.24), new Array(5.17, 4.07, 2, 2.08), new Array(-4.74, 3.77, 0, 1.72), new Array(5.03, 4.57, 2, 2.24), new Array(4.77, 4.43, 2, 1.77), new Array(-0.79, 5.12, 1, 2.16), new Array(-5.28, 5.21, 0, 2.29)), // [横の位置, 奥, 群れ, 高さ]
+    POOL: new Array(new Array(-3.35, 3.45, 1.40, 1.30), new Array(-6.1, 4.3, 1.20, 0.85), new Array(3.75, 1.75, 1.60, 0.66), new Array(-4.6, 0.6, 1.70, 0.40), new Array(-5.4, 1.7, 1.62, 0.50)), // 潮だまり [x, z, 水面, 広さ]
+    land4: function(x, z) {
+      if (!this.h4) { var s = atob(this.H4); this.h4 = new Uint8Array(s.length); var q = 0; for (q = 0; q < s.length; q++) this.h4[q] = s.charCodeAt(q); }
+      var y = -9.0; var i = 0; for (i = 0; i < this.P4.length && y < -8.0; i++) { var p = this.P4.at(i); var u = (x - p.at(0)) / 0.08 + 13.0; var v = (z - p.at(1)) / 0.08 + 13.0; if (u < 0.0 || v < 0.0 || u >= 26.0 || v >= 26.0) continue; var a = Math.floor(u); var c = Math.floor(v); var f = u - a; var g = v - c; var o = i * 729 + c * 27 + a; var B = this.h4; y = p.at(2) + 0.01 * mixNum(mixNum(B[o], B[o + 1], f), mixNum(B[o + 27], B[o + 28], f), g); }
+      for (i = 0; i < this.POOL.length; i++) { var w = this.POOL.at(i); if (y < w.at(2) + 0.03 && Math.hypot(x - w.at(0), z - w.at(1)) < w.at(3) * 1.25) return -9.0; } return y;
+    },
+    // テトラの表面までの距離 (背景シェーダーの tetN / tetD / legD と同じ式)
+    tet: function(x, y, z) {
+      var T = pierGeo.TET; var b = 9.0; var r = 0; var j = 0; var TP = 2.08; var TS = 1.34; var sm = function(a, c) { var h = Math.max(0.075 - Math.abs(a - c), 0.0) / 0.075; return Math.min(a, c) - h * h * 0.075 * 0.25; };
+      for (r = 0; r < 3; r++) {
+        var o = r === 1 ? 0.0 : r === 0 ? 0.5 : 0.25; var k0 = Math.floor(x / TP - o + 0.5);
+        for (j = -1; j <= 1; j++) {
+          var k = k0 + j; var n = Math.floor((k + 11.0) / 22.0); var i = (r * 22 + Math.round(k + 11.0 - n * 22.0)) * 16; var ex = (x - T[i] - n * 22.0 * TP) / TS; var ey = (y - T[i + 1]) / TS; var ez = (z - T[i + 2]) / TS; var l = Math.hypot(ex, ey, ez) - 1.19; if (l * TS > b) continue; if (l > 0.35) { b = Math.min(b, l * TS); continue; }
+          var leg = function(dx, dy, dz) { var h = ex * dx + ey * dy + ez * dz; var m = Math.max(h, 0.0); var s = (Math.hypot(ex - dx * m, ey - dy * m, ez - dz * m) - 0.475 + 0.178 * clampNum(h, -0.2, 1.3)) * 0.984; var e = h - 1.150; return Math.max(Math.max(s, e), (s + e) * 0.70711 + 0.032); };
+          var ax = T[i + 4]; var ay = T[i + 5]; var az = T[i + 6]; var bx = T[i + 8]; var by = T[i + 9]; var bz = T[i + 10]; var cx = T[i + 12]; var cy = T[i + 13]; var cz = T[i + 14];
+          b = Math.min(b, TS * sm(sm(leg(ax, ay, az), leg(bx, by, bz)), sm(leg(cx, cy, cz), leg(-ax - bx - cx, -ay - by - cy, -az - bz - cz))));
+        }
+      }
+      return b;
+    },
+    // テトラの上: 面の向きを求めて、体を面に乗せる
+    norm: function(f) { var e = 0.012; var s = this; var d = s.tet(f.x, f.y, f.z); var x = s.tet(f.x + e, f.y, f.z) - d; var y = s.tet(f.x, f.y + e, f.z) - d; var z = s.tet(f.x, f.y, f.z + e) - d; var l = Math.hypot(x, y, z) || 1.0; f.n = new Array(x / l, y / l, z / l); return d; },
+    host: function(sk) {
+      var self = this; if (!this.hosts) this.hosts = {}; if (this.hosts[sk]) return this.hosts[sk]; if (!this.mesh) { this.mesh = isoGeo.slater(); }
+      var h = { funa: null, funaMesh: this.mesh, slaters: isoGeo.slaters, landH: function(x, z) { return self.land4(x, z); }, ROCKS: sk === 0 ? this.R0 : this.R4, hook: null };
+      if (sk === 4) h.hook = { num: this.NUM, low: 0.85, rise: 0.30, size: 0.062, sit: null, walk: null };
+      else h.hook = { num: this.NUM, low: 0.80, rise: 0.55, size: 0.066,
+        sit: function(f) { var i = 0; for (i = 0; i < 4; i++) { var d = self.norm(f); if (Math.abs(d) > 0.25) { f.x = f.hx; f.y = f.hy; f.z = f.hz; continue; } f.x -= f.n.at(0) * d; f.y -= f.n.at(1) * d; f.z -= f.n.at(2) * d; } },
+        walk: function(f, s, low) { var n = f.n; var x = Math.sin(f.yaw); var y = Math.sin(f.yaw * 3.0) * 0.7; var z = Math.cos(f.yaw); var k = x * n.at(0) + y * n.at(1) + z * n.at(2); x -= n.at(0) * k; y -= n.at(1) * k; z -= n.at(2) * k; var l = Math.hypot(x, y, z) || 1.0; var g = { x: f.x + x / l * s, y: f.y + y / l * s, z: f.z + z / l * s, n: n }; var d = self.norm(g); g.x -= g.n.at(0) * d; g.y -= g.n.at(1) * d; g.z -= g.n.at(2) * d; var a = Math.hypot(g.x - f.hx, g.y - f.hy, g.z - f.hz);
+          if (Math.abs(d) > 0.04 || g.y < low || g.n.at(1) < -0.25 || (a > 0.75 && a > Math.hypot(f.x - f.hx, f.y - f.hy, f.z - f.hz))) return false; f.x = g.x; f.y = g.y; f.z = g.z; f.n = g.n; return true; } };
+      return this.hosts[sk] = h;
+    },
+    start: function() {
+      var dev = this.dev = gpu.device; var self = this; this.pipe = null; this.failed = false; this.bind = null; this.bindView = null; var B = GPUBufferUsage; var G = GPUShaderStage; if (!this.mesh) this.mesh = isoGeo.slater(); this.buf = new Float32Array(this.mesh.length * 40);
+      this.vb = dev.createBuffer({ label: 'slaterV', size: this.buf.byteLength, usage: B.VERTEX | B.COPY_DST }); this.ub = dev.createBuffer({ label: 'slaterU', size: 64, usage: B.UNIFORM | B.COPY_DST });
+      this.bgl = dev.createBindGroupLayout({ entries: new Array({ binding: 0, visibility: G.VERTEX | G.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 1, visibility: G.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 2, visibility: G.FRAGMENT, texture: { sampleType: 'unfilterable-float' } }) }); var m = dev.createShaderModule({ label: 'slater', code: SLATER_WGSL_SRC });
+      dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: new Array(this.bgl) }), vertex: { module: m, entryPoint: 'vs_sl', buffers: new Array({ arrayStride: 28, attributes: new Array({ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }) }) }, fragment: { module: m, entryPoint: 'fs_sl', targets: new Array({ format: 'rgba16float', writeMask: 7 }) }, primitive: { topology: 'triangle-list', cullMode: 'none' } }) // 透明度には距離が入っているので書かない
+        .then(function(p) { if (self.dev === dev) self.pipe = p; }).catch(function(err) { if (self.dev === dev) self.failed = true; iosDiag('フナムシの準備失敗 (なしで続行)', err); });
+    },
+    draw: function(pass, env, geo, sk, w, h) {
+      if (this.dev !== gpu.device) this.start(); if (!this.pipe || this.failed || !geo.views) return; var o = this.host(sk).slaters(env, this.buf, 0); if (o <= 0) return; var tm = env.timeMode; var L = this.L; var f = bakeMgr.uData; var bad = clampNum(f[12] * 0.55 + f[13] * 0.78 + f[14] * 0.72 + f[15] * 0.88, 0.0, 1.0);
+      var sun = tm > 2.5 ? new Array(0.05, 0.06, 0.08) : tm > 1.5 ? new Array(2.4, 1.05, 0.34) : tm > 0.5 ? new Array(2.4, 1.7, 1.05) : new Array(3.4, 3.2, 2.8); var dir = tm > 2.5 ? new Array(0.42, 0.34, 0.84) : tm > 1.5 ? new Array(0.42, 0.16, 0.89) : tm > 0.5 ? new Array(-0.84, 0.23, -0.49) : new Array(0.63, 0.65, -0.42); var amb = tm > 2.5 ? new Array(0.03, 0.04, 0.065) : tm > 1.5 ? new Array(0.46, 0.37, 0.40) : new Array(0.52, 0.60, 0.70);
+      for (var i = 0; i < 3; i++) { L[i] = sun.at(i) * (1.0 - bad * 0.88); L[4 + i] = dir.at(i); L[8 + i] = amb.at(i); } L[3] = w; L[11] = h; L[12] = Math.max(0.0, env.hlPower || 0.0); this.dev.queue.writeBuffer(this.ub, 0, L); this.dev.queue.writeBuffer(this.vb, 0, this.buf, 0, o);
+      var v = geo.views.at(0); if (this.bindView !== v) { this.bindView = v; this.bind = this.dev.createBindGroup({ layout: this.bgl, entries: new Array({ binding: 0, resource: { buffer: gpu.uniformBuf } }, { binding: 1, resource: { buffer: this.ub } }, { binding: 2, resource: v }) }); }
+      pass.setPipeline(this.pipe); pass.setBindGroup(0, this.bind); pass.setVertexBuffer(0, this.vb); pass.draw(o / 7);
+    }
+  };
+
+
   // SPOT 1 のカモメと、水道を横切るサメの影
   var ISO_BIRD_WGSL_SRC =
     UNIFORM_STRUCT_WGSL +
@@ -10021,7 +10135,7 @@
       return gpu.isAndroid ? p5.replace('LT: bool = false', 'LT: bool = true').replace('SHN: i32 = 5', 'SHN: i32 = 2').replace('LAT: f32 = 170.0', 'LAT: f32 = 85.0') : (gpu.ownVeg ? p5.replace('SHN: i32 = 5', 'SHN: i32 = 3') : p5);
     }
     if (sk === 6) return gpu.isAndroid ? SPOT6_MAIN_WGSL_SRC.replace('LITE6: bool = false', 'LITE6: bool = true') : SPOT6_MAIN_WGSL_SRC;
-    var p1 = sk === 1 && isoPan() ? SPOT1_MAIN_WGSL_SRC.replace('PAN: bool = false', 'PAN: bool = true').replace('if (live) {col = spray(col, ori, dir, tBack, px);}else {col = col * (1.0 - sp.a) + sp.rgb;}', 'col = col * (1.0 - sp.a) + sp.rgb;') : (gpu.isMobile ? SPOT1_OLD_WGSL_SRC : SPOT1_MAIN_WGSL_SRC); // しぶきは小さい絵から読むので、その場で計算する分は外す
+    var p1 = sk === 1 && isoMode() === 1 ? isoPanSrc() : sk === 1 && isoMode() === 2 ? SPOT1_MAIN_WGSL_SRC.replace('PAN: bool = false', 'PAN: bool = true').replace('if (live) {col = spray(col, ori, dir, tBack, px);}else {col = col * (1.0 - sp.a) + sp.rgb;}', 'col = col * (1.0 - sp.a) + sp.rgb;') : (gpu.isMobile ? SPOT1_OLD_WGSL_SRC : SPOT1_MAIN_WGSL_SRC); // しぶきは小さい絵から読むので、その場で計算する分は外す
     if (sk === 1) return gpu.isAndroid ? p1.replace('LITE1: bool = false', 'LITE1: bool = true').replace('SPN: i32 = 11', 'SPN: i32 = 6') : (gpu.ownVeg ? p1.replace('SPN: i32 = 11', 'SPN: i32 = 8') : p1);
     if (sk === 2) return gpu.isAndroid ? SPOT2_MAIN_WGSL_SRC.replace('LITE2: bool = false', 'LITE2: bool = true').replace('AND2: bool = false', 'AND2: bool = true').replace('OCC_N: i32 = 9', 'OCC_N: i32 = 6').replace('OCC_K: f32 = 1.72', 'OCC_K: f32 = 2.30') : (gpu.ownVeg ? SPOT2_MAIN_WGSL_SRC.replace('LITE2: bool = false', 'LITE2: bool = true').replace('AND2: bool = false', 'AND2: bool = true') : SPOT2_MAIN_WGSL_SRC);
     if (sk === 8) {
@@ -14606,7 +14720,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第73弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第75弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -17870,12 +17984,12 @@
    * ========================================================================== */
   var isoGeo = {
     dev: null, mainBgl: null, bglS: null, bglL: null, bglM: null, bglB: null, layout: null, pipes: null, still: new Array(), bind0: null, bindS: null, bindL: null, bind: null, V: null, tex: new Array(), views: null, size: '', key: '', envKey: '', skyKey: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
-    CW: 2048, CH: 640, N: 12, ub: null, vb: null, bindB: null, bindFor: null, U: new Float32Array(16), mesh: null, funa: null, funaMesh: null, buf: null, ms: null, msSize: '', view: null, cam: '', at: 0, pan: false, bglE: null, bglP: null, ubP: null, ubF: null, Q: null, bindE: null, distKey: '', refH: 0, watW: 0, watH: 0, shown: false, waitN: 0,
+    CW: 2048, CH: 640, N: 12, ub: null, vb: null, bindB: null, bindFor: null, U: new Float32Array(16), mesh: null, funa: null, funaMesh: null, buf: null, ms: null, msSize: '', view: null, cam: '', at: 0, pan: false, split: false, bglE: null, bglP: null, ubP: null, ubF: null, Q: null, bindE: null, distKey: '', refH: 0, watW: 0, watH: 0, shown: false, waitN: 0,
     setup: function(dev, mainBgl) {
-      this.release(); this.dev = dev; this.mainBgl = mainBgl; this.pan = isoPan(); var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b) { return { binding: b, visibility: F, texture: { sampleType: 'float' } }; }; var L = function(l) { return dev.createBindGroupLayout({ entries: l }); };
+      this.release(); this.dev = dev; this.mainBgl = mainBgl; this.pan = isoPan(); this.split = isoMode() === 2; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b) { return { binding: b, visibility: F, texture: { sampleType: 'float' } }; }; var L = function(l) { return dev.createBindGroupLayout({ entries: l }); };
       this.bglS = L(new Array(tx(0), tx(1), tx(2))); this.bglL = L(new Array(tx(0))); this.bglM = L(new Array(tx(0), tx(1), tx(2), tx(3))); this.bglB = L(new Array({ binding: 0, visibility: VF, buffer: { type: 'uniform' } }, { binding: 1, visibility: F, buffer: { type: 'uniform' } }, tx(2)));
       this.bglP = L(new Array({ binding: 0, visibility: F, buffer: { type: 'uniform' } })); this.bglE = L(new Array({ binding: 0, visibility: F, buffer: { type: 'uniform' } }, tx(1), tx(2), tx(3)));
-      this.layout = dev.createPipelineLayout({ bindGroupLayouts: this.pan ? new Array(mainBgl, this.bglS, this.bglM, this.bglE) : new Array(mainBgl, this.bglS, this.bglM) }); return this.layout;
+      this.layout = dev.createPipelineLayout({ bindGroupLayouts: this.pan ? new Array(mainBgl, this.bglS, this.bglM, this.split ? this.bglE : this.bglP) : new Array(mainBgl, this.bglS, this.bglM) }); return this.layout;
     },
     drop: function() { this.tex.forEach(function(t) { try { t.destroy(); } catch (e) {} }); this.tex = new Array(); this.views = null; this.bind = null; this.bindB = null; this.bindE = null; this.size = ''; this.key = ''; this.distKey = ''; },
     // 別のマップへ移った時や画面が広がった時に、横長の絵を手放す
@@ -17937,13 +18051,13 @@
       var dev = this.dev; var self = this; var tri = { topology: 'triangle-list' }; var hf = 'rgba16float'; var U = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING; var lite = gpu.isAndroid; var M = this.mainBgl; var lay = function(l) { return dev.createPipelineLayout({ bindGroupLayouts: l }); };
       this.CW = lite ? 1024 : 2048; this.CH = lite ? 384 : 640; this.N = lite ? 8 : 12;
       var nm = dev.createShaderModule({ label: 'isoNoise', code: LAND_NOISE_WGSL_SRC }); var hm = dev.createShaderModule({ label: 'isoHalf', code: EST_HALF_WGSL_SRC }); var bm = dev.createShaderModule({ label: 'isoBird', code: ISO_BIRD_WGSL_SRC });
-      var line = Promise.resolve(); var mk0 = function(entry, groups, n, f) { return dev.createRenderPipelineAsync({ layout: lay(groups), vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: entry, targets: new Array(n).fill({ format: f || hf }) }, primitive: tri }); }; var mk = function(entry, groups, n, f) { if (!lite || !self.pan) return mk0(entry, groups, n, f); line = line.then(function() { return new Promise(function(r) { setTimeout(r, 40); }); }).then(function() { if (self.dev !== dev || !gpu.device) throw new Error('GPU changed'); gpu.stage = 'SPOT 1 ' + entry; return mk0(entry, groups, n, f); }); return line; }; var one = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+      var mk0 = function(entry, groups, n, f) { return dev.createRenderPipelineAsync({ layout: lay(groups), vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: entry, targets: new Array(n).fill({ format: f || hf }) }, primitive: tri }); }; var mk = mk0; var one = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
       var bird = dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglB)), vertex: { module: bm, entryPoint: 'vs_iso', buffers: new Array({ arrayStride: 28, attributes: new Array({ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32' }) }) }, fragment: { module: bm, entryPoint: 'fs_iso', targets: new Array({ format: 'rgba8unorm-srgb', blend: { color: one, alpha: one } }) }, primitive: { topology: 'triangle-list', cullMode: 'none' }, multisample: { count: 4 } }).catch(function(err) { iosDiag('SPOT 1 カモメの準備失敗 (背景だけで続行)', err); return null; });
       this.busy = Promise.all(new Array(mk('fs_land', new Array(M), 1, 'rg16float'), mk('fs_cloud', new Array(M), 1), mk('fs_sref', new Array(M), 1), this.pan ? null : mk('fs_ground', new Array(M, this.bglL), 4),
         dev.createRenderPipelineAsync({ layout: lay(new Array()), vertex: { module: nm, entryPoint: 'vs_n' }, fragment: { module: nm, entryPoint: 'fs_n', targets: new Array({ format: 'rgba8unorm' }) }, primitive: tri }),
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglL)), vertex: { module: hm, entryPoint: 'vs_h' }, fragment: { module: hm, entryPoint: 'fs_h', targets: new Array({ format: 'rgba8unorm' }) }, primitive: tri }), bird,
         // ここからスマホとタブレットだけ: 7 岩と島 (横長の絵と、動いている間の画面の分) / 8 海 / 9 光の筋としぶき / 10 距離
-        !this.pan ? null : mk('fs_groundP', new Array(M, this.bglL, this.bglL, this.bglP), 4), !this.pan ? null : mk('fs_seaP', new Array(M, this.bglS, this.bglM, this.bglP), 1), !this.pan ? null : mk('fs_glowP', new Array(M, this.bglS, this.bglM, this.bglP), 2), !this.pan ? null : mk('fs_distP', new Array(M, this.bglL, this.bglM, this.bglP), 1)
+        !this.pan ? null : mk('fs_groundP', new Array(M, this.bglL, this.bglL, this.bglP), 4), !this.split ? null : mk('fs_seaP', new Array(M, this.bglS, this.bglM, this.bglP), 1), !this.split ? null : mk('fs_glowP', new Array(M, this.bglS, this.bglM, this.bglP), 2), !this.pan ? null : mk('fs_distP', new Array(M, this.bglL, this.bglM, this.bglP), 1)
       )).then(function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed');
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder(); var i = 0;
@@ -17990,8 +18104,8 @@
       var run = function(list, k, bs, keep, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: keep ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 7 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); bs.forEach(function(b, n) { p.setBindGroup(n, b); }); if (cut) p.setScissorRect(cut.at(0), 0, cut.at(1), cut.at(2)); p.draw(6); p.end(); };
       var half = Math.atan(fov * asp); var ww = Math.max(16, this.watW || w); var wh = Math.max(16, this.watH || h); var V = this.V; var size = w + 'x' + h + '_' + ww + 'x' + wh;
       if (this.size !== size) {
-        this.drop(); this.size = size; V.fw = Math.max(1, Math.round(w * 0.6)); V.fh = Math.max(1, Math.round(h * 0.6)); V.fast = set(this.tex, V.fw, V.fh, 2); dev.queue.writeBuffer(this.ubP.at(2), 0, new Float32Array(8)); V.sea = tex(this.tex, 1, ww, wh); V.gl = tex(this.tex, 2, ww * 0.5, wh * 0.5); V.dist = tex(this.tex, 1, w, h); this.views = V.dist;
-        V.bindE = this.ubP.map(function(b) { return dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: { buffer: b } }, { binding: 1, resource: V.sea.at(0) }, { binding: 2, resource: V.gl.at(0) }, { binding: 3, resource: V.gl.at(1) }) }); });
+        this.drop(); this.size = size; V.fw = Math.max(1, Math.round(w * 0.6)); V.fh = Math.max(1, Math.round(h * 0.6)); V.fast = set(this.tex, V.fw, V.fh, 2); dev.queue.writeBuffer(this.ubP.at(2), 0, new Float32Array(8)); if (this.split) { V.sea = tex(this.tex, 1, ww, wh); V.gl = tex(this.tex, 2, ww * 0.5, wh * 0.5); } V.dist = tex(this.tex, 1, w, h); this.views = V.dist;
+        V.bindE = !this.split ? this.ubF : this.ubP.map(function(b) { return dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: { buffer: b } }, { binding: 1, resource: V.sea.at(0) }, { binding: 2, resource: V.gl.at(0) }, { binding: 3, resource: V.gl.at(1) }) }); });
       }
       if (this.Q && 0.315 + half > this.Q.R + 0.002) this.dropPan();
       if (!this.Q) { var hh = this.refH || h; var px = 2.0 * fov / hh; var R = Math.min(1.50, 0.40 + half); var v0 = -1.08; var vH = 0.26 - v0; this.Q = { tex: new Array(), R: R, v0: v0, vH: vH, tw: Math.min(2048, Math.round(2.0 * R / px * 1.12)), th: Math.min(1280, Math.round(vH / px * 1.12)), a: null, b: null, on: 0, at: -1, pos: '', posAt: 0, done: 0 }; }
@@ -18009,7 +18123,7 @@
       if (!this.shown) { this.waitN++; this.shown = ok || this.waitN > 90; if (!this.shown) return 'wait'; } // 最初は、岩と島がそろうまで読み込み画面のまま待つ
       var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_'); if (!ok && this.key !== cam + sky) { this.key = cam + sky; run(V.fast.g, 7, new Array(this.bind0, this.bindL, this.bindL, this.ubF.at(2)), false, null); }
       var G = ok ? on : V.fast; this.bind = G.bind; this.bindE = V.bindE.at(G.n); var dk = cam + '|' + G.n + '|' + Q.done + '|' + (ok ? '' : sky); if (this.distKey !== dk) { this.distKey = dk; run(V.dist, 10, new Array(this.bind0, this.bindL, G.bind, this.ubF.at(G.n)), false, null); }
-      run(V.sea, 8, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null); run(V.gl, 9, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null);
+      if (this.split) run(V.sea, 8, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null); if (this.split) run(V.gl, 9, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null);
       return this.bind;
     },
 
@@ -18025,28 +18139,34 @@
     },
     // 群れの動き: ふだんはじっとして、時々さっと走る。驚くと群れごと散る。雨や荒れた日は隠れ、冬はわずか、夜は活発
     slaters: function(env, A, o) {
-      var self = this; var t = env.timeSec; var F = this.funa; var i = 0; var R = this.ROCKS; var rnd = Math.random; var near = R.length - 5;
+      function amp0(e) { return Math.max(0.0, Number(e.waveAmp) || 0.0); }
+      var self = this; var t = env.timeSec; var F = this.funa; var i = 0; var R = this.ROCKS; var rnd = Math.random; var near = R.length - 5; var K = this.hook || null; var low = K ? K.low + amp0(env) * K.rise : 0.95 + env.waveAmp * 0.9; // low = 波をかぶらない高さ
       if (!F) {
-        F = this.funa = { last: t, scare: t + 6.0, list: new Array() }; var num = gpu.isAndroid ? 24 : 42; var c1 = R.at(Math.floor(rnd() * 9)); var c2 = R.at(9 + Math.floor(rnd() * (near - 9)));
+        F = this.funa = { last: t, scare: t + 6.0, list: new Array() }; var num = K ? K.num() : gpu.isAndroid ? 24 : 42; if (K) for (i = 0; i < num; i++) { var a = R.at(Math.floor(rnd() * R.length)); F.list.push({ g: a.at(2), hx: a.at(0), hz: a.at(1), hy: a.at(3) || 0.0, x: a.at(0) + (rnd() - 0.5) * 0.2, y: a.at(3) || 0.0, z: a.at(1) + (rnd() - 0.5) * 0.2, yaw: rnd() * 6.283, n: null, run: 0.0, wait: rnd() * 5.0, v: 0.0, sz: K.size * (0.75 + rnd() * 0.45), k: 0.0, w: rnd(), step: rnd() * 6.0 }); }
+        if (K) num = 0; var c1 = R.at(Math.floor(rnd() * 9)); var c2 = R.at(9 + Math.floor(rnd() * (near - 9)));
         for (i = 0; i < num; i++) { var g = i % 6 === 5 ? 2 : i % 2; var c = g === 0 ? c1 : c2; var pool = R.filter(function(p, n) { return g === 2 ? n >= near : n < near && Math.hypot(p.at(0) - c.at(0), p.at(1) - c.at(1)) < 1.7; }); var h = pool.at(Math.floor(rnd() * pool.length)); F.list.push({ g: g, hx: h.at(0), hz: h.at(1), x: h.at(0) + (rnd() - 0.5) * 0.7, z: h.at(1) + (rnd() - 0.5) * 0.7, yaw: rnd() * 6.283, y: 0.0, n: null, run: 0.0, wait: rnd() * 5.0, v: 0.0, sz: g === 2 ? 0.046 + rnd() * 0.018 : 0.088 + rnd() * 0.042, k: 0.0, w: rnd(), step: rnd() * 6.0 }); }
       }
       var dt = clampNum(t - F.last, 0.0, 0.06); F.last = t; var amp = env.waveAmp; var night = env.timeMode > 2.5; var hide = env.rain > 0.35 || env.thunder > 0.45 || env.snow > 0.35 || amp > 1.25; var share = Math.round(Number(env.season) || 0) === 3 ? 0.18 : 1.0; var scare = -1; if (t > F.scare || F.scare > t + 60.0) { scare = Math.floor(rnd() * 3); F.scare = t + 9.0 + rnd() * 16.0; }
-      var M = this.funaMesh; var sit = function(f) { var e = 0.05; f.y = self.landH(f.x, f.z); var gx = (self.landH(f.x + e, f.z) - f.y) / e; var gz = (self.landH(f.x, f.z + e) - f.y) / e; gx = clampNum(gx, -3.0, 3.0); gz = clampNum(gz, -3.0, 3.0); var l = Math.sqrt(1.0 + gx * gx + gz * gz); f.n = new Array(-gx / l, 1.0 / l, -gz / l); };
+      var M = this.funaMesh; var sit = K && K.sit ? K.sit : function(f) { var e = 0.05; f.y = self.landH(f.x, f.z); var gx = (self.landH(f.x + e, f.z) - f.y) / e; var gz = (self.landH(f.x, f.z + e) - f.y) / e; gx = clampNum(gx, -3.0, 3.0); gz = clampNum(gz, -3.0, 3.0); var l = Math.sqrt(1.0 + gx * gx + gz * gz); f.n = new Array(-gx / l, 1.0 / l, -gz / l); };
       F.list.forEach(function(f) {
         var on = !hide && f.w < share; f.k = clampNum(f.k + (on ? dt : -dt) * 0.8, 0.0, 1.0); if (f.k <= 0.01) return; if (!f.n) sit(f);
         if (scare === f.g || (!on && f.run <= 0.0)) { f.run = 0.5 + rnd() * 0.8; f.v = 0.55 + rnd() * 0.45; f.yaw += (rnd() - 0.5) * 4.0; }
         f.wait -= dt; if (f.run <= 0.0 && f.wait <= 0.0) { f.run = 0.12 + rnd() * 0.5; f.v = 0.14 + rnd() * 0.34; f.yaw += (rnd() - 0.5) * 2.4; f.wait = f.run + (0.6 + rnd() * 6.0) * (night ? 0.5 : 1.0); }
         if (f.run > 0.0 && dt > 0.0) {
-          f.run -= dt; f.yaw += (rnd() - 0.5) * 7.0 * dt; f.step += dt * f.v * 70.0; var s = f.v * dt * Math.max(0.35, f.n.at(1)); var x = f.x + Math.sin(f.yaw) * s; var z = f.z + Math.cos(f.yaw) * s; var y = self.landH(x, z); var far = Math.hypot(x - f.hx, z - f.hz);
-          if (y < 0.95 + amp * 0.9 || Math.abs(y - f.y) > 0.05 + s * 3.4 || (far > 0.60 && far > Math.hypot(f.x - f.hx, f.z - f.hz))) f.yaw = Math.atan2(f.hx - f.x, f.hz - f.z) + (rnd() - 0.5) * 1.8; else { f.x = x; f.z = z; sit(f); }
+          f.run -= dt; f.yaw += (rnd() - 0.5) * 7.0 * dt; f.step += dt * f.v * 70.0; var s = f.v * dt * Math.max(0.35, f.n.at(1)); if (K && K.walk) { if (!K.walk(f, s, low)) f.yaw += 1.2 + rnd() * 2.0; return emit(f); } var x = f.x + Math.sin(f.yaw) * s; var z = f.z + Math.cos(f.yaw) * s; var y = self.landH(x, z); var far = Math.hypot(x - f.hx, z - f.hz);
+          if (y < low || Math.abs(y - f.y) > 0.05 + s * 3.4 || (far > 0.60 && far > Math.hypot(f.x - f.hx, f.z - f.hz))) f.yaw = Math.atan2(f.hx - f.x, f.hz - f.z) + (rnd() - 0.5) * 1.8; else { f.x = x; f.z = z; sit(f); }
         }
-        var n = f.n; var fx = Math.sin(f.yaw); var fz = Math.cos(f.yaw); var fd = fx * n.at(0) + fz * n.at(2); var ax = fx - n.at(0) * fd; var ay = -n.at(1) * fd; var az = fz - n.at(2) * fd; var al = Math.hypot(ax, ay, az) || 1.0; ax /= al; ay /= al; az /= al; var bx = n.at(1) * az - n.at(2) * ay; var by = n.at(2) * ax - n.at(0) * az; var bz = n.at(0) * ay - n.at(1) * ax; var q = f.sz * f.k; var go = f.run > 0.0 ? 1.0 : 0.0; var p = 0;
+        emit(f);
+      });
+      return o;
+      // 体の向きを面に合わせて、頂点を並べる
+      function emit(f) {
+        var n = f.n; var fx = Math.sin(f.yaw); var fz = Math.cos(f.yaw); var fy = K && K.walk ? Math.sin(f.yaw * 3.0) * 0.7 : 0.0; var fd = fx * n.at(0) + fy * n.at(1) + fz * n.at(2); var ax = fx - n.at(0) * fd; var ay = fy - n.at(1) * fd; var az = fz - n.at(2) * fd; var al = Math.hypot(ax, ay, az) || 1.0; ax /= al; ay /= al; az /= al; var bx = n.at(1) * az - n.at(2) * ay; var by = n.at(2) * ax - n.at(0) * az; var bz = n.at(0) * ay - n.at(1) * ax; var q = f.sz * f.k; var go = f.run > 0.0 ? 1.0 : 0.0; var p = 0;
         for (p = 0; p < M.length; p += 7) {
           var lx = M[p] * q; var ly = M[p + 1] * q + 0.004; var lz = M[p + 2] * q; if (M[p + 6] > 0.5) lz += Math.sin(f.step + M[p + 6] * 1.7) * 0.06 * q * go; var u = M[p + 3]; var v = M[p + 4]; var w = M[p + 5];
           A[o] = f.x + bx * lx + n.at(0) * ly + ax * lz; A[o + 1] = f.y + by * lx + n.at(1) * ly + ay * lz; A[o + 2] = -(f.z + bz * lx + n.at(2) * ly + az * lz); A[o + 3] = bx * u + n.at(0) * v + ax * w; A[o + 4] = by * u + n.at(1) * v + ay * w; A[o + 5] = -(bz * u + n.at(2) * v + az * w); A[o + 6] = 2; o += 7;
         }
-      });
-      return o;
+      }
     },
 
     // カモメとサメ、フナムシ。戻り値は描く頂点数
@@ -18291,7 +18411,7 @@
     drop: function() { if (this.tex) { try { this.tex.destroy(); } catch (e) {} } this.tex = null; this.view = null; this.bind = null; },
     release: function() { this.drop(); this.dev = null; this.pipe = null; this.bgl = null; },
     // 使うマップか。今は SPOT 0・2・4・5・8・9・10・11 の Android と、SPOT 0・1・2・4・5・8・9・10・11 の iPad・iPhone
-    active: function(spot) { return ((spot === 2 || spot === 0 || spot === 8 || spot === 4 || spot === 5 || spot === 9 || spot === 10 || spot === 11) && gpu.isAndroid || (spot === 0 || spot === 1 || spot === 2 || spot === 4 || spot === 5 || spot === 8 || spot === 9 || spot === 10 || spot === 11) && gpu.isApple) && !this.failed && Boolean(this.pipe) && this.dev === gpu.device && !retroFx.active(); },
+    active: function(spot) { return ((spot === 1 && isoMode() === 1 || spot === 2 || spot === 0 || spot === 8 || spot === 4 || spot === 5 || spot === 9 || spot === 10 || spot === 11) && gpu.isAndroid || (spot === 0 || spot === 1 || spot === 2 || spot === 4 || spot === 5 || spot === 8 || spot === 9 || spot === 10 || spot === 11) && gpu.isApple) && !this.failed && Boolean(this.pipe) && this.dev === gpu.device && !retroFx.active(); },
     // 中身の細かさ (画面の1点あたり)。重い時は1段ずつ粗くする
     dpr: function() { return new Array(1.45, 1.30, 1.15, 1.05).at(pace.level); },
     target: function(w, h) {
@@ -18506,7 +18626,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第73弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第75弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -18629,7 +18749,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v73',
+    KEY: 'nogaminFishingGpuBoot_v75',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -18691,7 +18811,7 @@
   // GPU停止時: 1回目は木なしで復帰、60秒以内に2回目が起きたら再初期化を止めて繰り返しクラッシュを防ぐ
   function handleDeviceLost(device, info) {
     if (gpu.device && gpu.device !== device) return;
-    var planned = Boolean(info && info.reason === 'destroyed'); var at1 = (gpu.stage || '-') + ' / 今の釣り場 ' + gpu.activeSpotKey + ' / 描いた枚数 ' + (gpu.paintedFrames || 0) + ' / 開始から ' + Math.round((performance.now() - (gpu.initAt || 0)) / 1000) + '秒 / 画面 ' + gpu.bgW + 'x' + gpu.bgH + ' / 待ち ' + gpu.inFlight + (document.hidden ? ' / 裏に回っていた' : '') + (isoPan() ? ' / 新' : ' / 旧') + ' / ' + (gpu.adapterName || ''); if (!planned && isoPan() && !isoGeo.shown && (isoGeo.busy || gpu.activeSpotKey === 1)) { gpu.isoOld = true; try { localStorage.setItem('nogaminIsoOld', '70'); } catch (e) {} at1 += ' → 前の描き方に戻します'; }
+    var planned = Boolean(info && info.reason === 'destroyed'); var at1 = (gpu.stage || '-') + ' / 今の釣り場 ' + gpu.activeSpotKey + ' / 描いた枚数 ' + (gpu.paintedFrames || 0) + ' / 開始から ' + Math.round((performance.now() - (gpu.initAt || 0)) / 1000) + '秒 / 画面 ' + gpu.bgW + 'x' + gpu.bgH + ' / 待ち ' + gpu.inFlight + (document.hidden ? ' / 裏に回っていた' : '') + ' / 描き方' + isoMode() + ' / ' + (gpu.adapterName || ''); if (!planned && isoPan() && !document.hidden && (isoGeo.busy || gpu.activeSpotKey === 1)) { gpu.isoOld = true; try { localStorage.setItem('nogaminIsoOld', gpu.isAndroid ? '74' : '70'); } catch (e) {} at1 += ' → 前の描き方に戻します'; }
     resetGpuState();
     if (planned) return;
     console.warn('WebGPU device lost:', info && info.message);
@@ -18782,9 +18902,13 @@
   }
 
   // 背景の本番の計算。SPOT 0 と 2 の Android は、細かい絵を重ねるだけの軽い計算を使う
-  // SPOT 1 を横長の絵の方式で描くか。Android は、描き始めにGPUが止まる端末があったので前の描き方のまま。準備中にGPUが止まった端末では、その後は前の描き方に戻す
-  function isoPan() { if (gpu.isoOld === undefined) { gpu.isoOld = false; try { gpu.isoOld = localStorage.getItem('nogaminIsoOld') === '70'; } catch (e) {} } return gpu.isMobile && !gpu.isAndroid && !gpu.isoOld; }
-  function mainEntry(sk) { return gpu.isMobile && sk === 2 ? 'fs_lite' : (gpu.isMobile && sk === 0 ? 'fs_lite0' : (gpu.isMobile && (sk === 9 || sk === 1 && isoPan()) ? 'fs_mainP' : gpu.isMobile && sk === 11 ? 'fs_mainC' : 'fs_main')); }
+  // SPOT 1 を横長の絵の方式で描くか。Android は、海まで分ける形だと描き始めにGPUが止まる端末があったので、岩と島だけにする。準備中にGPUが止まった端末では、その後は前の描き方に戻す
+  function isoMode() {
+    if (!gpu.isMobile) return 0; if (gpu.isoOld === undefined) { gpu.isoOld = false; try { gpu.isoOld = localStorage.getItem('nogaminIsoOld') === (gpu.isAndroid ? '74' : '70'); } catch (e) {} }
+    return gpu.isoOld ? 0 : gpu.isAndroid ? 1 : 2;
+  }
+  function isoPan() { return isoMode() > 0; }
+  function mainEntry(sk) { return gpu.isMobile && sk === 2 ? 'fs_lite' : (gpu.isMobile && sk === 0 ? 'fs_lite0' : (gpu.isMobile && (sk === 9 || sk === 1 && isoMode() === 2) ? 'fs_mainP' : gpu.isMobile && sk === 11 ? 'fs_mainC' : 'fs_main')); }
   function mainVert(sk) { return gpu.isMobile && sk === 11 ? 'vs_mainC' : 'vs_main'; }
 
   function ensureRenderTargets(outW, outH, bgW, bgH, thW, thH) {
@@ -19240,9 +19364,10 @@
     var layW = Math.max(1, Math.round(outW * fit8)); var layH = Math.max(1, Math.round(outH * fit8));
     var woods = false; // 写実的な木を別の層に描くマップ (第47弾で SPOT 8 も背景と一緒に描くようになり、今は無い)
     var tuned = woods || spotKey === 5 || spotKey === 8 || spotKey === 0 || spotKey === 1 || spotKey === 2 || spotKey === 3 || spotKey === 4 || spotKey === 6 || spotKey === 7 || spotKey === 9 || spotKey === 10 || spotKey === 11; // 負荷に応じて自動調整するマップ
-    var pxK = pace.of('px'); if (gpu.isAndroid && (spotKey === 4 || spotKey === 5 || spotKey === 9 || spotKey === 10 || spotKey === 11)) pxK = Math.max(pxK, 0.82);
+    var pxK = pace.of('px'); if (gpu.isAndroid && (spotKey === 1 && isoMode() === 1 || spotKey === 4 || spotKey === 5 || spotKey === 9 || spotKey === 10 || spotKey === 11)) pxK = Math.max(pxK, 0.82);
     if (tuned) maxBgPixels = pxK * pxK * (hq ? (iosQ.forcedLow || (gpu.isAndroid && iosQ.tier === 0) ? hq.bg : ((spotKey === 4 || spotKey === 5 || spotKey === 8 || spotKey === 9 || spotKey === 10 || spotKey === 11) && gpu.isApple && iosQ.tier === 2 ? hq.out : hq.bg8)) : abyssQ.px(isMobileOrTabletGpu));
     else abyssQ.leave();
+    if (spotKey === 1 && isoMode() === 1) maxBgPixels = maxBgPixels * 1.2; // 岩と島の描き直しが無くなった分を、細かさへ回す
     if (retroNow) maxBgPixels = Math.min(maxBgPixels, gpu.isAndroid ? 200000 : 410000);
     if (bgW * bgH > maxBgPixels) {
       var fitBg = Math.sqrt(maxBgPixels / (bgW * bgH));
@@ -19250,7 +19375,8 @@
       bgH = Math.max(1, Math.round(bgH * fitBg));
     }
     if (spotKey === 0 && gpu.isMobile) { var wk0 = gpu.isAndroid ? 0.78 : 1.0; pierGeo.watW = Math.round(bgW * wk0); pierGeo.watH = Math.round(bgH * wk0); pierGeo.refH = Math.round(Math.sqrt((gpu.isAndroid ? 300000 : iosQ.maxTier() > 1 ? 640000 : 420000) * cssH / cssW)); if (crisp) { bgW = outW; bgH = outH; } }
-    if (spotKey === 1 && isoPan()) { var wk1 = gpu.isAndroid ? 1.05 : 1.12; isoGeo.watW = Math.min(outW, Math.round(bgW * wk1)); isoGeo.watH = Math.min(outH, Math.round(bgH * wk1)); isoGeo.refH = Math.round(Math.sqrt((gpu.isAndroid ? 330000 : iosQ.maxTier() > 1 ? 960000 : 520000) * cssH / cssW)); if (crisp) { bgW = outW; bgH = outH; } }
+    if (spotKey === 1 && isoMode() === 1) isoGeo.refH = Math.round(Math.sqrt(290000 * cssH / cssW)); // 岩と島の横長の絵の細かさ
+    if (spotKey === 1 && isoMode() === 2) { var wk1 = gpu.isAndroid ? 1.05 : 1.12; isoGeo.watW = Math.min(outW, Math.round(bgW * wk1)); isoGeo.watH = Math.min(outH, Math.round(bgH * wk1)); isoGeo.refH = Math.round(Math.sqrt((gpu.isAndroid ? 330000 : iosQ.maxTier() > 1 ? 960000 : 520000) * cssH / cssW)); if (crisp) { bgW = outW; bgH = outH; } }
     if (spotKey === 2 && gpu.isMobile) { var wk2 = gpu.isAndroid ? 0.78 : 1.0; estGeo.watW = Math.round(bgW * wk2); estGeo.watH = Math.round(bgH * wk2); estGeo.refH = Math.round(Math.sqrt((gpu.isAndroid ? 300000 : iosQ.maxTier() > 1 ? 640000 : 420000) * cssH / cssW)); if (crisp) { bgW = outW; bgH = outH; } } // 水面だけ小さく描く。レトロの時は背景も小さいまま
     if (canvas.width !== canW || canvas.height !== canH) {
       canvas.width = canW;
@@ -19397,7 +19523,7 @@
       if (brookBind) { p1.setBindGroup(1, brookBind); p1.setBindGroup(2, brookGeo.V.bindR); p1.setBindGroup(3, brookGeo.V.bindMt); }
       if (pierBind) { p1.setBindGroup(1, pierBind); p1.setBindGroup(2, (pierGeo.V.setC || pierGeo.V.set).at(pierGeo.cityOn)); if (pierGeo.bindW) p1.setBindGroup(3, pierGeo.bindW); }
       p1.draw(6); if (estBind && gpu.isMobile) estGeo.over(p1, env, bgW, bgH); if (pierBind && gpu.isMobile) pierGeo.over(p1, bgW, bgH);
-      if (brookBind || paddyBind || geoBind || pierBind || landBind || bayBind || trollBind || surfBind || lakeBind || magmaBind || estBind || isoBind) pierFish.draw(p1, env, brookBind ? brookGeo : paddyBind ? paddyGeo : geoBind ? abyssGeo : isoBind ? isoGeo : estBind ? estGeo : pierBind ? pierGeo : (landBind ? landGeo : (bayBind ? bayGeo : (trollBind ? trollGeo : (surfBind ? surfGeo : (lakeBind ? lakeGeo : magmaGeo))))));
+      if (brookBind || paddyBind || geoBind || pierBind || landBind || bayBind || trollBind || surfBind || lakeBind || magmaBind || estBind || isoBind) pierFish.draw(p1, env, brookBind ? brookGeo : paddyBind ? paddyGeo : geoBind ? abyssGeo : isoBind ? isoGeo : estBind ? estGeo : pierBind ? pierGeo : (landBind ? landGeo : (bayBind ? bayGeo : (trollBind ? trollGeo : (surfBind ? surfGeo : (lakeBind ? lakeGeo : magmaGeo)))))); if (pierBind) slaterFx.draw(p1, env, pierGeo, 0, bgW, bgH); if (landBind) slaterFx.draw(p1, env, landGeo, 4, bgW, bgH);
       if (magmaBind) magmaGeo.embers(p1);
       p1.end();
       if (landBind) landGeo.plants(enc, env);
