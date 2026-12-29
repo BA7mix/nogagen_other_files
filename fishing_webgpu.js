@@ -17,7 +17,9 @@
  *      window.checkNogaminWebGPULandHit(spotIdx, x, z)
  *      window.checkNogaminWebGPUScreenHit(spotIdx, uvX, uvY)
  *      window.disposeNogaminFishingWebGPU()
- *      window.getNogaminFishingTraffic() (橋のある汽水域の電車と車の位置。sounds.txt が使う)
+ *      window.getNogaminFishingTraffic() (橋のある汽水域の電車と車、田園の車の位置。sounds.txt が使う)
+ *      window.getNogaminFishingImpacts() (磯・断崖・防波堤でしぶきが上がる瞬間と、トロール船が波を叩いた瞬間。sounds.txt が使う)
+ *      window.getNogaminFishingSurf(x) (遠浅サーフの波が次に波打ち際へ着くまでの秒数と大きさ。sounds.txt が使う)
  *
  * 特別保護:
  *   - SPOT 7 (灼熱マグマ火口湖) は全時間帯で青空化禁止（常に赤黒火山灰空 magmaSky）
@@ -754,6 +756,7 @@
       if (sk === 8) waveAmp = abyssGeo.calm(timeSec, waveAmp, Number((params.weatherB || new Array(0.0, 0.0)).at(1)) || 0.0);
       if (sk === 10) waveAmp = lakeGeo.calm(timeSec, waveAmp, Number((params.weatherB || new Array(0.0, 0.0)).at(1)) || 0.0);
       if (sk === 9) waveAmp = surfGeo.calm(timeSec, waveAmp, Number((params.weatherB || new Array(0.0, 0.0)).at(1)) || 0.0);
+      gpu.seaAt = performance.now(); gpu.seaA = waveAmp; // getNogaminFishingImpacts が使う
       var moonPhase = Number(params.moonPhase) || 0.5;
       var wA = params.weatherA || new Array(0.0, 0.0, 0.0, 0.0);
       var wB = params.weatherB || new Array(0.0, 0.0, 0.0, 0.0);
@@ -16311,7 +16314,7 @@
       for (var i = 0; i < 10; i++) { var c = cars[i]; U[32 + i * 2] = c ? c.s : 0.0; U[33 + i * 2] = c ? c.kind + 8 * (c.brake > 0.5 ? 1 : 0) + 16 * c.path + 64 * c.seed : -1.0; }
     }
     return {
-      cars: cars,
+      at: 0, cars: cars,
       reset: function() { for (var i = 0; i < 10; i++) cars[i] = null; spawnAt[0] = 0.0; spawnAt[1] = 3.0; spawnAt[2] = 6.0; trafficTime = -1.0; },
       update: updateTraffic
     };
@@ -16557,7 +16560,7 @@
       if (this.size !== w + 'x' + h) { this.drop(true); this.size = w + 'x' + h; this.fit(w, h, env); } // 画質の段や画面の高さが変わっても、保存した絵は使い続ける
       // 原本と同じ並びの値を作る。視点は、なめらかに固定した後の値から逆算する
       var f = bakeMgr.uData; var U = this.U; for (i = 0; i < 52; i++) U[i] = f[i]; U[0] = w; U[1] = h; U[10] = env.basePitch + 0.30; U[17] = this.seaW; U[19] = env.camX / 1.19; U[3] = Math.min(1.25, f[3]); U[20] = this.driftX % 100000.0; U[24] = env.camPanYaw / 0.80; U[25] = (env.camY - 4.55) / 0.4; U[26] = f[63];
-      paddyTraffic.update(U, f[2], f[4] > 2.5, f[15] > 0.5 ? 1.0 : (f[13] > 0.1 || f[14] > 0.3 || f[16] > 0.1 ? 0.6 : 0.0)); this.train = new Array(0, 1).map(function(id) { var a = f[2] + id * 88.0; var k = Math.floor(a / 190.0); var j = Math.sin(k * 12.9 + id * 47.0) * 437.5; j -= Math.floor(j); return -290.0 + (a - k * 190.0 - 22.0 - j * 95.0) * 70.0; }); U[62] = this.train.at(0); U[63] = this.train.at(1);
+      paddyTraffic.at = performance.now(); paddyTraffic.update(U, f[2], f[4] > 2.5, f[15] > 0.5 ? 1.0 : (f[13] > 0.1 || f[14] > 0.3 || f[16] > 0.1 ? 0.6 : 0.0)); this.train = new Array(0, 1).map(function(id) { var a = f[2] + id * 88.0; var k = Math.floor(a / 190.0); var j = Math.sin(k * 12.9 + id * 47.0) * 437.5; j -= Math.floor(j); return -290.0 + (a - k * 190.0 - 22.0 - j * 95.0) * 70.0; }); U[62] = this.train.at(0); U[63] = this.train.at(1);
       if (this.pan) { this.wide(enc, w, h, env, null, 0); } else { dev.queue.writeBuffer(this.ub, 0, U); }
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(0, cut.at(0), cut.at(2), cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 17; i++) v.push(f[i].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
@@ -18173,9 +18176,9 @@
       var over = height(0, 5.0, 20) - 0.10 - (S.y + S.p * (5.4 - ZC) + 1.60); if (over > 0) S.flood = Math.min(1.6, S.flood + over * dt * 0.9); S.flood *= Math.exp(-dt / 6.5);
       /* 船首が水へ突っ込むと両舷にしぶきの膜が立ち、少し遅れて霧が甲板を包む。船尾を越えた波は甲板を走る */
       var hb = 0; var xb = S.r > 0 ? 2.0 : -2.0; hb = height(xb, -12.5, 16); var vb = S.vy + S.vp * (-12.5 - ZC) + S.vr * xb, vw = (hb - (S.hb === undefined || S.xb !== xb ? hb : S.hb)) / dt, rb = cl(vw, -8, 8) - vb, ub = hb - (S.y + S.p * (-12.5 - ZC) + S.r * xb); S.hb = hb; S.xb = xb; S.cool -= dt;
-      if (S.cool < 0 && ub > -0.35 && rb > 0.95) { var p = cl((rb - 0.6) * 0.55, 0.25, 1.5) * ss(0.55, 1.5, S.amp); if (p > 0.08) { burst(xb > 0 ? 1 : 0, p); if (p > 0.7) burst(xb > 0 ? 0 : 1, p * 0.7); S.mq = p; S.mt = 0.75; S.cool = 1.5 + rnd() * 1.6; } }
+      if (S.cool < 0 && ub > -0.35 && rb > 0.95) { var p = cl((rb - 0.6) * 0.55, 0.25, 1.5) * ss(0.55, 1.5, S.amp); if (p > 0.08) { burst(xb > 0 ? 1 : 0, p); if (p > 0.7) burst(xb > 0 ? 0 : 1, p * 0.7); S.mq = p; S.bowN = (S.bowN || 0) + 1; S.bowP = p; S.bowX = xb; S.mt = 0.75; S.cool = 1.5 + rnd() * 1.6; } }
       S.mt -= dt; if (S.mt < 0 && S.mq > 0) { S.mist = Math.max(S.mist, cl(S.mq * 0.75, 0, 0.92)); S.lens = Math.min(1, S.lens + S.mq * 0.6); S.mq = 0; } S.mist *= Math.exp(-dt / 0.85); S.lens *= Math.exp(-dt / 4.5); S.mv = (S.mv || 0) + (S.mist - (S.mv || 0)) * f(0.16);
-      if (S.slam > 0.22 && S.imp > 0.2 && S.sf > 2.2) { burst(2, cl(0.45 + S.slam, 0, 1.5)); S.flood = Math.min(1.6, S.flood + 0.35 * S.slam); S.sf = 0; S.sa = cl(0.4 + S.slam, 0, 1.3); S.lens = Math.min(1, S.lens + S.slam * 0.5); } else if (over > 0.12 && S.sf > 2.6) { burst(2, cl(0.35 + over, 0, 1.3)); S.sf = 0; S.sa = cl(0.45 + over * 0.9, 0, 1.3); } S.sf += dt; S.sa *= Math.exp(-dt / 2.6); S.sz += ((S.p * 5 + S.vp * 2) - S.sz) * f(0.8); for (var b of S.B) b[0] += dt; S.sx += ((-S.r * 9 - S.vr * 2) - S.sx) * f(0.7);
+      if (S.slam > 0.22 && S.imp > 0.2 && S.sf > 2.2) { burst(2, cl(0.45 + S.slam, 0, 1.5)); S.flood = Math.min(1.6, S.flood + 0.35 * S.slam); S.sf = 0; S.sternN = (S.sternN || 0) + 1; S.sa = cl(0.4 + S.slam, 0, 1.3); S.sternP = S.sa; S.lens = Math.min(1, S.lens + S.slam * 0.5); } else if (over > 0.12 && S.sf > 2.6) { burst(2, cl(0.35 + over, 0, 1.3)); S.sf = 0; S.sternN = (S.sternN || 0) + 1; S.sa = cl(0.45 + over * 0.9, 0, 1.3); S.sternP = S.sa; } S.sf += dt; S.sa *= Math.exp(-dt / 2.6); S.sz += ((S.p * 5 + S.vp * 2) - S.sz) * f(0.8); for (var b of S.B) b[0] += dt; S.sx += ((-S.r * 9 - S.vr * 2) - S.sx) * f(0.7);
       /* 立っている人: 足元が傾くと体が遅れて流れ、こらえて戻る */
       var lat = -G * S.r * 0.62 - ar * 2.4; S.vbx += (lat * 1.55 - S.bx * 7.5 - S.vbx * 2.6) * dt; S.bx = cl(S.bx + S.vbx * dt, -0.62, 0.62); S.vby += (-(ay + ap * 5) * 1.6 - S.by * 34 - S.vby * 6.5 - S.slam * 11) * dt; S.by = cl(S.by + S.vby * dt, -0.42, 0.22); S.hp += (S.p - S.hp) * f(0.16); S.hr += (S.r - S.hr) * f(0.20);
       S.blur += (cl((S.V - V0 - 1.8) / 5, 0, 1) * 0.8 + S.slam * 1.05 + 0.16 * ss(1.2, 2.0, S.amp) * cl(Math.abs(S.vr) * 1.1 + Math.abs(S.vp) * 1.4, 0, 1) - S.blur) * f(0.20);
@@ -18337,7 +18340,7 @@
 
     // 突風で風速が揺れても、海はすぐには変わらない: 波の高さと巻き方は約8秒かけて追いつかせ、模様の流れは移動量を積み上げる。返すのは、ならした波の高さ
     calm: function(t, amp, wind) {
-      var dt = t - this.seaT; this.seaT = t; if (!(dt >= 0.0) || dt > 5.0) { this.seaA = amp; this.seaW = wind; this.camM = this.stand(amp); this.camG = this.camM; this.camK = 1.0; this.lowT = 0.0; this.easeT = 0.0; return amp; }
+      this.seaAt = performance.now(); var dt = t - this.seaT; this.seaT = t; if (!(dt >= 0.0) || dt > 5.0) { this.seaA = amp; this.seaW = wind; this.camM = this.stand(amp); this.camG = this.camM; this.camK = 1.0; this.lowT = 0.0; this.easeT = 0.0; return amp; }
       var k = 1.0 - Math.exp(-dt / 8.0); this.seaA += (amp - this.seaA) * k; this.seaW += (wind - this.seaW) * k; this.driftX += wind * dt; this.driftY += Math.min(Math.abs(wind), 14.0) * dt;
       // 立つ位置は、波の届く限界が動いた時だけ数歩ずらす。下がるのはすぐ、前へ戻るのは20秒落ち着いてから。天気が変わって波がはっきり小さくなった時は、足元の波が引きしだい戻る (毎回少しずつ動かすと、砂と岩を毎回描き直すことになる)
       this.easeT = this.stand(amp) < this.camG - 2.0 ? this.easeT + dt : 0.0; var m = this.stand(this.seaA); this.lowT = m < this.camG - 0.75 ? this.lowT + dt : 0.0; if (this.camK >= 1.0 && (m > this.camG + 0.25 || this.lowT > 20.0 || this.lowT > 3.0 && this.easeT > 8.0 && m - this.stand(amp) < 1.2)) { this.lowT = 0.0; this.camA = this.camM; this.camG = clampNum(m + 0.15, 5.6, 11.2); this.camK = 0.0; if (Math.abs(this.camG - this.camA) < 0.02) this.camK = 1.0; }
@@ -20306,7 +20309,54 @@
   window.NOGAMIN_FISHING_WEBGPU_SPOTS = SPOT_LIST.slice(); // このエンジンで使えるマップの番号の一覧
   // sounds.txt から呼ぶ。橋のある汽水域で、いま実際に描いている電車と車の位置を返す (音をぴったり合わせるため)。
   // 座標は橋の向きにそろえた m。viewX / viewZ は見ている人の位置、yaw は橋から見た視線の向き。描いていない時は null
+  // 田園の車の位置。式は WGSL の carXZ / farmP / FP と同じ (path 0,1 は幹線道路、2,3 は農道)
+  var FIELD_ROAD = [[-31.0, -60.0], [-31.4, 0.0], [-31.6, 21.0], [-31.0, 26.3], [-29.0, 30.6], [-25.2, 33.7], [-20.0, 35.1], [0.0, 35.6], [30.0, 35.2], [36.5, 35.7], [41.2, 38.1], [44.0, 42.4], [45.4, 48.6], [47.6, 54.5], [51.4, 60.0], [56.4, 64.4], [63.0, 68.0], [69.0, 70.8], [72.2, 73.8], [73.0, 78.25]];
+  function fieldCarXZ(path, s) {
+    if (path === 0) return [s, 81.75];
+    if (path === 1) return [-s, 78.25];
+    if (path === 2 && s > 217.35) return [73.0 - (s - 217.35), 78.25];
+    if (path === 3 && s < 0.0) return [73.0 - s, 78.25];
+    var r = path === 3 ? 217.35 - s : s;
+    for (var i = 0; i < 19; i++) { var a = FIELD_ROAD[i], b = FIELD_ROAD[i + 1]; var l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (r < l || i === 18) return [a[0] + (b[0] - a[0]) * r / l, a[1] + (b[1] - a[1]) * r / l]; r -= l; }
+    return FIELD_ROAD[0];
+  }
+  function fieldTraffic() {
+    if (!paddyTraffic.at || performance.now() - paddyTraffic.at > 3000.0) return null;
+    var U = bakeMgr.uData;
+    return {
+      spot: 11, viewX: U[52], viewZ: U[54], yaw: U[56],
+      cars: paddyTraffic.cars.filter(function(c) { return !!c; }).map(function(c) { var q = fieldCarXZ(c.path, c.s); return { ref: c, x: q[0], z: q[1], speed: c.v, kind: c.kind, path: c.path }; })
+    };
+  }
+  // sounds.txt から呼ぶ。x の所の波打ち際に、次の波が着くまでの秒数 (wait) と、その波の大きさ (size)・荒れ具合 (storm)。式は surfGeo.swash と同じ。描いていない時は null
+  window.getNogaminFishingSurf = function(x) {
+    if (gpu.activeSpotKey !== 9 || !(surfGeo.seaT >= 0.0) || !surfGeo.seaAt) return null;
+    var late = (performance.now() - surfGeo.seaAt) * 0.001; if (late > 3.0) return null;
+    var th = (surfGeo.seaT + late) / 8.0 + surfGeo.warp(x, 0.0); var n = Math.floor(th) + 1.0;
+    return { id: n, wait: (n - th) * 8.0, size: clampNum(surfGeo.ampN(n, x), 0.45, 1.15), amp: surfGeo.seaA, storm: surfGeo.stormK(surfGeo.seaA), bars: [2, 0].map(function(j) { // 荒れた日に巻いて砕ける所 (手前の段・手前の砂州): 沖へ何mか、波打ち際に着く何秒前か、どれだけ強く巻くか
+      var d = surfGeo.barD(j, x, n); return { dist: d + surfGeo.camM, before: 24.57 * (Math.sqrt(0.35 + 0.026 * d) - 0.5916), curl: surfGeo.curlOn(j, x, n, surfGeo.stormK(surfGeo.seaA)) };
+    }) };
+  };
+  // しぶきの上がる所。周期と位相は、それぞれの釣り場の WGSL (spray / vs_spray) と同じ式。[x, z, 大きさ, 位相(周期の何回分)]
+  var IMPACT_SITES = {
+    // 防波堤: 3.6mおきの列。列ごとのばらつき (最大 0.22 周期) は平均で見る
+    0: { per: 5.02655, sites: [-2, -1, 0, 1, 2].map(function(n) { return [n * 3.6 + 1.8, 5.5, 1.0, n * 3.6 * 0.33 / 6.28318 + 0.11]; }) },
+    // 灯台沖磯: 足場の磯の近い所と、沖の岩
+    1: { per: 5.236, sites: [[5.3, 7.2, 0.7], [6.6, 13.2, 1.0], [-11.0, 8.6, 0.8], [-24.0, 45.6, 1.7], [-8.0, 41.6, 1.9], [-82.0, 90.0, 3.8]].map(function(e) { var z = e[1] + 19.2; return [e[0], z, e[2], (e[0] * 0.045 + z * 0.140 - 0.3) * 0.159155]; }) },
+    // 断崖: しぶきの大きい岩だけ
+    4: { per: 6.8295, sites: [[-14.48, 11.34, 1.20, 0.713], [-12.46, 19.88, 1.02, 0.626], [7.66, 41.87, 1.75, 0.968], [-6.22, 53.32, 1.39, 0.490], [1.72, 59.55, 1.64, 0.471]].map(function(e) { return [e[0], e[1], e[2], (e[0] * 0.10 + e[1] * 0.99) * 0.115 / 6.28318 - 0.25 + e[3] * 0.18]; }) }
+  };
+  // sounds.txt から呼ぶ。磯などは hits = 次にしぶきが上がるまでの秒数 (wait)・大きさ (size)・場所。トロール船は、船首と船尾が波を叩いた回数と強さ。描いていない時は null
+  window.getNogaminFishingImpacts = function() {
+    var k = gpu.activeSpotKey; var late = (performance.now() - (gpu.seaAt || -9e9)) * 0.001; if (late > 3.0) return null;
+    var U = bakeMgr.uData; var o = { spot: k, amp: gpu.seaA, viewX: U[52], viewZ: U[54], yaw: U[56], hits: null, ship: null };
+    if (k === 3) { var S = trollGeo.sim && trollGeo.sim.S; if (!S) return null; o.amp = S.amp; o.ship = { bowN: S.bowN || 0, bowP: S.bowP || 0.0, bowX: S.bowX || 0.0, sternN: S.sternN || 0, sternP: S.sternP || 0.0 }; return o; }
+    var L = IMPACT_SITES[k]; if (!L) return null; var t = (gpu.clock || 0.0) + late;
+    o.hits = L.sites.map(function(e, i) { var ph = t / L.per + e[3]; var n = Math.floor(ph) + 1.0; return { key: i, id: n, wait: (n - ph) * L.per, size: e[2], x: e[0], z: e[1] }; });
+    return o;
+  };
   window.getNogaminFishingTraffic = function() {
+    if (gpu.activeSpotKey === 11) return fieldTraffic();
     if (gpu.activeSpotKey !== 2 || !estGeo.ready || !(estGeo.carT >= 0.0)) return null;
     var late = (performance.now() - (estGeo.carAt || 0)) * 0.001; if (late > 3.0) return null;
     var U = bakeMgr.uData; var t = estGeo.carT + late;
