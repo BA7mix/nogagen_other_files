@@ -16102,7 +16102,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第100弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第101弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -19974,7 +19974,7 @@
       layers: function(enc, S, pos, env, wv, el0, elH, now) {
         var self = this; var dev = this.dev; var Q = this.Q; var L = this.L; var i = 0; var hf = 'rgba16float'; var X = GPUTextureUsage; var W = Q.tw / 8; var H = Q.th; var mw = Math.round(W * 0.4); var mh = Math.round(H * 0.4); var fine = C.fog ? (gpu.isAndroid ? new Array(1.5, 1.25) : new Array(1.4, 1.2)) : null; if (fine) { W = Math.min(512, Math.round(W * fine.at(0))); H = Math.min(2048, Math.round(H * fine.at(1))); } var df = C.fog ? 'rg16float' : 'r16float'; // 12は草の葉が細いので、木の絵だけ細かくする
         if (!L) {
-          L = { tex: new Array(), n: 0, at: 0, pos: '', ub: new Array(), sk: '', rush: 0, turn: 0, bAt: 0, bN: 0, bK: '', bRush: 0, kd: null, bindK: null }; var T = function(label, a, b, f, s, u) { var t = dev.createTexture({ label: C.label + label, size: { width: a, height: b }, format: f, sampleCount: s, usage: u }); L.tex.push(t); return t; }; var RA = X.RENDER_ATTACHMENT; var TB = X.TEXTURE_BINDING;
+          L = { tex: new Array(), age: new Array(16).fill(0), bAge: new Array(24).fill(0), c: 0, n: 0, at: 0, pos: '', ub: new Array(), sk: '', rush: 0, turn: 0, bAt: 0, bN: 0, bK: '', bRush: 0, kd: null, bindK: null }; var T = function(label, a, b, f, s, u) { var t = dev.createTexture({ label: C.label + label, size: { width: a, height: b }, format: f, sampleCount: s, usage: u }); L.tex.push(t); return t; }; var RA = X.RENDER_ATTACHMENT; var TB = X.TEXTURE_BINDING;
           if (!C.fog) L.sky = T('LSky', Q.tw, H, hf, 1, RA | TB).createView(); L.tr = T('LTr', W * 8, H, hf, 1, X.COPY_DST | TB); L.di = T('LDi', W * 8, H, df, 1, X.COPY_DST | TB); if (this.eco && C.fog) { L.base = T('LBase', Q.tw, Q.th, hf, 1, RA | TB).createView(); } this.bindA = null; L.mt = T('LMt', mw * 8, mh, hf, 1, X.COPY_DST | TB);
           L.sC = T('LsC', W, H, hf, 4, RA).createView(); L.sD = T('LsD', W, H, df, 4, RA).createView(); L.sZ = T('LsZ', W, H, 'depth24plus', 4, RA).createView(); L.rC = T('LrC', W, H, hf, 1, RA | X.COPY_SRC); L.rD = T('LrD', W, H, df, 1, RA | X.COPY_SRC);
           L.mC = T('LmC', mw, mh, hf, 4, RA).createView(); if (C.fog) L.mD = T('LmD', mw, mh, df, 4, RA).createView(); L.mZ = T('LmZ', mw, mh, 'depth24plus', 4, RA).createView(); L.mR = T('LmR', mw, mh, hf, 1, RA | X.COPY_SRC); L.rCv = L.rC.createView(); L.rDv = L.rD.createView(); L.mRv = L.mR.createView();
@@ -19983,7 +19983,7 @@
         }
         if (!S.bindL && C.fog) S.bindL = S.bind; if (!S.bindL) S.bindL = dev.createBindGroup({ layout: this.bgl.g, entries: S.g.concat(new Array(L.sky), this.more.slice(1)).map(function(v, k) { return { binding: k, resource: v }; }) });
         if (C.fog && L.kd !== this.V.dist) { L.kd = this.V.dist; L.bindK = dev.createBindGroup({ layout: this.bgl.s, entries: new Array(L.vK.at(0), L.vK.at(1), this.V.dist, this.V.fog).map(function(v, k) { return { binding: k + 5, resource: v }; }) }); }
-        if (L.pos !== pos) { L.pos = pos; L.n = 0; L.at = 0; this.sort8(env, Q.R); }
+        L.c++; if (L.pos !== pos) { L.pos = pos; L.n = 0; L.at = 0; this.sort8(env, Q.R); }
         // part: 0 = 全部、1 = 木と草だけ、2 = その映り込みだけ (12は1コマごとに交代で描く)
         var one = function(k, part, half) {
           var P = new Float32Array(self.U); P[0] = part === 2 ? Q.tw : W * 8; P[1] = part === 2 ? Q.th : H; if (part) P[6] = 0.0; P[10] = 0.0; P[24] = 0.0; P[wv] = 1.0; P[wv + 1] = Q.R; P[wv + 2] = el0; P[wv + 3] = elH; P[wv + 4] = part === 2 && C.fog ? 2.0 : 1.0; P[wv + 5] = part ? 0.4 : 0.36; P[wv + 6] = k; P[wv + 7] = 8.0; var B = self.layU.at(part === 2 ? k + 8 : k); dev.queue.writeBuffer(B.b, 0, P); var clr = { r: 0, g: 0, b: 0, a: 0 };
@@ -19996,18 +19996,24 @@
         };
         if (this.eco && C.fog) { // 岩の色: 横に24に分け、霧を描くコマに1つずつ描き直す。地面を描き直した時と天気が変わった時は急ぐ
           var bk = pos + '|' + Q.done + '|' + Q.on + '|' + this.hKey; if (L.bK !== bk) { if (L.bK.split('|').at(0) !== pos) L.bN = 0; L.bK = bk; L.bRush = 24; }
-          var bn = L.bN < 24 ? (this.shown ? 6 : 12) : L.bRush > 0 ? 4 : this.tick % 2 === 1 ? 1 : 0;
+          var bn = L.bN < 24 ? (this.shown ? 6 : 12) : L.bRush > 0 ? 4 : this.tick % 4 === 3 ? 1 : 0; if (L.bN >= 24 && L.bRush < 1 && bn > 0) L.bAt = this.oldest(L.bAge, 1, env); // 落ち着いている間は、映る帯だけ
           if (this.layOn0 && probe.no('岩の絵')) bn = 0; if (bn > 0) {
             var E = new Float32Array(this.U); E[0] = Q.tw; E[1] = Q.th; E[6] = 0.0; E[10] = 0.0; E[24] = 0.0; E[wv] = 1.0; E[wv + 1] = Q.R; E[wv + 2] = el0; E[wv + 3] = elH; E[wv + 4] = 1.0; E[wv + 5] = 0.36; E[wv + 6] = 0.0; E[wv + 7] = 0.0; dev.queue.writeBuffer(this.ubW, 0, E);
             var bp = enc.beginRenderPass({ colorAttachments: new Array({ view: L.base, clearValue: { r: 0, g: 0, b: 0, a: -1 }, loadOp: L.bN < 1 ? 'clear' : 'load', storeOp: 'store' }) }); bp.setPipeline(this.pipes.at(23)); bp.setBindGroup(0, this.bindW); bp.setBindGroup(1, S.bind);
-            while (bn-- > 0) { var bx = Math.floor(Q.tw * L.bAt / 24); bp.setScissorRect(bx, 0, Math.floor(Q.tw * (L.bAt + 1) / 24) - bx, Q.th); bp.draw(6); L.bAt = (L.bAt + 1) % 24; if (L.bN < 24) L.bN++; if (L.bRush > 0) L.bRush--; } bp.end();
+            while (bn-- > 0) { var bx = Math.floor(Q.tw * L.bAt / 24); bp.setScissorRect(bx, 0, Math.floor(Q.tw * (L.bAt + 1) / 24) - bx, Q.th); bp.draw(6); L.bAge[L.bAt] = L.c; L.bAt = (L.bAt + 1) % 24; if (L.bN < 24) L.bN++; if (L.bRush > 0) L.bRush--; } bp.end();
           }
         }
         if (C.fog) {
-          if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } var n2 = L.n < 16 ? (this.shown ? 4 : 8) : L.rush > 0 ? 2 : gpu.isAndroid && this.tick % (pace.level > 0 ? 4 : 2) !== 0 ? 0 : 1; if (L.n >= 16 && this.eco && L.bRush > 0 && n2 < 2) n2 = 0; // 天気や時刻が変わった直後だけ急ぐ。Androidは落ち着いている間、2コマに1回
-          if (this.layOn0 && probe.no('木の絵')) n2 = 0; while (n2-- > 0) { one(L.at >> 1, 1 + (L.at & 1)); L.at = (L.at + 1) % 16; if (L.n < 16) L.n++; if (L.rush > 0) L.rush--; } this.layOn = L.n >= 16 && (!this.eco || L.bN >= 24); return;
+          if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } var n2 = L.n < 16 ? (this.shown ? 4 : 8) : L.rush > 0 ? 2 : gpu.isAndroid && this.tick % (pace.level > 0 ? 8 : 4) !== 1 ? 0 : 1; if (gpu.isAndroid && L.n >= 16 && L.rush < 1 && n2 > 0) L.at = this.oldest(L.age, 2, env); if (L.n >= 16 && this.eco && L.bRush > 0 && n2 < 2) n2 = 0; // 天気や時刻が変わった直後だけ急ぐ。Androidは落ち着いている間、映る区切りだけを4コマに1回 (水面と重ならない奇数コマ)
+          if (this.layOn0 && probe.no('木の絵')) n2 = 0; while (n2-- > 0) { one(L.at >> 1, 1 + (L.at & 1)); L.age[L.at] = L.c; L.at = (L.at + 1) % 16; if (L.n < 16) L.n++; if (L.rush > 0) L.rush--; } this.layOn = L.n >= 16 && (!this.eco || L.bN >= 24); return;
         }
-        var go = L.n < 8 ? (this.shown ? 2 : 4) : 1; if (this.layOn0 && probe.no('木の絵')) go = 0; while (go-- > 0) { one(L.at, 0, L.n < 8 || !gpu.isAndroid ? 0 : 1 + (L.at + L.turn) % 2); L.at = (L.at + 1) % 8; if (L.at === 0) L.turn = 1 - L.turn; if (L.n < 8) L.n++; } this.layOn = L.n >= 8;
+        var go = L.n < 8 ? (this.shown ? 2 : 4) : 1; if (this.layOn0 && probe.no('木の絵')) go = 0; if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } if (gpu.isAndroid && L.n >= 8 && L.rush < 1) { /* 落ち着いている間は、映る区切りだけを2コマに1回 */ if (go > 0 && this.tick % 2 === 1) { var g3 = this.oldest(L.age, 2, env); one(g3 >> 1, 0, 1 + (g3 & 1)); L.age[g3] = L.c; } this.layOn = true; return; } if (L.n >= 8 && L.rush > 0) L.rush--; while (go-- > 0) { one(L.at, 0, L.n < 8 || !gpu.isAndroid ? 0 : 1 + (L.at + L.turn) % 2); L.at = (L.at + 1) % 8; if (L.at === 0) L.turn = 1 - L.turn; if (L.n < 8) L.n++; } this.layOn = L.n >= 8;
+      },
+      // 画面に映る区切りのうち、描いてから一番長くたった番号。視点を振って新しく見えた所が、先に選ばれる
+      oldest: function(age, div, env) {
+        var R = this.Q.R; var n = age.length / div; var half = Math.atan(env.fovScale * gpu.bgW / Math.max(1, gpu.bgH)) + 0.05; var best = -1; var i = 0;
+        for (i = 0; i < age.length; i++) { var a = (Math.floor(i / div) / n * 2.0 - 1.0) * R; if (a > env.camPanYaw + half || a + 2.0 * R / n < env.camPanYaw - half) continue; if (best < 0 || age.at(i) < age.at(best)) best = i; }
+        return Math.max(0, best);
       },
       // 横長の絵の8つの区切りごとに、入る物だけを並べておく (立つ位置が変わった時だけ)
       sort8: function(env, R) {
@@ -20661,7 +20667,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第100弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第101弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('速さ: ' + p.fps.toFixed(0) + 'fps  最も遅い1%: ' + (worst > 0 ? (1000 / worst).toFixed(0) + 'fps' : '-') + '  GPU待ち ' + p.lat.toFixed(0) + 'ms');
@@ -20786,7 +20792,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v100',
+    KEY: 'nogaminFishingGpuBoot_v101',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
