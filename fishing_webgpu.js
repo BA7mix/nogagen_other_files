@@ -11905,6 +11905,8 @@
       F + 'fs_mainR' + C4 + head('hb > 0.0', 'vec4<f32>(0.0)') + 'ds = normalize(ds);var tBack = 1e5;var col = vec3<f32>(0.0);' + sky + lim + mill + post +
       F + 'fs_mainK' + C4 + head('!cu9', 'vec4<f32>(0.0)') + 'ds = normalize(ds);gCurl = textureLoad(u_gc, q9, 0);let tBack = hb;var col = air(shadeCurl(ori + ds * hb, ds, hb, px), hb);' + lim + post;
   }
+  // 60fpsで描いている間 (iPhone・iPad)、雲やさざ波のようにゆっくり変わる絵は1コマおきにする。秒あたりの回数は30fpsの時と同じ。k = どちらのコマで描くか
+  function slow60(k) { return !pace.fast || gpu.paintedFrames % 2 === k; }
   function halves9() { return gpu.profile === 'pc' && pcGpu.type === 'chip' && panOn(9); }
   function buildSpotWgsl(spotKey, loop) { var c = buildSpotCode(spotKey); return spotKey === 9 && !loop && halves9() ? split9(c, 0) : c; }
   // 風: 突風で風速が変わるたびに「風速×経過時間」の式が一気に飛ぶので、流れた距離を積み上げて渡す。風速そのものも約2秒かけて追いつかせる
@@ -16660,7 +16662,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第155弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第156弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -16886,7 +16888,7 @@
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else { run(new Array(this.V.cloud), 2, false, cloudCut(this, 5, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else if (slow60(0)) { run(new Array(this.V.cloud), 2, false, cloudCut(this, 5, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 3, false, null); }
       if (this.mtnKey !== ek && (this.mtnKey === '' || now - this.drawAt >= 200)) { this.mtnKey = ek; this.key = ''; run(new Array(this.V.mtn), 7, false, null); }
       if (this.pan) { if (this.wide(enc, w, h, env, run, ek) === 'wait') return 'wait'; return this.bind; }
@@ -17212,7 +17214,7 @@
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else { run(new Array(this.V.cloud), 2, false, cloudCut(this, 11, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else if (slow60(0)) { run(new Array(this.V.cloud), 2, false, cloudCut(this, 11, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 3, false, null); }
       // 稲の高さは季節で変わるので、季節が変わったら地形を少しずつ焼き直す。遠くの山は天気が変わった時
       var se = Math.round(f[9]); if (this.season !== se) { this.season = se; this.bake('near', this.NW, this.NW / 2, 16); this.bake('far', this.FW, this.FW, 24); } if (this.mtnKey !== sky && (this.mtnKey === '' || (this.shown && now - this.drawAt >= 200))) { this.mtnKey = sky; this.bake('hill', this.MW, this.MH, 20); }
@@ -17648,7 +17650,7 @@
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else { run(new Array(this.V.cloud), 2, false, cloudCut(this, 8, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else if (slow60(0)) { run(new Array(this.V.cloud), 2, false, cloudCut(this, 8, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 3, false, null); }
       if (this.mtnKey !== ek && (this.mtnKey === '' || now - this.drawAt >= 200)) { this.mtnKey = ek; run(new Array(this.V.mtn), 7, false, null); }
       if (this.pan) { if (this.wide(enc, w, h, env, run, ek + '_' + this.want.toFixed(3)) === 'wait') return 'wait'; return this.bind; }
@@ -17731,7 +17733,7 @@
       // cut = [左, 上, 幅, 高さ]。無ければ全体
       var run = function(list, k, bs, keep, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: zero, loadOp: keep ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(d); p.setPipeline(self.pipes.at(k)); bs.forEach(function(b, n) { p.setBindGroup(n, b); }); if (cut) p.setScissorRect(cut.at(0), cut.at(1), cut.at(2), cut.at(3)); p.draw(6); p.end(); };
       var A = this.skyKey.split('_'); var tk = A.at(0) + '_' + A.at(2); var pos = env.camX.toFixed(3) + '_' + env.camY.toFixed(3); var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_'); if (Q.pos !== pos) { Q.posAt = Q.pos === '' ? 0 : now; Q.pos = pos; } var calm = now - Q.posAt > 90;
-      if (Q.skyKey !== tk) { Q.skyKey = tk; run(Q.sky.g, 15, new Array(this.bindU), false, null); } else { run(Q.sky.g, 15, new Array(this.bindU), true, new Array(0, Q.strip * 20, 1024, 20)); Q.strip = (Q.strip + 1) % 16; }
+      if (Q.skyKey !== tk) { Q.skyKey = tk; run(Q.sky.g, 15, new Array(this.bindU), false, null); } else if (slow60(1)) { run(Q.sky.g, 15, new Array(this.bindU), true, new Array(0, Q.strip * 20, 1024, 20)); Q.strip = (Q.strip + 1) % 16; }
       var fov = env.fovScale; var asp = w / h; var half = Math.atan(fov * asp); var px = 2.0 * fov / Math.max(200, this.refH || h); var R = Math.min(1.98, 0.91 + half); var tw = Math.min(gpu.isAndroid ? 2048 : gpu.isMobile ? 2800 : 4096, Math.round(2.0 * R / px * 1.05)); var v0 = -0.285 - fov - 0.11; var vH = 0.05 - v0; var th = Math.min(gpu.isAndroid ? 1024 : gpu.isMobile ? 1280 : 2048, Math.round(vH / px * 1.05)); var bk = pos + '|' + this.skyKey + '|' + tw + 'x' + th; var on = Q.on ? Q.b : Q.a; var B = Q.on ? Q.a : Q.b; var STEP = 40;
       var fits = function(s) { return Boolean(s && s.ok && s.pos === pos && s.tk === tk && Math.abs(env.camPanYaw) + half <= s.R + 0.002 && env.basePitch - fov >= v0 - 0.002); }; var ok = fits(on);
       if (Q.at >= 0 && (B.pos !== pos || B.tk !== tk || B.w !== tw || B.h !== th || B.R !== R)) Q.at = -1; // 途中で場所か時間帯・画面の大きさが変わったら、やり直す
@@ -17766,7 +17768,7 @@
       var run = function(view, n, b, cut) { var p = enc.beginRenderPass({ colorAttachments: new Array({ view: view, clearValue: zero, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }) }); p.setPipeline(self.pipes.at(n)); p.setBindGroup(0, b); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       // 空と街の描き直しは専用の時刻 (skyAt) で間をあける。映り込みの空の時刻 (refAt) は0.1秒ごとに進むので、共用すると時間帯の変化を拾えない
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.skyAt >= 200);
-      if (fresh) { this.skyKey = sky; this.skyAt = now; run(V.cloud, 0, this.bindN, null); } else { run(V.cloud, 0, this.bindN, cloudCut(this, 0, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; this.skyAt = now; run(V.cloud, 0, this.bindN, null); } else if (slow60(0)) { run(V.cloud, 0, this.bindN, cloudCut(this, 0, env, gpu.bgW, gpu.bgH, 4.7, false)); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(V.ref, 1, this.bindN, null); }
       var first = !this.cityOk; // 街の最初の1枚ができるまでは、読み込み画面のまま1帯ずつ描く
       // 天気が少しずつ混ざっている間は、いま描いている1枚を描き終えてから次へ進む
@@ -17777,7 +17779,7 @@
       }
       if (panOn(0)) { if (this.wide(enc, w, h, env, first) === 'wait') return 'wait'; }
       if (first) return 'wait';
-      this.tick++; var eachR = !gpu.isMobile && !(panOn(0) && pcGpu.type === 'chip'); if (eachR || this.tick === 1 || this.tick % 2 === 0) this.mips(enc, V.r1, 4); if (eachR || this.tick % 2 === 1) this.mips(enc, V.r2, 5); // スマホはさざ波を1枚ずつ交互に描く
+      var go9 = slow60(1); if (go9) this.tick++; var eachR = !gpu.isMobile && !(panOn(0) && pcGpu.type === 'chip'); if (go9 && (eachR || this.tick === 1 || this.tick % 2 === 0)) this.mips(enc, V.r1, 4); if (go9 && (eachR || this.tick % 2 === 1)) this.mips(enc, V.r2, 5); // スマホはさざ波を1枚ずつ交互に描く
       run(V.wn, 2, this.bindU, null); run(V.wf, 3, this.bindU, null);
       if (panOn(0)) { this.sea0(enc, env); return this.bind; }
       // 視点が動いている間は小さく描き、0.1秒ほど止まったら細かく描き直す
@@ -18644,7 +18646,7 @@
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, all ? self.bindU : self.bindN); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else { run(new Array(this.V.cloud), 2, false, cloudCut(this, 4, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else if (slow60(0)) { run(new Array(this.V.cloud), 2, false, cloudCut(this, 4, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 3, false, null); }
       if (this.pan) { if (this.wide(enc, w, h, env, run, ek) === 'wait') return 'wait'; run(this.sea, 10, true, null); return this.bind; } // 海の大きな動きは毎回、小さい絵に計算する
       var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_'); if (this.key !== cam || (this.envKey !== ek && now - this.drawAt >= 200)) { this.key = cam; this.envKey = ek; this.drawAt = now; run(this.V.g, 4, true, null); }
@@ -18848,12 +18850,12 @@
       var f = bakeMgr.uData; var U = this.U; for (i = 0; i < 52; i++) U[i] = f[i]; U[0] = w; U[1] = h; U[3] = this.sim.S.amp; U[17] = this.sim.S.wind; U[20] = this.driftX % 100000.0; U[26] = f[63]; dev.queue.writeBuffer(this.ub, 0, U); dev.queue.writeBuffer(this.kb, 0, this.sim.K);
       var run = function(view, k, b, cut, b1) { var d = { colorAttachments: new Array({ view: view, clearValue: zero, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }) }; var p = enc.beginRenderPass(k === 7 ? dbg.timed(d, 0) : k === 2 ? dbg.timed(d, 3, 1) : k === 3 ? dbg.timed(d, 3, 2) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, b); if (b1) p.setBindGroup(1, b1); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
-      if (fresh) { this.skyKey = sky; run(V.cloud, 0, this.bindN, null); } else if (pcGpu.type !== 'chip' || this.tick % 2 === 0) { run(V.cloud, 0, this.bindN, cloudCut(this, 3, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; } // 内蔵GPUのPCは、雲を1コマおきに描き足す
+      if (fresh) { this.skyKey = sky; run(V.cloud, 0, this.bindN, null); } else if (pcGpu.type !== 'chip' ? slow60(0) : this.tick % 2 === 0) { run(V.cloud, 0, this.bindN, cloudCut(this, 3, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; } // 内蔵GPUのPCは、雲を1コマおきに描き足す
       if (fresh || now - this.refAt >= (lite ? 200 : 100)) { this.refAt = now; run(V.ref, 1, this.bindN, null); }
-      this.tick++; var eachR = !lite && pcGpu.type !== 'chip'; if (eachR || this.tick === 1 || this.tick % 2 === 0) this.mips(enc, V.r1, 4); if (eachR || this.tick % 2 === 1) this.mips(enc, V.r2, 5); // Android と内蔵GPUのPCはさざ波を1枚ずつ交互に描く
+      this.tick++; var eachR = !lite && pcGpu.type !== 'chip' && !pace.fast; if (eachR || this.tick === 1 || this.tick % 2 === 0) this.mips(enc, V.r1, 4); if (eachR || this.tick % 2 === 1) this.mips(enc, V.r2, 5); // Android と内蔵GPUのPCはさざ波を1枚ずつ交互に描く
       run(V.wn, 2, this.bindW, null); run(V.wf, 3, this.bindW, null);
-      var s = enc.beginRenderPass(dbg.timed({ colorAttachments: new Array({ view: V.shad, clearValue: { r: 1, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }), depthStencilAttachment: { view: V.shz, depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'discard' } }, 4));
-      if (this.W.n) { s.setPipeline(this.pipes.at(8)); s.setBindGroup(0, this.bindW); s.setVertexBuffer(0, this.W.v); s.setIndexBuffer(this.W.i, 'uint16'); s.drawIndexed(this.W.n); } s.end();
+      if (slow60(1)) { var s = enc.beginRenderPass(dbg.timed({ colorAttachments: new Array({ view: V.shad, clearValue: { r: 1, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }), depthStencilAttachment: { view: V.shz, depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'discard' } }, 4));
+      if (this.W.n) { s.setPipeline(this.pipes.at(8)); s.setBindGroup(0, this.bindW); s.setVertexBuffer(0, this.W.v); s.setIndexBuffer(this.W.i, 'uint16'); s.drawIndexed(this.W.n); } s.end(); }
       run(V.half, 16, this.bindU, null); run(this.views.at(0), 7, this.bindU, null, this.bindC); this.boat(enc, env); return this.bindM;
     },
     // 海の前に呼ぶ。船・糸・仕掛け・鳥・しぶきを輪郭なめらかに描いておく。船で隠れる所の海は計算しない
@@ -19075,7 +19077,7 @@
       var run = function(list, k, land, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 3 ? dbg.timed(d, 0) : k === 7 ? dbg.timed(d, 3, 1) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, self.bind0); if (land) p.setBindGroup(1, self.bindL); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var f = bakeMgr.uData; var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)) + '_' + (this.pan ? this.ampStep(f[3]) : f[3]).toFixed(1); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 1, false, null); } else if (pcGpu.type !== 'chip' || (this.half = !this.half)) { run(new Array(this.V.cloud), 1, false, cloudCut(this, 9, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; } // 内蔵GPUのPCは、雲を1コマおきに描き足す
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 1, false, null); } else if (pcGpu.type !== 'chip' ? slow60(0) : (this.half = !this.half)) { run(new Array(this.V.cloud), 1, false, cloudCut(this, 9, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; } // 内蔵GPUのPCは、雲を1コマおきに描き足す
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 2, false, null); }
       // 波の高さを先に絵にしておく (画面の1点ごとに計算し直すより、ずっと軽い)。第49弾から晴れの日も使う。水煙の位置は荒れた日だけ
       run(this.pan ? new Array(this.V.sea, this.V.seaB) : new Array(this.V.sea), 7, false, null); if (this.pan) { var pn9 = enc.beginRenderPass(dbg.timed({ colorAttachments: new Array({ view: this.V.seaN, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }) }, 3, 2)); pn9.setPipeline(this.pipes.at(10)); pn9.setBindGroup(0, this.bind0); pn9.setBindGroup(1, this.bindN); pn9.draw(6); pn9.end(); } if (this.stormK(env.waveAmp) > 0.02) run(new Array(this.V.spray), 8, false, null);
@@ -19555,7 +19557,7 @@
       var run = function(list, k, all, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, k === 7 ? self.bindM : all ? self.bindU : self.bindN); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
       var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + (this.pan ? '' : '_' + f[63].toFixed(1)); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1段ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else { run(new Array(this.V.cloud), 2, false, cloudCut(this, 10, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 2, false, null); } else if (slow60(0)) { run(new Array(this.V.cloud), 2, false, cloudCut(this, 10, env, gpu.bgW, gpu.bgH, 3.5, false)); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 3, false, null); }
       if (this.mtnKey !== ek && (this.mtnKey === '' || now - this.drawAt >= 200)) { this.mtnKey = ek; run(new Array(this.V.mtn), 7, false, null); }
       if (this.pan) { if (this.mtnKey === ek) this.drawAt = now; if (this.wide(enc, w, h, env, run, ek) === 'wait') return 'wait'; return this.bind; }
@@ -19760,7 +19762,7 @@
       // 空: Android は縦に16段へ分けて毎回1段ずつ。時間帯か季節が変わった時は全体を描く
       if (!pan) { if (this.skyAt === 0 || now - this.skyAt >= 48) { this.skyAt = now; run(new Array(this.V.sky), 1, null, null, null); } }
       else if (this.moodKey !== tk) { this.moodKey = tk; run(new Array(this.V.sky), 1, null, null, null); }
-      else { var ps = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.sky, clearValue: zero, loadOp: 'load', storeOp: 'store' }) }); ps.setPipeline(this.pipes.at(1)); ps.setBindGroup(0, this.bind0); ps.setScissorRect(0, this.strip * this.V.sz.at(1), this.V.sz.at(0), this.V.sz.at(1)); ps.draw(6); ps.end(); this.strip = (this.strip + 1) % 16; }
+      else if (slow60(0)) { var ps = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.sky, clearValue: zero, loadOp: 'load', storeOp: 'store' }) }); ps.setPipeline(this.pipes.at(1)); ps.setBindGroup(0, this.bind0); ps.setScissorRect(0, this.strip * this.V.sz.at(1), this.V.sz.at(0), this.V.sz.at(1)); ps.draw(6); ps.end(); this.strip = (this.strip + 1) % 16; }
       var S = null; var mode = 0;
       if (!pan) {
         var mk = pos + '|' + ek; if (this.mirKey !== mk && (this.mirKey === '' || now - this.mirT >= 120)) { this.mirKey = mk; this.mirT = now; run(new Array(this.V.mir), 2, null, null, null); }
@@ -19999,10 +20001,10 @@
       var run = function(list, k, land, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 3 ? dbg.timed(d, 0) : d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, self.bind0); if (land) p.setBindGroup(1, self.bindL); if (cut) p.setScissorRect(cut.at(0), 0, cut.at(1), cut.at(2) || self.CH); p.draw(6); p.end(); };
       var f = bakeMgr.uData; var v = new Array(f[4].toFixed(1), f[8].toFixed(2), f[9].toFixed(1)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var sky = v.join('_'); var ek = sky + '_' + f[63].toFixed(1); var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
       // 雲の流れはゆっくりなので、横に分けて毎フレーム1か所ずつ描き直す。天気が変わった時は全体を描く
-      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 1, false, null); } else { var c1 = cloudCut({ CW: this.CW, CH: this.CH, N: 1, strip: 0 }, 1, env, gpu.bgW, gpu.bgH, 3.5, false); var sx = Math.floor(c1.at(2) * this.strip / this.N); run(new Array(this.V.cloud), 1, false, new Array(c1.at(3) + sx, Math.floor(c1.at(2) * (this.strip + 1) / this.N) - sx, c1.at(1))); this.strip = (this.strip + 1) % this.N; }
+      if (fresh) { this.skyKey = sky; run(new Array(this.V.cloud), 1, false, null); } else if (slow60(0)) { var c1 = cloudCut({ CW: this.CW, CH: this.CH, N: 1, strip: 0 }, 1, env, gpu.bgW, gpu.bgH, 3.5, false); var sx = Math.floor(c1.at(2) * this.strip / this.N); run(new Array(this.V.cloud), 1, false, new Array(c1.at(3) + sx, Math.floor(c1.at(2) * (this.strip + 1) / this.N) - sx, c1.at(1))); this.strip = (this.strip + 1) % this.N; }
       if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100)) { this.refAt = now; run(new Array(this.V.ref), 2, false, null); this.shrink(enc, this.V.refM); }
       // さざ波は1コマに1枚ずつ、交互に描き直す
-      this.tick++; if (this.rip && (this.tick === 1 || this.tick % 2 === 0)) { run(new Array(this.V.r1.v.at(0)), 11, false, null); this.shrink(enc, this.V.r1); } if (this.rip && this.tick % 2 === 1) { run(new Array(this.V.r2.v.at(0)), 12, false, null); this.shrink(enc, this.V.r2); }
+      var go9 = slow60(1); if (go9) this.tick++; if (go9 && this.rip && (this.tick === 1 || this.tick % 2 === 0)) { run(new Array(this.V.r1.v.at(0)), 11, false, null); this.shrink(enc, this.V.r1); } if (go9 && this.rip && this.tick % 2 === 1) { run(new Array(this.V.r2.v.at(0)), 12, false, null); this.shrink(enc, this.V.r2); }
       if (this.pan) return this.wide(enc, w, h, env, sky, now);
       var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch, gpu.rtW, gpu.rtH).join('_');
       if (this.key !== cam || (this.envKey !== ek && now - this.drawAt >= 200)) { this.key = cam; this.envKey = ek; this.drawAt = now; run(this.V.g, 3, true, null); }
@@ -20384,7 +20386,7 @@
       var sky = f[4].toFixed(1) + '_' + fog.toFixed(1); var ek = sky + '_' + U[6]; var W = magmaWide() ? this.wide(enc, w, h, env, ek, now) : null; if (!W) U[51] = 0.0;
        this.dev.queue.writeBuffer(this.ub, 0, U);
       var run = function(list, k, b, cut) { var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: cut ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(d); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, b); if (cut) p.setScissorRect(cut.at(3) || 0, cut.at(0), cut.at(2) || self.CW, cut.at(1)); p.draw(6); p.end(); };
-      if (this.skyKey !== sky) { this.skyKey = sky; run(new Array(this.V.cloud), 2, this.bindN, null); } else { run(new Array(this.V.cloud), 2, this.bindN, cloudCut(this, 7, env, gpu.bgW, gpu.bgH, 4.7, true)); this.strip = (this.strip + 1) % this.N; }
+      if (this.skyKey !== sky) { this.skyKey = sky; run(new Array(this.V.cloud), 2, this.bindN, null); } else if (slow60(0)) { run(new Array(this.V.cloud), 2, this.bindN, cloudCut(this, 7, env, gpu.bgW, gpu.bgH, 4.7, true)); this.strip = (this.strip + 1) % this.N; }
       var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_'); 
       // 溶岩の高さと温度の絵。止まっている間は、手前の半分と奥の半分を交互に描く。視点が動いた時と間があいた時は、見える所を全部描く (見えない所は計算式の側で省く)
       var LW = this.lw; var LH = this.lh; var turn = this.key !== cam; var far = Math.abs(env.camPanYaw - this.lavaYaw) > 0.05 || Math.abs(env.basePitch - this.lavaPit) > 0.05; var all = (turn && (!magmaWide() || far)) || now - this.lavaT > 120; if (all) { this.lavaYaw = env.camPanYaw; this.lavaPit = env.basePitch; } this.lavaH = all ? 0 : 1 - this.lavaH; this.lavaT = now;
@@ -20554,7 +20556,7 @@
         };
         if (this.eco && C.fog) { // 岩の色: 横に24に分け、霧を描くコマに1つずつ描き直す。地面を描き直した時と天気が変わった時は急ぐ
           var bk = pos + '|' + Q.done + '|' + Q.on + '|' + this.hKey; if (L.bK !== bk) { if (L.bK.split('|').at(0) !== pos) L.bN = 0; L.bK = bk; L.bRush = 24; }
-          var bn = L.bN < 24 ? (this.shown ? 6 : 12) : L.bRush > 0 ? 4 : this.tick % 4 === 3 ? 1 : 0; if (L.bN >= 24 && L.bRush < 1 && bn > 0) L.bAt = this.oldest(L.bAge, 1, env); // 落ち着いている間は、映る帯だけ
+          var bn = L.bN < 24 ? (this.shown ? 6 : 12) : L.bRush > 0 ? 4 : this.tick % (pace.fast ? 8 : 4) === 3 ? 1 : 0; if (L.bN >= 24 && L.bRush < 1 && bn > 0) L.bAt = this.oldest(L.bAge, 1, env); // 落ち着いている間は、映る帯だけ
           if (this.layOn0 && probe.no('岩の絵')) bn = 0; if (bn > 0) {
             var E = new Float32Array(this.U); E[0] = Q.tw; E[1] = Q.th; E[6] = 0.0; E[10] = 0.0; E[24] = 0.0; E[wv] = 1.0; E[wv + 1] = Q.R; E[wv + 2] = el0; E[wv + 3] = elH; E[wv + 4] = 1.0; E[wv + 5] = 0.36; E[wv + 6] = 0.0; E[wv + 7] = 0.0; dev.queue.writeBuffer(this.ubW, 0, E);
             var bp = enc.beginRenderPass({ colorAttachments: new Array({ view: L.base, clearValue: { r: 0, g: 0, b: 0, a: -1 }, loadOp: L.bN < 1 ? 'clear' : 'load', storeOp: 'store' }) }); bp.setPipeline(this.pipes.at(23)); bp.setBindGroup(0, this.bindW); bp.setBindGroup(1, S.bind);
@@ -20562,10 +20564,10 @@
           }
         }
         if (C.fog) {
-          if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } var n2 = L.n < 16 ? (this.shown ? 4 : 8) : L.rush > 0 ? 2 : this.slim && this.tick % (!gpu.isAndroid ? 2 : pace.level > 0 ? 8 : 4) !== 1 ? 0 : 1; if (this.slim && L.n >= 16 && L.rush < 1 && n2 > 0) L.at = this.oldest(L.age, 2, env); if (L.n >= 16 && this.eco && L.bRush > 0 && n2 < 2) n2 = 0; // 天気や時刻が変わった直後だけ急ぐ。Androidは落ち着いている間、映る区切りだけを4コマに1回 (水面と重ならない奇数コマ)
+          if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } var n2 = L.n < 16 ? (this.shown ? 4 : 8) : L.rush > 0 ? 2 : this.slim && this.tick % (!gpu.isAndroid ? (pace.fast ? 4 : 2) : pace.level > 0 ? 8 : 4) !== 1 ? 0 : 1; if (this.slim && L.n >= 16 && L.rush < 1 && n2 > 0) L.at = this.oldest(L.age, 2, env); if (L.n >= 16 && this.eco && L.bRush > 0 && n2 < 2) n2 = 0; // 天気や時刻が変わった直後だけ急ぐ。Androidは落ち着いている間、映る区切りだけを4コマに1回 (水面と重ならない奇数コマ)
           if (this.layOn0 && probe.no('木の絵')) n2 = 0; while (n2-- > 0) { one(L.at >> 1, 1 + (L.at & 1)); L.age[L.at] = L.c; L.at = (L.at + 1) % 16; if (L.n < 16) L.n++; if (L.rush > 0) L.rush--; } this.layOn = L.n >= 16 && (!this.eco || L.bN >= 24); return;
         }
-        var go = L.n < 8 ? (this.shown ? 2 : 4) : 1; if (this.layOn0 && probe.no('木の絵')) go = 0; if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } if (this.slim && L.n >= 8 && L.rush < 1) { /* 落ち着いている間は、映る区切りだけを2コマに1回 */ if (go > 0 && this.tick % 2 === 1) { var g3 = this.oldest(L.age, 2, env); one(g3 >> 1, 0, 1 + (g3 & 1)); L.age[g3] = L.c; } this.layOn = true; return; } if (L.n >= 8 && L.rush > 0) L.rush--; while (go-- > 0) { one(L.at, 0, L.n < 8 || !this.slim ? 0 : 1 + (L.at + L.turn) % 2); L.at = (L.at + 1) % 8; if (L.at === 0) L.turn = 1 - L.turn; if (L.n < 8) L.n++; } this.layOn = L.n >= 8;
+        var go = L.n < 8 ? (this.shown ? 2 : 4) : 1; if (this.layOn0 && probe.no('木の絵')) go = 0; if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } if (this.slim && L.n >= 8 && L.rush < 1) { /* 落ち着いている間は、映る区切りだけを2コマに1回 */ if (go > 0 && this.tick % 2 === 1) { var g3 = this.oldest(L.age, 2, env); one(g3 >> 1, 0, 1 + (g3 & 1)); L.age[g3] = L.c; } this.layOn = true; return; } if (L.n >= 8 && L.rush < 1 && !slow60(1)) go = 0; if (L.n >= 8 && L.rush > 0) L.rush--; while (go-- > 0) { one(L.at, 0, L.n < 8 || !this.slim ? 0 : 1 + (L.at + L.turn) % 2); L.at = (L.at + 1) % 8; if (L.at === 0) L.turn = 1 - L.turn; if (L.n < 8) L.n++; } this.layOn = L.n >= 8;
       },
       // 画面に映る区切りのうち、描いてから一番長くたった番号。視点を振って新しく見えた所が、先に選ばれる
       oldest: function(age, div, env) {
@@ -20623,7 +20625,7 @@
         var part = function(v, k, x0, x1, y0, y1, first) { var p = enc.beginRenderPass({ colorAttachments: new Array({ view: v, clearValue: blk, loadOp: first ? 'clear' : 'load', storeOp: 'store' }) }); p.setPipeline(self.pipes.at(k)); p.setBindGroup(0, self.bindN); p.setScissorRect(x0, y0, x1 - x0, y1 - y0); p.draw(6); p.end(); };
         var fresh = this.skyKey !== sky && (this.skyKey === '' || now - this.refAt >= 200);
         // 雲はゆっくりなので、横に分けて毎コマ1段ずつ描き直す。天気が変わった時は全体を描く
-        if (fresh) { this.skyKey = sky; part(this.V.cloud, 3, cx0, cx1, 0, cy1, true); } else if ((!calmA || this.tick % 2 === 0) && !probe.no('雲')) { var y0 = Math.floor(cy1 * this.strip / this.N); part(this.V.cloud, 3, cx0, cx1, y0, Math.floor(cy1 * (this.strip + 1) / this.N), false); this.strip = (this.strip + 1) % this.N; }
+        if (fresh) { this.skyKey = sky; part(this.V.cloud, 3, cx0, cx1, 0, cy1, true); } else if ((!calmA ? slow60(0) : this.tick % (pace.fast ? 4 : 2) === 0) && !probe.no('雲')) { var y0 = Math.floor(cy1 * this.strip / this.N); part(this.V.cloud, 3, cx0, cx1, y0, Math.floor(cy1 * (this.strip + 1) / this.N), false); this.strip = (this.strip + 1) % this.N; }
         if (calmA && !fresh) { if (this.tick % 3 === 1 && !probe.no('雲')) { this.refAt = now; part(this.V.ref, 4, rx0, rx1, 24 * this.refStrip, 24 * (this.refStrip + 1), false); this.refStrip = (this.refStrip + 1) % 8; } } // Androidで落ち着いている間は、映る空を8段に分けて描く
         else if (fresh || now - this.refAt >= (gpu.isAndroid ? 200 : 100) && !probe.no('雲')) { this.refAt = now; part(this.V.ref, 4, 0, 512, 0, 192, fresh); }
         if (this.hAt < 0 && this.hKey !== sky && (this.hKey === '' || now - this.hTime > 500) && !(C.panK && this.Q && this.Q.at >= 0)) { this.hAt = 0; this.hTo = sky; }
@@ -20638,7 +20640,7 @@
           if (this.job >= 0) { var a = Math.floor(h * this.job / this.GN); run(this.V.fine.g, 6, this.bindU, w, a, Math.floor(h * (this.job + 1) / this.GN), this.job === 0 && this.small); this.job++; if (this.job >= this.GN) { this.job = -1; this.gk = this.jobKey; this.drawAt = now; this.small = false; this.bind = this.V.fine.bind; this.views = this.V.fine.dist; run(new Array(this.V.mir, this.V.mirD), 7, this.bindU, 0, 0, 0, true); this.mtAt = 0; } }
         }
         own = this.small ? this.V.fast.own : this.V.fine.own; }
-        var fogNow = this.key + this.size; if (C.panK) { /* 6には滝の霧が無い */ } else if (C.fog && (calmA && this.tick % 2 === 0 && this.fogKey === fogNow || this.fogKey && probe.no('霧'))) { /* 霧は前のコマの絵を使う (視点が動いた時は必ず描く) */ } else if (C.fog) { var fogHalf = calmA && this.fogKey === fogNow; this.fogKey = fogNow; if (fogHalf) { this.fogN = 1 - this.fogN; var fh = Math.ceil(this.V.fogS.at(1) / 2); var fp = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.fog, clearValue: blk, loadOp: 'load', storeOp: 'store' }) }); fp.setPipeline(this.pipes.at(15)); fp.setBindGroup(0, this.bindU); fp.setBindGroup(1, own); fp.setScissorRect(0, this.fogN ? fh : 0, this.V.fogS.at(0), this.fogN ? this.V.fogS.at(1) - fh : fh); fp.draw(6); fp.end(); } else this.over1(enc, 15, this.V.fog, own); } // 滝の霧は毎コマ、小さい絵に描いてから広げる
+        var fogNow = this.key + this.size; if (C.panK) { /* 6には滝の霧が無い */ } else if (C.fog && (calmA && (pace.fast ? this.tick % 4 !== 3 : this.tick % 2 === 0) && this.fogKey === fogNow || this.fogKey && probe.no('霧'))) { /* 霧は前のコマの絵を使う (視点が動いた時は必ず描く) */ } else if (C.fog) { var fogHalf = calmA && this.fogKey === fogNow; this.fogKey = fogNow; if (fogHalf) { this.fogN = 1 - this.fogN; var fh = Math.ceil(this.V.fogS.at(1) / 2); var fp = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.fog, clearValue: blk, loadOp: 'load', storeOp: 'store' }) }); fp.setPipeline(this.pipes.at(15)); fp.setBindGroup(0, this.bindU); fp.setBindGroup(1, own); fp.setScissorRect(0, this.fogN ? fh : 0, this.V.fogS.at(0), this.fogN ? this.V.fogS.at(1) - fh : fh); fp.draw(6); fp.end(); } else this.over1(enc, 15, this.V.fog, own); } // 滝の霧は毎コマ、小さい絵に描いてから広げる
         else if (!gpu.isMobile) this.over1(enc, 18, this.V.sky, this.V.bindSky); // 海に映る空。スマホとタブレットは元から計算が半分なので、直接計算する
         // 水に映る木や島。水面でぼけるので、間をあけて描き直す
         if (!this.layOn) this.cull(env); if (this.layOn) this.mtAt = 0; else if (this.mtAt === 0 || now - this.mtAt >= (gpu.isAndroid ? C.mirMs.at(1) : gpu.isMobile ? C.mirMs.at(1) * 0.5 : C.mirMs.at(0))) { this.mtAt = now; this.trees(enc, 9, this.V.mtS, this.V.mtD, this.V.mt, true); }
@@ -21277,7 +21279,7 @@
   function panOn(sk) { return gpu.isMobile || gpu.profile === 'pc' && !pcPan.isOld() && sk !== 3 && sk !== 7; }
   // 火口湖 (7) の地形を横長の絵に保存するか。Androidは第104弾から、PCは第111弾から
   function magmaWide() { return gpu.isAndroid || gpu.profile === 'pc' && !pcPan.isOld(); }
-  window.isNogaminFishingSmooth60 = function() { return pace.s60.on && pace.forced < 0 && tourFx.k < 0 && !abl.phase; };
+  window.isNogaminFishingSmooth60 = function() { return !abl.phase && (tourFx.k >= 0 ? gpu.isApple : pace.s60.on && pace.forced < 0); }; // 全マップ計測では、60fpsでどこまで出るかを測る
   window.setNogaminFishingPcOld = function(v) { return pcPan.set(v); };
   window.isNogaminFishingPcOld = function() { return pcPan.isOld(); };
   // PCのGPUの見分け (起動時に1度だけ)。'card' グラボ・Apple / 'chip' CPU内蔵・ソフト描画 / '' 分からない。
@@ -21320,12 +21322,13 @@
     reset: function(now, wait) { this.start = now + wait; this.calls = 0; this.frames = 0; this.latSum = 0; this.latN = 0; },
     painted: function() { this.frames++; },
     landed: function(ms) { this.latSum += ms; this.latN++; },
-    // iPhone・iPad: 待機中も、GPUに余裕がある時だけ60fpsで描く (ふだんは30)。画質の段が上がりきってから試し、間に合わなければ30へ戻して、しばらく試さない
-    s60: { on: false, good: 0, bad: 0, rest: 0, fail: 0, spot: -1 },
+    // iPhone・iPad: 待機中も、GPUに余裕がある時だけ60fpsで描く (ふだんは30)。画質の段が上がりきってから試す。
+    // 30へ戻すのは、頼まれた60コマのうち実際に描けた数が足りない時だけ (GPUの待ち時間は、60で回すと順番待ちの分も含むため)。何度も行き来しないよう、2回戻ったら5分は試さない
+    fast: false, s60: { on: false, good: 0, bad: 0, rest: 0, fail: 0, spot: -1 },
     smooth: function(now, fps, calls, lat, spot) {
-      var s = this.s60; if (s.spot !== spot) { s.spot = spot; s.on = false; s.good = 0; s.bad = 0; s.rest = 0; s.fail = 0; } if (!gpu.isApple || this.forced >= 0 || !(lat > 0.0)) { s.on = false; s.good = 0; return; }
-      if (!s.on) { s.good = lat < 20.0 && this.level === 0 && iosQ.tier >= iosQ.capOf(spot) && now > s.rest ? s.good + 1 : 0; if (s.good >= 2) { s.on = true; s.good = 0; s.bad = 0; } return; }
-      s.bad = lat > 17.0 || fps < calls * 0.88 ? s.bad + 1 : 0; if (s.bad >= 2 || this.level > 0) { s.on = false; s.fail++; s.rest = now + 30000 * s.fail; }
+      this.fast = gpu.isApple && calls > 45; var s = this.s60; if (s.spot !== spot) { s.spot = spot; s.on = false; s.good = 0; s.bad = 0; s.rest = 0; s.fail = 0; } if (!gpu.isApple || this.forced >= 0 || !(lat > 0.0)) { s.on = false; s.good = 0; return; }
+      if (!s.on) { s.good = lat < 24.0 && this.level === 0 && iosQ.tier >= iosQ.capOf(spot) && now > s.rest ? s.good + 1 : 0; if (s.good >= 2) { s.on = true; s.good = 0; s.bad = 0; } return; }
+      s.bad = calls > 45 && fps < calls * 0.82 || lat > 40.0 ? s.bad + 1 : 0; if (s.bad >= 3 || this.level > 0) { s.on = false; s.fail++; s.rest = now + (s.fail > 1 ? 300000 : 30000); }
     },
     step: function(spot, busy) {
       var now = performance.now(); this.calls++; dbg.show(now);
@@ -21435,7 +21438,7 @@
     },
     go: function() {
       this.k++; if (this.k < this.list.length) { this.next(); return; } this.k = this.list.length - 1; var o = this.out.slice().sort(function(a, b) { return gpu.isMobile && a.ms && b.ms ? b.ms - a.ms : a.fps - b.fps; }); var f = bakeMgr.uData; var tier9 = gpu.isMobile ? ' 画質 ' + iosQ.get().name + ' ' + gpu.bgW + 'x' + gpu.bgH : '';
-      this.stop('全マップ計測 (軽さ0段' + tier9 + ' ' + (this.wx.at(0) > 0.5 ? '雨' : '雨なし') + ' 風' + this.wx.at(1).toFixed(0) + (gpu.isMobile ? ' 1コマの処理時間が長い順' : ' 遅い順') + '):\n' + o.map(function(q) { return ' SPOT' + q.sp + ' ' + getPreset(q.sp).name + ' ' + (q.fps < 0.0 ? '-' : q.fps.toFixed(0) + 'fps') + '  ' + q.t; }).join('\n'));
+      this.stop('全マップ計測 (軽さ0段' + tier9 + ' ' + (this.wx.at(0) > 0.5 ? '雨' : '雨なし') + ' 風' + this.wx.at(1).toFixed(0) + (gpu.isMobile ? (gpu.isApple ? ' 上限60fps' : '') + ' 1コマの処理時間が長い順' : ' 遅い順') + '):\n' + o.map(function(q) { return ' SPOT' + q.sp + ' ' + getPreset(q.sp).name + ' ' + (q.fps < 0.0 ? '-' : q.fps.toFixed(0) + 'fps') + '  ' + q.t; }).join('\n'));
     }
   };
   window.startNogaminSeaProbe = function() { return probe9.start(); };
@@ -21505,7 +21508,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第155弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第156弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('引っかかり (0.15秒以上): ' + this.hitch + '回' + (this.hitchNote ? '  最後 ' + this.hitchNote : ''));
@@ -21522,7 +21525,7 @@
       if (this.gpuT.at(1)) L.push('1コマの時間: GPU全体 ' + (this.gpuT.at(7) || '-') + '  CPU ' + this.cpuT.toFixed(1) + 'ms'); if (this.accN > 0) L.push('そのほかの描画(ms): ' + this.rest(6)); if (this.gpuT.at(1)) L.push('GPU実時間: 背景 ' + this.gpuT.at(1) + '  仕上げ ' + this.gpuT.at(2) + '  雨と釣り具 ' + (this.gpuT.at(6) || '-') + (spot === 2 ? '  水面 ' + (this.gpuT.at(3) || '-') : '') + (spot === 0 || spot === 1 || spot === 2 || spot === 3 || spot === 4 || spot === 6 || spot === 7 || spot === 9 || spot === 10 || spot === 11 || spot > 11 ? '  保存画像 ' + (this.gpuT.at(0) || '-') : '') + (spot === 3 || spot === 9 ? '  波の絵 ' + (this.gpuT.at(3) || '-') + (spot === 3 ? '  船の影 ' + (this.gpuT.at(4) || '-') : '') + (spot === 3 ? '  船 ' : '  立体物 ') + (this.gpuT.at(5) || '-') : ''));
     if (spot === 2 && estGeo.flow) L.push('川: ' + (estGeo.flow.v < 0.0 ? '逆流 ' : '流れ ') + Math.abs(estGeo.flow.v).toFixed(2) + 'm/秒  水位 ' + (estGeo.flow.y * 100.0).toFixed(0) + 'cm  増水 ' + (estGeo.flow.fl * 100.0).toFixed(0) + '%');
       L.push('解像度: 背景 ' + gpu.bgW + 'x' + gpu.bgH + (spot === 2 && estGeo.wat ? '  水面 ' + estGeo.wat.w + 'x' + estGeo.wat.h : '') + (spot === 0 && pierGeo.wideSet && pierGeo.wideSet.wat ? '  水面 ' + pierGeo.wideSet.wat.w + 'x' + pierGeo.wideSet.wat.h : '') + '  植物 ' + gpu.thW + 'x' + gpu.thH + '  出力 ' + gpu.rtW + 'x' + gpu.rtH + (gpu.canvas && gpu.canvas.width !== gpu.rtW ? ' → ' + gpu.canvas.width + 'x' + gpu.canvas.height : ''));
-      L.push('軽さ: ' + p.level + '段 (' + (p.forced < 0 ? '自動' : '固定') + ')' + (gpu.ownVeg ? '  画質 ' + iosQ.get().name : '')); L.push(p.stat);
+      L.push('軽さ: ' + p.level + '段 (' + (p.forced < 0 ? '自動' : '固定') + ')' + (gpu.ownVeg ? '  画質 ' + iosQ.get().name : '')); if (gpu.isApple) L.push('待機中の上限: ' + (p.s60.on ? '60' : '30') + 'fps' + (p.s60.fail ? '  60から戻った回数 ' + p.s60.fail : '')); L.push(p.stat);
       if (gpu.safeMode) L.push('※安全モード中 (植物を省略)'); L.push('エラー: ' + this.errN + '件' + (this.errs.length ? '  ' + this.errs.at(-1) : ''));
       if (full) {
         this.per.forEach(function(v, k) { L.push('  SPOT ' + k + ': ' + v); }); this.errs.forEach(function(e) { L.push('  ' + e); });
@@ -21637,7 +21640,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v155',
+    KEY: 'nogaminFishingGpuBoot_v156',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
