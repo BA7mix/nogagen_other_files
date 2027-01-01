@@ -11906,6 +11906,8 @@
       F + 'fs_mainK' + C4 + head('!cu9', 'vec4<f32>(0.0)') + 'ds = normalize(ds);gCurl = textureLoad(u_gc, q9, 0);let tBack = hb;var col = air(shadeCurl(ori + ds * hb, ds, hb, px), hb);' + lim + post;
   }
   // 60fpsで描いている間 (iPhone・iPad)、雲やさざ波のようにゆっくり変わる絵は1コマおきにする。秒あたりの回数は30fpsの時と同じ。k = どちらのコマで描くか
+  // Android: どこまで出るかを見るため、デバッグ表示を開いている間と全マップ計測の間だけ、上限を60fpsにする (分解計測などの間は、条件をそろえるため30のまま)
+  function dbg60() { return gpu.isAndroid && !abl.phase && probe.k < 0 && (tourFx.k >= 0 || dbg.box !== null); }
   function slow60(k) { return !pace.fast || gpu.paintedFrames % 2 === k; }
   function halves9() { return gpu.profile === 'pc' && pcGpu.type === 'chip' && panOn(9); }
   function buildSpotWgsl(spotKey, loop) { var c = buildSpotCode(spotKey); return spotKey === 9 && !loop && halves9() ? split9(c, 0) : c; }
@@ -16662,7 +16664,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第156弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第157弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -20564,7 +20566,7 @@
           }
         }
         if (C.fog) {
-          if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } var n2 = L.n < 16 ? (this.shown ? 4 : 8) : L.rush > 0 ? 2 : this.slim && this.tick % (!gpu.isAndroid ? (pace.fast ? 4 : 2) : pace.level > 0 ? 8 : 4) !== 1 ? 0 : 1; if (this.slim && L.n >= 16 && L.rush < 1 && n2 > 0) L.at = this.oldest(L.age, 2, env); if (L.n >= 16 && this.eco && L.bRush > 0 && n2 < 2) n2 = 0; // 天気や時刻が変わった直後だけ急ぐ。Androidは落ち着いている間、映る区切りだけを4コマに1回 (水面と重ならない奇数コマ)
+          if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } var n2 = L.n < 16 ? (this.shown ? 4 : 8) : L.rush > 0 ? 2 : this.slim && this.tick % (!gpu.isAndroid ? (pace.fast ? 4 : 2) : (pace.level > 0 ? 8 : 4) * (pace.fast ? 2 : 1)) !== 1 ? 0 : 1; if (this.slim && L.n >= 16 && L.rush < 1 && n2 > 0) L.at = this.oldest(L.age, 2, env); if (L.n >= 16 && this.eco && L.bRush > 0 && n2 < 2) n2 = 0; // 天気や時刻が変わった直後だけ急ぐ。Androidは落ち着いている間、映る区切りだけを4コマに1回 (水面と重ならない奇数コマ)
           if (this.layOn0 && probe.no('木の絵')) n2 = 0; while (n2-- > 0) { one(L.at >> 1, 1 + (L.at & 1)); L.age[L.at] = L.c; L.at = (L.at + 1) % 16; if (L.n < 16) L.n++; if (L.rush > 0) L.rush--; } this.layOn = L.n >= 16 && (!this.eco || L.bN >= 24); return;
         }
         var go = L.n < 8 ? (this.shown ? 2 : 4) : 1; if (this.layOn0 && probe.no('木の絵')) go = 0; if (L.sk !== this.hKey) { L.sk = this.hKey; L.rush = 16; } if (this.slim && L.n >= 8 && L.rush < 1) { /* 落ち着いている間は、映る区切りだけを2コマに1回 */ if (go > 0 && this.tick % 2 === 1) { var g3 = this.oldest(L.age, 2, env); one(g3 >> 1, 0, 1 + (g3 & 1)); L.age[g3] = L.c; } this.layOn = true; return; } if (L.n >= 8 && L.rush < 1 && !slow60(1)) go = 0; if (L.n >= 8 && L.rush > 0) L.rush--; while (go-- > 0) { one(L.at, 0, L.n < 8 || !this.slim ? 0 : 1 + (L.at + L.turn) % 2); L.at = (L.at + 1) % 8; if (L.at === 0) L.turn = 1 - L.turn; if (L.n < 8) L.n++; } this.layOn = L.n >= 8;
@@ -21279,7 +21281,7 @@
   function panOn(sk) { return gpu.isMobile || gpu.profile === 'pc' && !pcPan.isOld() && sk !== 3 && sk !== 7; }
   // 火口湖 (7) の地形を横長の絵に保存するか。Androidは第104弾から、PCは第111弾から
   function magmaWide() { return gpu.isAndroid || gpu.profile === 'pc' && !pcPan.isOld(); }
-  window.isNogaminFishingSmooth60 = function() { return !abl.phase && (tourFx.k >= 0 ? gpu.isApple : pace.s60.on && pace.forced < 0); }; // 全マップ計測では、60fpsでどこまで出るかを測る
+  window.isNogaminFishingSmooth60 = function() { return !abl.phase && (gpu.isAndroid ? dbg60() : tourFx.k >= 0 ? gpu.isApple : pace.s60.on && pace.forced < 0); }; // 全マップ計測では、60fpsでどこまで出るかを測る
   window.setNogaminFishingPcOld = function(v) { return pcPan.set(v); };
   window.isNogaminFishingPcOld = function() { return pcPan.isOld(); };
   // PCのGPUの見分け (起動時に1度だけ)。'card' グラボ・Apple / 'chip' CPU内蔵・ソフト描画 / '' 分からない。
@@ -21326,7 +21328,7 @@
     // 30へ戻すのは、頼まれた60コマのうち実際に描けた数が足りない時だけ (GPUの待ち時間は、60で回すと順番待ちの分も含むため)。何度も行き来しないよう、2回戻ったら5分は試さない
     fast: false, s60: { on: false, good: 0, bad: 0, rest: 0, fail: 0, spot: -1 },
     smooth: function(now, fps, calls, lat, spot) {
-      this.fast = gpu.isApple && calls > 45; var s = this.s60; if (s.spot !== spot) { s.spot = spot; s.on = false; s.good = 0; s.bad = 0; s.rest = 0; s.fail = 0; } if (!gpu.isApple || this.forced >= 0 || !(lat > 0.0)) { s.on = false; s.good = 0; return; }
+      this.fast = gpu.isMobile && fps > 45; var s = this.s60; if (s.spot !== spot) { s.spot = spot; s.on = false; s.good = 0; s.bad = 0; s.rest = 0; s.fail = 0; } if (!gpu.isApple || this.forced >= 0 || !(lat > 0.0)) { s.on = false; s.good = 0; return; }
       if (!s.on) { s.good = lat < 24.0 && this.level === 0 && iosQ.tier >= iosQ.capOf(spot) && now > s.rest ? s.good + 1 : 0; if (s.good >= 2) { s.on = true; s.good = 0; s.bad = 0; } return; }
       s.bad = calls > 45 && fps < calls * 0.82 || lat > 40.0 ? s.bad + 1 : 0; if (s.bad >= 3 || this.level > 0) { s.on = false; s.fail++; s.rest = now + (s.fail > 1 ? 300000 : 30000); }
     },
@@ -21338,7 +21340,7 @@
       if (now < this.start) { this.calls = 0; this.frames = 0; this.latSum = 0; this.latN = 0; return; }
       var span = now - this.start; if (span < 1500) return;
       var p = this.P(); var fps = this.frames * 1000 / span; var calls = this.calls * 1000 / span; var lat = this.latN > 0 ? this.latSum / this.latN : 0;
-      this.fps = fps; this.lat = lat; this.reset(now, 0); this.smooth(now, fps, calls, lat, spot);
+      this.fps = fps; this.lat = lat; this.reset(now, 0); this.smooth(now, fps, calls, lat, spot); if (dbg60()) calls = Math.min(calls, 30); // 軽さの段の判定は、ふだんと同じ30回を基準にする
       this.stat = '水 ' + (this.bgN * 1000 / span).toFixed(0) + '/秒  植物 ' + (this.plantN * 1000 / span).toFixed(0) + '/秒  視点の動き ' + (this.moveN * 1000 / span).toFixed(0) + '/秒  保存画像 ' + ((spot === 12 ? gorgeGeo.key : spot === 13 ? riftGeo.key : spot === 0 ? pierGeo.key : (spot === 5 ? brookGeo.key : spot === 11 ? paddyGeo.key : spot === 8 ? abyssGeo.key : (spot === 4 ? landGeo.key : (spot === 6 ? bayGeo.key : (spot === 3 ? trollGeo.key : (spot === 9 ? (surfGeo.pan && surfGeo.made > 0 ? '1' : surfGeo.key) : (spot === 10 ? lakeGeo.key : (spot === 7 ? magmaGeo.key : (spot === 2 ? estGeo.key : (spot === 1 ? isoGeo.key : '')))))))))) ? '使用' : '未使用');
       dbg.per.set(spot, fps.toFixed(0) + 'fps GPU待ち' + lat.toFixed(0) + 'ms 背景' + gpu.bgW + 'x' + gpu.bgH + ' 軽さ' + this.level + '段');
       this.bgN = 0; this.plantN = 0; this.moveN = 0;
@@ -21438,7 +21440,7 @@
     },
     go: function() {
       this.k++; if (this.k < this.list.length) { this.next(); return; } this.k = this.list.length - 1; var o = this.out.slice().sort(function(a, b) { return gpu.isMobile && a.ms && b.ms ? b.ms - a.ms : a.fps - b.fps; }); var f = bakeMgr.uData; var tier9 = gpu.isMobile ? ' 画質 ' + iosQ.get().name + ' ' + gpu.bgW + 'x' + gpu.bgH : '';
-      this.stop('全マップ計測 (軽さ0段' + tier9 + ' ' + (this.wx.at(0) > 0.5 ? '雨' : '雨なし') + ' 風' + this.wx.at(1).toFixed(0) + (gpu.isMobile ? (gpu.isApple ? ' 上限60fps' : '') + ' 1コマの処理時間が長い順' : ' 遅い順') + '):\n' + o.map(function(q) { return ' SPOT' + q.sp + ' ' + getPreset(q.sp).name + ' ' + (q.fps < 0.0 ? '-' : q.fps.toFixed(0) + 'fps') + '  ' + q.t; }).join('\n'));
+      this.stop('全マップ計測 (軽さ0段' + tier9 + ' ' + (this.wx.at(0) > 0.5 ? '雨' : '雨なし') + ' 風' + this.wx.at(1).toFixed(0) + (gpu.isMobile ? ' 上限60fps 1コマの処理時間が長い順' : ' 遅い順') + '):\n' + o.map(function(q) { return ' SPOT' + q.sp + ' ' + getPreset(q.sp).name + ' ' + (q.fps < 0.0 ? '-' : q.fps.toFixed(0) + 'fps') + '  ' + q.t; }).join('\n'));
     }
   };
   window.startNogaminSeaProbe = function() { return probe9.start(); };
@@ -21508,7 +21510,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第156弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第157弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('引っかかり (0.15秒以上): ' + this.hitch + '回' + (this.hitchNote ? '  最後 ' + this.hitchNote : ''));
@@ -21525,7 +21527,7 @@
       if (this.gpuT.at(1)) L.push('1コマの時間: GPU全体 ' + (this.gpuT.at(7) || '-') + '  CPU ' + this.cpuT.toFixed(1) + 'ms'); if (this.accN > 0) L.push('そのほかの描画(ms): ' + this.rest(6)); if (this.gpuT.at(1)) L.push('GPU実時間: 背景 ' + this.gpuT.at(1) + '  仕上げ ' + this.gpuT.at(2) + '  雨と釣り具 ' + (this.gpuT.at(6) || '-') + (spot === 2 ? '  水面 ' + (this.gpuT.at(3) || '-') : '') + (spot === 0 || spot === 1 || spot === 2 || spot === 3 || spot === 4 || spot === 6 || spot === 7 || spot === 9 || spot === 10 || spot === 11 || spot > 11 ? '  保存画像 ' + (this.gpuT.at(0) || '-') : '') + (spot === 3 || spot === 9 ? '  波の絵 ' + (this.gpuT.at(3) || '-') + (spot === 3 ? '  船の影 ' + (this.gpuT.at(4) || '-') : '') + (spot === 3 ? '  船 ' : '  立体物 ') + (this.gpuT.at(5) || '-') : ''));
     if (spot === 2 && estGeo.flow) L.push('川: ' + (estGeo.flow.v < 0.0 ? '逆流 ' : '流れ ') + Math.abs(estGeo.flow.v).toFixed(2) + 'm/秒  水位 ' + (estGeo.flow.y * 100.0).toFixed(0) + 'cm  増水 ' + (estGeo.flow.fl * 100.0).toFixed(0) + '%');
       L.push('解像度: 背景 ' + gpu.bgW + 'x' + gpu.bgH + (spot === 2 && estGeo.wat ? '  水面 ' + estGeo.wat.w + 'x' + estGeo.wat.h : '') + (spot === 0 && pierGeo.wideSet && pierGeo.wideSet.wat ? '  水面 ' + pierGeo.wideSet.wat.w + 'x' + pierGeo.wideSet.wat.h : '') + '  植物 ' + gpu.thW + 'x' + gpu.thH + '  出力 ' + gpu.rtW + 'x' + gpu.rtH + (gpu.canvas && gpu.canvas.width !== gpu.rtW ? ' → ' + gpu.canvas.width + 'x' + gpu.canvas.height : ''));
-      L.push('軽さ: ' + p.level + '段 (' + (p.forced < 0 ? '自動' : '固定') + ')' + (gpu.ownVeg ? '  画質 ' + iosQ.get().name : '')); if (gpu.isApple) L.push('待機中の上限: ' + (p.s60.on ? '60' : '30') + 'fps' + (p.s60.fail ? '  60から戻った回数 ' + p.s60.fail : '')); L.push(p.stat);
+      L.push('軽さ: ' + p.level + '段 (' + (p.forced < 0 ? '自動' : '固定') + ')' + (gpu.ownVeg ? '  画質 ' + iosQ.get().name : '')); if (gpu.isAndroid) L.push('待機中の上限: ' + (dbg60() ? '60fps (デバッグ表示を開いている間だけ。ふだんは30fps)' : '30fps')); if (gpu.isApple) L.push('待機中の上限: ' + (p.s60.on ? '60' : '30') + 'fps' + (p.s60.fail ? '  60から戻った回数 ' + p.s60.fail : '')); L.push(p.stat);
       if (gpu.safeMode) L.push('※安全モード中 (植物を省略)'); L.push('エラー: ' + this.errN + '件' + (this.errs.length ? '  ' + this.errs.at(-1) : ''));
       if (full) {
         this.per.forEach(function(v, k) { L.push('  SPOT ' + k + ': ' + v); }); this.errs.forEach(function(e) { L.push('  ' + e); });
@@ -21640,7 +21642,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v156',
+    KEY: 'nogaminFishingGpuBoot_v157',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -22292,7 +22294,7 @@
     }
     if (document.hidden) return;
     if (gpu.firstFramePainted) { // 120Hzなどの画面や、キャスト中に頼まれる回数が多い時に、描きすぎないようにする
-      var nowCap = performance.now(); if (nowCap < (gpu.capAt || 0) - (gpu.isAndroid ? 6 : 3)) return; gpu.capAt = gpu.isAndroid ? nowCap + 34.5 : Math.max((gpu.capAt || 0) + 16.2, nowCap); // 30回と60回。画面の更新とのわずかなずれでコマが抜けないよう、少し短くする
+      var nowCap = performance.now(); if (nowCap < (gpu.capAt || 0) - (gpu.isAndroid && !dbg60() ? 6 : 3)) return; gpu.capAt = gpu.isAndroid && !dbg60() ? nowCap + 34.5 : Math.max((gpu.capAt || 0) + 16.2, nowCap); // 30回と60回。画面の更新とのわずかなずれでコマが抜けないよう、少し短くする
     }
     // SPOT 5 モバイル: GPU処理が2フレーム分たまったら描画を見送り、操作への遅延蓄積を防ぐ
     if (gpu.ownVeg) iosQ.step(spotKey, gpu.paintedFrames < 12 || (getPreset(spotKey).useThreeLayer && !gpu.safeMode && !threeLayer.failed && !iosVeg.failed && !gpu.threeHasValidTex));
