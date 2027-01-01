@@ -14266,7 +14266,13 @@
   // 止めた版は絵が乱れるので、計測中は画面を覆って隠す。順番に1コマずつ入れ替えて測るので、GPUの速さの揺れに左右されにくい
   // スマホとタブレットでは描画ごとの時刻が取れないので (lat)、1コマを1枚ずつ流し、描画や部品を1つ止めた時に1コマの時間がどれだけ減るかで測る。中央の値で比べる
   var abl = {
-    lat: false, cand: new Array(), tier: 0, caps: null,
+    lat: false, cand: new Array(), tier: 0, caps: null, KEY: 'nogaminAblation', part: new Array(), skip: new Array(),
+    // 途中の結果と、いま何をしているかを端末に残す。GPUが止まっても、読み込み直せば結果が読めて、続きから測れる
+    save: function(now) { if (!this.lat) return; try { localStorage.setItem(this.KEY, JSON.stringify({ v: 149, out: this.out, left: this.list.slice(this.at), part: this.part, skip: this.skip, now: now || '' })); } catch (e) {} },
+    load: function() { try { var o = JSON.parse(localStorage.getItem(this.KEY) || 'null'); return o && o.v === 149 && Array.isArray(o.out) ? o : null; } catch (e) { return null; } },
+    clear: function() { try { localStorage.removeItem(this.KEY); } catch (e) {} },
+    last: function() { var o = this.load(); if (!o) return; var L = o.out.concat(o.part || new Array()); this.text = '前回の分解計測 (途中まで。「9と1を分解」で続きから):\n' + (L.join('\n') || ' まだ結果なし') + (o.now ? '\n 止まった所: ' + o.now : ''); },
+    broke: function() { this.phase = ''; this.k = -1; this.gen++; this.vars = new Array(); this.target = null; this.cand = new Array(); if (this.cover) { this.cover.remove(); this.cover = null; } this.last(); dbg.at = 0; },
     // 式を組み替えるため、1コマの描画をすべて見張る。pick の段では描画を1つずつ休ませ、run の段では部品を止めた版に入れ替える
     wrap: function(enc) {
       var self = this; var raw = enc.beginRenderPass; this.arm(); var k = this.k; var hit = this.hitNow = { v: false }; var ph = this.phase;
@@ -14277,7 +14283,7 @@
       if (ph === 'pick') {
         if (k < 0) return; while (this.got.length <= k) this.got.push(new Array()); if (k === 0 || hit) this.got.at(k).push(ms); var N = this.cand.length + 1; if (this.n % 20 === 0) this.say('どの描画が重いかを調べています ' + Math.min(99, Math.round(100 * this.n / (N * 12 + 20))) + '%'); if (this.n < N * 12 + 20) return;
         var base = med(this.got.at(0)); var r = this.cand.map(function(x, i) { var g = self.got.at(i + 1) || new Array(); return { x: x, n: (x.label || '?').replace('fs_', ''), d: g.length > 3 ? base - med(g) : 0.0 }; }).sort(function(a, b) { return b.d - a.d; }); if (!r.length || r.at(0).d <= 0.0) { this.out.push(' SPOT' + this.list.at(this.at) + ': 測れる描画がありません'); this.next(); return; }
-        this.out.push(' SPOT' + this.list.at(this.at) + ' 全体 ' + base.toFixed(0) + 'ms (' + gpu.bgW + 'x' + gpu.bgH + ')  描画ごと: ' + r.filter(function(q) { return q.d >= 1.0; }).slice(0, 8).map(function(q) { return q.n + ' ' + q.d.toFixed(1); }).join(' / ')); this.target = r.at(0).x; this.ms = r.at(0).d; this.phase = 'build'; this.build(); return;
+        this.part = new Array(0).concat(' SPOT' + this.list.at(this.at) + ' 全体 ' + base.toFixed(0) + 'ms (' + gpu.bgW + 'x' + gpu.bgH + ')  描画ごと: ' + r.filter(function(q) { return q.d >= 1.0; }).slice(0, 8).map(function(q) { return q.n + ' ' + q.d.toFixed(1); }).join(' / ')); this.save('SPOT' + this.list.at(this.at) + ' の部品を作る所'); this.target = r.at(0).x; this.ms = r.at(0).d; this.phase = 'build'; this.build(); return;
       }
       if (ph !== 'run' || k < 0) return; if (hit) this.got.at(k).push(ms); if (this.n % 20 === 0) this.say('「' + this.target.label + '」の部品を測っています ' + Math.min(99, Math.round(100 * this.n / (this.vars.length * this.EACH))) + '%'); if (this.n >= this.vars.length * this.EACH) this.done();
     },
@@ -14285,16 +14291,16 @@
     SEEN: 40, EACH: 14,
     start: function(all) {
       if (this.phase) { this.stop(); return; } if (tourFx.k >= 0 || probe9.pipes || probe.k >= 0 || !gpu.ready) { this.text = '分解計測は今は使えません (ほかの計測中です)'; dbg.at = 0; return; } this.lat = gpu.isMobile || !gpu.device.features.has('timestamp-query'); this.EACH = this.lat ? 18 : 14; this.tier = iosQ.tier; this.caps = Object.assign({}, iosQ.caps);
-      this.keep = pace.forced; this.list = Array.isArray(all) ? all.slice() : all ? new Array(1, 4, 7, 11, 2, 9, 3, 5, 0, 8, 12, 13, 10, 6) : new Array(0).concat(gpu.activeSpotKey); this.out = new Array(); this.at = 0; if (typeof document !== 'undefined' && document.body) { var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#0a1622;color:#cfe8ff;font:16px/1.8 sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;cursor:pointer'; var self = this; d.addEventListener('click', function() { self.stop(); }); document.body.appendChild(d); this.cover = d; } if (gpu.isMobile) tourFx.awake(true); this.open();
+      this.keep = pace.forced; this.list = Array.isArray(all) ? all.slice() : all ? new Array(1, 4, 7, 11, 2, 9, 3, 5, 0, 8, 12, 13, 10, 6) : new Array(0).concat(gpu.activeSpotKey); this.out = new Array(); this.at = 0; this.part = new Array(); this.skip = new Array(); var old = this.lat && Array.isArray(all) ? this.load() : null; if (old && old.left && old.left.length) { this.out = old.out; this.list = old.left; this.part = old.part || new Array(); this.skip = (old.skip || new Array()).concat(old.now ? new Array(old.now) : new Array()); } if (typeof document !== 'undefined' && document.body) { var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#0a1622;color:#cfe8ff;font:16px/1.8 sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;cursor:pointer'; var self = this; d.addEventListener('click', function() { self.stop(); }); document.body.appendChild(d); this.cover = d; } if (gpu.isMobile) tourFx.awake(true); this.open();
     },
     say: function(t) { if (this.cover) this.cover.textContent = '分解計測 ' + (this.at + 1) + '/' + this.list.length + '  SPOT ' + this.list.at(this.at) + ' ' + getPreset(this.list.at(this.at)).name + '\n' + t + '\n\n計測中は画面を隠しています。クリックで中止 (そこまでの結果は残ります)'; },
-    open: function() { pace.forced = 0; pace.level = 0; if (gpu.isMobile) iosQ.setTier(iosQ.maxTier(), performance.now()); this.cand = new Array(); this.gen++; this.phase = 'open'; this.t0 = performance.now(); this.p0 = gpu.paintedFrames; this.k = -1; this.n = 0; this.pick = new Map(); this.target = null; this.vars = new Array(); this.got = new Array(); this.say('マップを開いています'); },
-    next: function() { if (this.at + 1 < this.list.length) { this.at++; this.open(); } else this.stop(); },
-    stop: function() { this.phase = ''; this.k = -1; this.gen++; this.target = null; this.vars = new Array(); this.cand = new Array(); pace.forced = this.keep; if (gpu.isMobile) { iosQ.caps = this.caps || {}; iosQ.setTier(this.tier, performance.now()); tourFx.awake(false); } if (this.cover) { this.cover.remove(); this.cover = null; } this.text = '分解計測 (' + (this.lat ? '画質 中 ' : '') + '止めた部品と、減った時間ms。大きいほど重い):\n' + (this.out.join('\n') || ' 結果なし'); dbg.at = 0; },
+    open: function() { pace.forced = 0; pace.level = 0; if (gpu.isMobile) iosQ.setTier(0, performance.now()); this.cand = new Array(); this.save('SPOT' + this.list.at(this.at) + ' を開く所'); this.gen++; this.phase = 'open'; this.t0 = performance.now(); this.p0 = gpu.paintedFrames; this.k = -1; this.n = 0; this.pick = new Map(); this.target = null; this.vars = new Array(); this.got = new Array(); this.say('マップを開いています'); },
+    next: function() { this.part = new Array(); this.skip = new Array(); if (this.at + 1 < this.list.length) { this.at++; this.open(); } else { this.at = this.list.length; this.clear(); this.stop(); } },
+    stop: function() { if (this.part.length) this.out = this.out.concat(this.part); this.part = new Array(); this.phase = ''; this.k = -1; this.gen++; this.target = null; this.vars = new Array(); this.cand = new Array(); pace.forced = this.keep; if (gpu.isMobile) { iosQ.caps = this.caps || {}; iosQ.setTier(this.tier, performance.now()); tourFx.awake(false); } if (this.cover) { this.cover.remove(); this.cover = null; } this.text = '分解計測 (' + (this.lat ? '画質 標準 ' : '') + '止めた部品と、減った時間ms。大きいほど重い):\n' + (this.out.join('\n') || ' 結果なし'); dbg.at = 0; },
     // 毎コマの最初。測るマップを返し、開き終わったら次の段へ進む
     spot: function(now0) { if (!this.phase) return now0; var sp = this.list.at(this.at); if (this.phase === 'open') { var w = performance.now() - this.t0; if (gpu.activeSpotKey === sp && gpu.paintedFrames - this.p0 > 30 && w > 9000) { this.phase = 'pick'; this.say('一番重い描画を探しています'); } else if (w > 90000) { this.out.push(' SPOT' + sp + ': 開けませんでした'); this.next(); } } return this.phase ? this.list.at(this.at) : now0; },
     // 測るコマの最初: 今回どの版で描くかを決める
-    arm: function() { this.rows = new Array(); if (this.lat && this.phase === 'pick') this.k = this.n++ < 20 ? -1 : this.n % (this.cand.length + 1); else if (this.phase === 'run') this.k = this.n++ % this.vars.length; else this.k = -1; },
+    arm: function() { this.rows = new Array(); if (this.lat && this.phase === 'pick') this.k = this.n++ < 20 ? -1 : this.n % (this.cand.length + 1); else if (this.phase === 'run') { this.k = this.n++ % this.vars.length; if (this.lat && !this.seen.has(this.k)) { this.seen.add(this.k); this.save(this.vars.at(this.k).n); } else if (this.lat && this.n === this.vars.length * 2) this.save('SPOT' + this.list.at(this.at) + ' を測る所'); } else this.k = -1; },
     swap: function(x) { return this.k >= 0 && x === this.target ? this.vars.at(this.k).p : x; },
     land: function(rows, k, t, gen) {
       if (!this.phase || gen !== this.gen) return; var self = this; var ms = function(r) { var d = Number(t[r.b] - t[r.a]) / 1e6; return d >= 0 && d < 1000 ? d : 0.0; };
@@ -14308,18 +14314,19 @@
       var use = new Set(); var q = new Array(); q.push(S.at.get(entry)); while (q.length) { var k = q.pop(); if (use.has(k)) continue; use.add(k); S.list.at(k).w.forEach(function(w) { q.push(w); }); } var F = new Array(); var L = new Array();
       use.forEach(function(k) { var x = S.list.at(k); var m = /fn\s+\w+\s*\(/.exec(x.t); if (!m) return; var i = m.index + m[0].length; var d = 1; while (d > 0) { var c = x.t.charAt(i++); if (c === '(') d++; else if (c === ')') d--; } var b = x.t.indexOf('{', i); var ret = x.t.slice(i, b).replace('->', '').trim(); var z = ret === '' ? '' : ret === 'f32' ? 'return 0.0;' : ret === 'i32' ? 'return 0;' : ret === 'bool' ? 'return false;' : /^vec[234]<f32>$/.test(ret) ? 'return ' + ret + '(0.0);' : null; if (k !== S.at.get(entry) && z !== null && x.t.length > 150) F.push({ n: x.n, k: k, t: x.t.slice(0, b) + '{' + z + '}', s: x.t.length });
         var re = /for \(var (\w+)(?:\s*:\s*i32)? = ([^;]*);\s*\1 < ([^;]+);/g; var g = null; var j = 0; while ((g = re.exec(x.t)) !== null) { j++; L.push({ n: x.n + 'の繰返し' + j + '(' + g[3].slice(0, 16) + ')', k: k, t: x.t.slice(0, g.index) + g[0].slice(0, g[0].length - g[3].length - 1) + g[2] + ';' + x.t.slice(g.index + g[0].length), s: x.t.length }); } });
-      F.sort(function(a, b) { return b.s - a.s; }); return F.slice(0, this.lat ? 20 : 26).concat(L.slice(0, this.lat ? 10 : 20));
+      F.sort(function(a, b) { return b.s - a.s; }); return F.slice(0, this.lat ? 14 : 26).concat(L.slice(0, this.lat ? 5 : 20));
     },
     build: async function() {
+      if (this.lat && this.skip.indexOf('SPOT' + this.list.at(this.at) + ' の部品を作る所') >= 0) { this.out = this.out.concat(this.part, new Array('  (部品を作るとGPUが止まるので、描画ごとの結果だけです)')); this.part = new Array(); this.next(); return; }
       var gen = this.gen; var dev = gpu.device; var d = this.recipe.get(this.target); var mod = d.fragment.module; var c = slim.code.get(mod) || ''; var S = this.cutOf(mod, c); var e = d.fragment.entryPoint; if (!S || !S.at.has(e)) { this.out.push(' SPOT' + this.list.at(this.at) + ' ' + e + ': 式を切り分けられません'); this.next(); return; }
       var V = this.variants(S, e); var ok = new Array(); ok.push({ n: '', p: this.target }); var i = 0; var self = this;
-      for (i = 0; i < V.length; i += 6) { if (this.gen !== gen) return; this.say('「' + e + '」の部品を1つずつ止めた版を作っています ' + i + '/' + V.length + '  (1〜2分かかります)');
-        await Promise.all(V.slice(i, i + 6).map(async function(v) { try { var T = { at: S.at, list: S.list.slice() }; var old = S.list.at(v.k); var w = new Set(); (v.t.match(/[A-Za-z_]\w*/g) || new Array()).forEach(function(u) { if (u !== old.n && S.at.has(u)) w.add(S.at.get(u)); }); T.list[v.k] = { t: v.t, n: old.n, w: w }; var m = dev.createShaderModule({ label: 'abl', code: slim.pick(c, T, e) }); var o = Object.assign({}, d, { label: 'abl', fragment: Object.assign({}, d.fragment, { module: m }) }); ok.push({ n: v.n, p: await dev.createRenderPipelineAsync(o) }); } catch (x) { console.warn('分解計測: 作れない版を飛ばしました ' + v.n, x && x.message); } })); }
-      if (this.gen !== gen) return; this.vars = ok; this.got = ok.map(function() { return new Array(); }); this.n = 0; this.phase = 'run'; this.say('「' + e + '」を測っています');
+      var step = this.lat ? 2 : 6; var self9 = this; if (this.lat) V = V.filter(function(v) { return self9.skip.indexOf(v.n) < 0; }); for (i = 0; i < V.length; i += step) { if (this.gen !== gen) return; this.say('「' + e + '」の部品を1つずつ止めた版を作っています ' + i + '/' + V.length + '  (1〜2分かかります)');
+        await Promise.all(V.slice(i, i + step).map(async function(v) { try { var T = { at: S.at, list: S.list.slice() }; var old = S.list.at(v.k); var w = new Set(); (v.t.match(/[A-Za-z_]\w*/g) || new Array()).forEach(function(u) { if (u !== old.n && S.at.has(u)) w.add(S.at.get(u)); }); T.list[v.k] = { t: v.t, n: old.n, w: w }; var m = dev.createShaderModule({ label: 'abl', code: slim.pick(c, T, e) }); var o = Object.assign({}, d, { label: 'abl', fragment: Object.assign({}, d.fragment, { module: m }) }); ok.push({ n: v.n, p: await dev.createRenderPipelineAsync(o) }); } catch (x) { console.warn('分解計測: 作れない版を飛ばしました ' + v.n, x && x.message); } })); }
+      if (this.gen !== gen) return; this.vars = ok; this.got = ok.map(function() { return new Array(); }); this.n = 0; this.phase = 'run'; this.seen = new Set(); this.say('「' + e + '」を測っています');
     },
     done: function() {
       var med = function(a) { var b = a.slice(2).sort(function(x, y) { return x - y; }); return b.length ? b.at(Math.floor(b.length / 2)) : -1.0; }; var base = med(this.got.at(0)); var self = this; var r = this.vars.map(function(v, i) { return { n: v.n, d: base - med(self.got.at(i)) }; }).slice(1).filter(function(q) { return q.d >= (self.lat ? 1.0 : 0.25); }).sort(function(a, b) { return b.d - a.d; }).slice(0, 9);
-      this.out.push(' SPOT' + this.list.at(this.at) + ' ' + getPreset(this.list.at(this.at)).name + ' ' + this.target.label.replace('fs_', '') + ' ' + base.toFixed(1) + 'ms: ' + (r.map(function(q) { return q.n + ' ' + q.d.toFixed(1); }).join(' / ') || '目立つ部品なし')); this.next();
+      this.out = this.out.concat(this.part); this.part = new Array(); this.out.push(' SPOT' + this.list.at(this.at) + ' ' + getPreset(this.list.at(this.at)).name + ' ' + this.target.label.replace('fs_', '') + ' ' + base.toFixed(1) + 'ms: ' + (r.map(function(q) { return q.n + ' ' + q.d.toFixed(1); }).join(' / ') || '目立つ部品なし')); var sk9 = this.skip.filter(function(x) { return x.indexOf('SPOT') !== 0; }); if (sk9.length) this.out.push('  (GPUが止まるので飛ばした部品: ' + sk9.join('、') + ')'); this.next();
     }
   };
   var loadLog = {
@@ -16576,7 +16583,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第148弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第149弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -21315,6 +21322,7 @@
   };
   window.startNogaminSeaProbe = function() { return probe9.start(); };
   window.startNogaminTour = function(only) { tourFx.start(only); return tourFx.text; };
+  window.breakNogaminAblation = function() { abl.broke(); return abl.text; };
   window.startNogaminAblation = function(list) { abl.start(list); return abl.text; };
   window.getNogaminAblation = function() { return { phase: abl.phase, n: abl.n, text: abl.text, out: abl.out }; };
   window.getNogaminTour = function() { return { k: tourFx.k, text: tourFx.text }; };
@@ -21379,7 +21387,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第148弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第149弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('引っかかり (0.15秒以上): ' + this.hitch + '回' + (this.hitchNote ? '  最後 ' + this.hitchNote : ''));
@@ -21425,7 +21433,7 @@
         new Array('touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'wheel').forEach(function(n) { self.box.addEventListener(n, function(e) { if (!e.touches || e.touches.length < 3) e.stopPropagation(); }, { passive: true }); });
         this.box.appendChild(this.bar); this.box.appendChild(this.txt);
       } else { this.box.appendChild(this.txt); this.box.appendChild(this.bar); } this.button('コピー', function() { self.copy(); }); if (gpu.isMobile) { this.button('計測', function() { if (tourFx.k < 0) probe.start(); }); this.button('全マップ計測', function() { tourFx.start(); self.at = 0; }); this.button('このマップを分解', function() { abl.start(false); self.at = 0; }); this.button('9と1を分解', function() { abl.start(new Array(9, 1)); self.at = 0; }); } else { this.button('海の計測', function() { probe9.start(); self.at = 0; }); this.button('全マップ計測', function() { tourFx.start(); self.at = 0; }); this.button('このマップを分解計測', function() { abl.start(false); self.at = 0; }); this.button('全マップを分解計測', function() { abl.start(true); self.at = 0; }); } if (!gpu.isMobile) this.button('描き方切替', function() { pcPan.set(!pcPan.isOld()); self.at = 0; }); this.button('軽さ切替', function() { self.cycle(); }); this.button('閉じる', function() { self.toggle(); });
-      document.body.appendChild(this.box); this.probe(); this.at = 0;
+      document.body.appendChild(this.box); this.probe(); this.at = 0; if (gpu.isMobile && !abl.text && !abl.phase) abl.last();
     },
     show: function(now) { if (!this.box || now - this.at < 500) return; this.at = now; var tx = this.text(false); if (this.shown !== tx || !this.txt.textContent) { this.shown = tx; this.txt.textContent = tx; } }
   };
@@ -21511,7 +21519,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v148',
+    KEY: 'nogaminFishingGpuBoot_v149',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -21573,7 +21581,7 @@
   // GPU停止時: 1回目は木なしで復帰、60秒以内に2回目が起きたら再初期化を止めて繰り返しクラッシュを防ぐ
   function handleDeviceLost(device, info) {
     if (gpu.device && gpu.device !== device) return;
-    var planned = Boolean(info && info.reason === 'destroyed'); var at1 = (gpu.stage || '-') + ' / 今の釣り場 ' + gpu.activeSpotKey + ' / 描いた枚数 ' + (gpu.paintedFrames || 0) + ' / 開始から ' + Math.round((performance.now() - (gpu.initAt || 0)) / 1000) + '秒 / 画面 ' + gpu.bgW + 'x' + gpu.bgH + ' / 待ち ' + gpu.inFlight + (document.hidden ? ' / 裏に回っていた' : '') + ' / 描き方' + isoMode() + ' / ' + (gpu.adapterName || ''); if (!planned && isoPan() && !document.hidden && (isoGeo.busy || gpu.activeSpotKey === 1)) { gpu.isoOld = true; try { localStorage.setItem('nogaminIsoOld', gpu.isAndroid ? '74' : '70'); } catch (e) {} at1 += ' → 前の描き方に戻します'; }
+    var planned = Boolean(info && info.reason === 'destroyed'); var at1 = (gpu.stage || '-') + ' / 今の釣り場 ' + gpu.activeSpotKey + ' / 描いた枚数 ' + (gpu.paintedFrames || 0) + ' / 開始から ' + Math.round((performance.now() - (gpu.initAt || 0)) / 1000) + '秒 / 画面 ' + gpu.bgW + 'x' + gpu.bgH + ' / 待ち ' + gpu.inFlight + (document.hidden ? ' / 裏に回っていた' : '') + ' / 描き方' + isoMode() + ' / ' + (gpu.adapterName || ''); var inAbl = abl.phase !== ''; if (!planned && inAbl) { abl.broke(); at1 += ' → 分解計測を中断しました。ページを読み込み直すと続きから測れます'; } if (!planned && !inAbl && tourFx.k < 0 && isoPan() && !document.hidden && (isoGeo.busy || gpu.activeSpotKey === 1)) { gpu.isoOld = true; try { localStorage.setItem('nogaminIsoOld', gpu.isAndroid ? '149' : '70'); } catch (e) {} at1 += ' → 前の描き方に戻します'; }
     resetGpuState();
     if (planned) return;
     console.warn('WebGPU device lost:', info && info.message);
@@ -21668,7 +21676,7 @@
   // 背景の本番の計算。SPOT 0 と 2 の Android は、細かい絵を重ねるだけの軽い計算を使う
   // SPOT 1 を横長の絵の方式で描くか。Android は、海まで分ける形だと描き始めにGPUが止まる端末があったので、岩と島だけにする。準備中にGPUが止まった端末では、その後は前の描き方に戻す
   function isoMode() {
-    if (!gpu.isMobile) return panOn(1) ? 2 : 0; if (gpu.isoOld === undefined) { gpu.isoOld = false; try { gpu.isoOld = localStorage.getItem('nogaminIsoOld') === (gpu.isAndroid ? '74' : '70'); } catch (e) {} }
+    if (!gpu.isMobile) return panOn(1) ? 2 : 0; if (gpu.isoOld === undefined) { gpu.isoOld = false; try { gpu.isoOld = localStorage.getItem('nogaminIsoOld') === (gpu.isAndroid ? '149' : '70'); } catch (e) {} }
     return gpu.isoOld ? 0 : gpu.isAndroid ? 1 : 2;
   }
   function isoPan() { return isoMode() > 0; }
@@ -22071,6 +22079,7 @@
     if (!canvas || !params) return;
     if (tourFx.k >= 0) params.spotIdx = tourFx.spot(params.spotIdx); // 全マップ計測中
     if (abl.phase) params.spotIdx = abl.spot(params.spotIdx); // 分解計測中
+    if (abl.lat && abl.phase === 'build') return; // 版を作っている間は描かない
     var spotKey = spotOf(params.spotIdx);
     gpu.activeSpotKey = spotKey;
 
