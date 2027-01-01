@@ -14264,21 +14264,37 @@
   };
   // 分解計測 (デバッグ表示のボタンから): 一番重い描画を自動で選び、中の部品 (関数と繰り返し) を1つずつ止めた版を作って、何ms減るかを比べる
   // 止めた版は絵が乱れるので、計測中は画面を覆って隠す。順番に1コマずつ入れ替えて測るので、GPUの速さの揺れに左右されにくい
+  // スマホとタブレットでは描画ごとの時刻が取れないので (lat)、1コマを1枚ずつ流し、描画や部品を1つ止めた時に1コマの時間がどれだけ減るかで測る。中央の値で比べる
   var abl = {
+    lat: false, cand: new Array(), tier: 0, caps: null,
+    // 式を組み替えるため、1コマの描画をすべて見張る。pick の段では描画を1つずつ休ませ、run の段では部品を止めた版に入れ替える
+    wrap: function(enc) {
+      var self = this; var raw = enc.beginRenderPass; this.arm(); var k = this.k; var hit = this.hitNow = { v: false }; var ph = this.phase;
+      enc.beginRenderPass = function(z) { var p = raw.call(enc, z); var now = null; var set = p.setPipeline; var d0 = p.draw; p.setPipeline = function(x) { now = x; if (ph === 'pick' && self.cand.indexOf(x) < 0) { var r = self.recipe.get(x); if (r && r.fragment && !(r.vertex.buffers && r.vertex.buffers.length)) self.cand.push(x); } if (x === self.target) hit.v = true; set.call(p, ph === 'run' ? self.swap(x) : x); }; p.draw = function(a, b, c, e) { if (ph === 'pick' && k > 0 && now === self.cand.at(k - 1)) { hit.v = true; return; } d0.call(p, a, b === undefined ? 1 : b, c || 0, e || 0); }; return p; };
+    },
+    landLat: function(ms, k, hit, gen, ph) {
+      if (!this.lat || !this.phase || gen !== this.gen || ph !== this.phase) return; var self = this; var med = function(a) { var b = a.slice().sort(function(x, y) { return x - y; }); return b.length ? b.at(Math.floor(b.length / 2)) : -1.0; };
+      if (ph === 'pick') {
+        if (k < 0) return; while (this.got.length <= k) this.got.push(new Array()); if (k === 0 || hit) this.got.at(k).push(ms); var N = this.cand.length + 1; if (this.n % 20 === 0) this.say('どの描画が重いかを調べています ' + Math.min(99, Math.round(100 * this.n / (N * 12 + 20))) + '%'); if (this.n < N * 12 + 20) return;
+        var base = med(this.got.at(0)); var r = this.cand.map(function(x, i) { var g = self.got.at(i + 1) || new Array(); return { x: x, n: (x.label || '?').replace('fs_', ''), d: g.length > 3 ? base - med(g) : 0.0 }; }).sort(function(a, b) { return b.d - a.d; }); if (!r.length || r.at(0).d <= 0.0) { this.out.push(' SPOT' + this.list.at(this.at) + ': 測れる描画がありません'); this.next(); return; }
+        this.out.push(' SPOT' + this.list.at(this.at) + ' 全体 ' + base.toFixed(0) + 'ms (' + gpu.bgW + 'x' + gpu.bgH + ')  描画ごと: ' + r.filter(function(q) { return q.d >= 1.0; }).slice(0, 8).map(function(q) { return q.n + ' ' + q.d.toFixed(1); }).join(' / ')); this.target = r.at(0).x; this.ms = r.at(0).d; this.phase = 'build'; this.build(); return;
+      }
+      if (ph !== 'run' || k < 0) return; if (hit) this.got.at(k).push(ms); if (this.n % 20 === 0) this.say('「' + this.target.label + '」の部品を測っています ' + Math.min(99, Math.round(100 * this.n / (this.vars.length * this.EACH))) + '%'); if (this.n >= this.vars.length * this.EACH) this.done();
+    },
     recipe: new WeakMap(), phase: '', rows: new Array(), k: -1, n: 0, pick: new Map(), target: null, vars: new Array(), got: new Array(), list: new Array(), at: -1, t0: 0.0, p0: 0, out: new Array(), text: '', keep: -1, cover: null, ms: 0.0, home: -1, gen: 0,
     SEEN: 40, EACH: 14,
     start: function(all) {
-      if (this.phase) { this.stop(); return; } if (tourFx.k >= 0 || probe9.pipes || !gpu.ready || !gpu.device.features.has('timestamp-query')) { this.text = '分解計測は今は使えません (ほかの計測中か、時刻を測れないブラウザ)'; dbg.at = 0; return; }
-      this.keep = pace.forced; this.list = all ? new Array(1, 4, 7, 11, 2, 9, 3, 5, 0, 8, 12, 13, 10, 6) : new Array(0).concat(gpu.activeSpotKey); this.out = new Array(); this.at = 0; if (typeof document !== 'undefined' && document.body) { var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#0a1622;color:#cfe8ff;font:16px/1.8 sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;cursor:pointer'; var self = this; d.addEventListener('click', function() { self.stop(); }); document.body.appendChild(d); this.cover = d; } this.open();
+      if (this.phase) { this.stop(); return; } if (tourFx.k >= 0 || probe9.pipes || probe.k >= 0 || !gpu.ready) { this.text = '分解計測は今は使えません (ほかの計測中です)'; dbg.at = 0; return; } this.lat = gpu.isMobile || !gpu.device.features.has('timestamp-query'); this.EACH = this.lat ? 18 : 14; this.tier = iosQ.tier; this.caps = Object.assign({}, iosQ.caps);
+      this.keep = pace.forced; this.list = Array.isArray(all) ? all.slice() : all ? new Array(1, 4, 7, 11, 2, 9, 3, 5, 0, 8, 12, 13, 10, 6) : new Array(0).concat(gpu.activeSpotKey); this.out = new Array(); this.at = 0; if (typeof document !== 'undefined' && document.body) { var d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:#0a1622;color:#cfe8ff;font:16px/1.8 sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;cursor:pointer'; var self = this; d.addEventListener('click', function() { self.stop(); }); document.body.appendChild(d); this.cover = d; } if (gpu.isMobile) tourFx.awake(true); this.open();
     },
     say: function(t) { if (this.cover) this.cover.textContent = '分解計測 ' + (this.at + 1) + '/' + this.list.length + '  SPOT ' + this.list.at(this.at) + ' ' + getPreset(this.list.at(this.at)).name + '\n' + t + '\n\n計測中は画面を隠しています。クリックで中止 (そこまでの結果は残ります)'; },
-    open: function() { pace.forced = 0; pace.level = 0; this.gen++; this.phase = 'open'; this.t0 = performance.now(); this.p0 = gpu.paintedFrames; this.k = -1; this.n = 0; this.pick = new Map(); this.target = null; this.vars = new Array(); this.got = new Array(); this.say('マップを開いています'); },
+    open: function() { pace.forced = 0; pace.level = 0; if (gpu.isMobile) iosQ.setTier(iosQ.maxTier(), performance.now()); this.cand = new Array(); this.gen++; this.phase = 'open'; this.t0 = performance.now(); this.p0 = gpu.paintedFrames; this.k = -1; this.n = 0; this.pick = new Map(); this.target = null; this.vars = new Array(); this.got = new Array(); this.say('マップを開いています'); },
     next: function() { if (this.at + 1 < this.list.length) { this.at++; this.open(); } else this.stop(); },
-    stop: function() { this.phase = ''; this.k = -1; this.gen++; this.target = null; this.vars = new Array(); pace.forced = this.keep; if (this.cover) { this.cover.remove(); this.cover = null; } this.text = '分解計測 (止めた部品と、減った時間ms。大きいほど重い):\n' + (this.out.join('\n') || ' 結果なし'); dbg.at = 0; },
+    stop: function() { this.phase = ''; this.k = -1; this.gen++; this.target = null; this.vars = new Array(); this.cand = new Array(); pace.forced = this.keep; if (gpu.isMobile) { iosQ.caps = this.caps || {}; iosQ.setTier(this.tier, performance.now()); tourFx.awake(false); } if (this.cover) { this.cover.remove(); this.cover = null; } this.text = '分解計測 (' + (this.lat ? '画質 中 ' : '') + '止めた部品と、減った時間ms。大きいほど重い):\n' + (this.out.join('\n') || ' 結果なし'); dbg.at = 0; },
     // 毎コマの最初。測るマップを返し、開き終わったら次の段へ進む
     spot: function(now0) { if (!this.phase) return now0; var sp = this.list.at(this.at); if (this.phase === 'open') { var w = performance.now() - this.t0; if (gpu.activeSpotKey === sp && gpu.paintedFrames - this.p0 > 30 && w > 9000) { this.phase = 'pick'; this.say('一番重い描画を探しています'); } else if (w > 90000) { this.out.push(' SPOT' + sp + ': 開けませんでした'); this.next(); } } return this.phase ? this.list.at(this.at) : now0; },
     // 測るコマの最初: 今回どの版で描くかを決める
-    arm: function() { this.rows = new Array(); if (this.phase === 'run') this.k = this.n++ % this.vars.length; else this.k = -1; },
+    arm: function() { this.rows = new Array(); if (this.lat && this.phase === 'pick') this.k = this.n++ < 20 ? -1 : this.n % (this.cand.length + 1); else if (this.phase === 'run') this.k = this.n++ % this.vars.length; else this.k = -1; },
     swap: function(x) { return this.k >= 0 && x === this.target ? this.vars.at(this.k).p : x; },
     land: function(rows, k, t, gen) {
       if (!this.phase || gen !== this.gen) return; var self = this; var ms = function(r) { var d = Number(t[r.b] - t[r.a]) / 1e6; return d >= 0 && d < 1000 ? d : 0.0; };
@@ -14292,7 +14308,7 @@
       var use = new Set(); var q = new Array(); q.push(S.at.get(entry)); while (q.length) { var k = q.pop(); if (use.has(k)) continue; use.add(k); S.list.at(k).w.forEach(function(w) { q.push(w); }); } var F = new Array(); var L = new Array();
       use.forEach(function(k) { var x = S.list.at(k); var m = /fn\s+\w+\s*\(/.exec(x.t); if (!m) return; var i = m.index + m[0].length; var d = 1; while (d > 0) { var c = x.t.charAt(i++); if (c === '(') d++; else if (c === ')') d--; } var b = x.t.indexOf('{', i); var ret = x.t.slice(i, b).replace('->', '').trim(); var z = ret === '' ? '' : ret === 'f32' ? 'return 0.0;' : ret === 'i32' ? 'return 0;' : ret === 'bool' ? 'return false;' : /^vec[234]<f32>$/.test(ret) ? 'return ' + ret + '(0.0);' : null; if (k !== S.at.get(entry) && z !== null && x.t.length > 150) F.push({ n: x.n, k: k, t: x.t.slice(0, b) + '{' + z + '}', s: x.t.length });
         var re = /for \(var (\w+)(?:\s*:\s*i32)? = ([^;]*);\s*\1 < ([^;]+);/g; var g = null; var j = 0; while ((g = re.exec(x.t)) !== null) { j++; L.push({ n: x.n + 'の繰返し' + j + '(' + g[3].slice(0, 16) + ')', k: k, t: x.t.slice(0, g.index) + g[0].slice(0, g[0].length - g[3].length - 1) + g[2] + ';' + x.t.slice(g.index + g[0].length), s: x.t.length }); } });
-      F.sort(function(a, b) { return b.s - a.s; }); return F.slice(0, 26).concat(L.slice(0, 20));
+      F.sort(function(a, b) { return b.s - a.s; }); return F.slice(0, this.lat ? 20 : 26).concat(L.slice(0, this.lat ? 10 : 20));
     },
     build: async function() {
       var gen = this.gen; var dev = gpu.device; var d = this.recipe.get(this.target); var mod = d.fragment.module; var c = slim.code.get(mod) || ''; var S = this.cutOf(mod, c); var e = d.fragment.entryPoint; if (!S || !S.at.has(e)) { this.out.push(' SPOT' + this.list.at(this.at) + ' ' + e + ': 式を切り分けられません'); this.next(); return; }
@@ -14302,7 +14318,7 @@
       if (this.gen !== gen) return; this.vars = ok; this.got = ok.map(function() { return new Array(); }); this.n = 0; this.phase = 'run'; this.say('「' + e + '」を測っています');
     },
     done: function() {
-      var med = function(a) { var b = a.slice(2).sort(function(x, y) { return x - y; }); return b.length ? b.at(Math.floor(b.length / 2)) : -1.0; }; var base = med(this.got.at(0)); var self = this; var r = this.vars.map(function(v, i) { return { n: v.n, d: base - med(self.got.at(i)) }; }).slice(1).filter(function(q) { return q.d >= 0.25; }).sort(function(a, b) { return b.d - a.d; }).slice(0, 9);
+      var med = function(a) { var b = a.slice(2).sort(function(x, y) { return x - y; }); return b.length ? b.at(Math.floor(b.length / 2)) : -1.0; }; var base = med(this.got.at(0)); var self = this; var r = this.vars.map(function(v, i) { return { n: v.n, d: base - med(self.got.at(i)) }; }).slice(1).filter(function(q) { return q.d >= (self.lat ? 1.0 : 0.25); }).sort(function(a, b) { return b.d - a.d; }).slice(0, 9);
       this.out.push(' SPOT' + this.list.at(this.at) + ' ' + getPreset(this.list.at(this.at)).name + ' ' + this.target.label.replace('fs_', '') + ' ' + base.toFixed(1) + 'ms: ' + (r.map(function(q) { return q.n + ' ' + q.d.toFixed(1); }).join(' / ') || '目立つ部品なし')); this.next();
     }
   };
@@ -16491,7 +16507,7 @@
     // 毎回の描画要求で呼ぶ。標準画質で安定を確認してから1段ずつ上げ、重ければ下げてそのマップの上限にする
     step: function(spot, busy) {
       var now = performance.now();
-      if (tourFx.k >= 0) { this.spot = spot; this.restart(now, 800); return; } // 全マップ計測中は段を固定する
+      if (tourFx.k >= 0 || abl.phase) { this.spot = spot; this.restart(now, 800); return; } // 全マップ計測と分解計測の間は段を固定する
       if (this.spot !== spot) { this.spot = spot; this.goodWins = 0; this.restart(now, 1500); if (this.tier > this.capOf(spot)) this.setTier(this.capOf(spot), now); if ((spot > 11 || spot === 6) && gpu.isAndroid) this.setTier(0, now); } // 12・13は、ほかのマップで上がった画質を持ち込まず、低い所から確かめて上げる
       if (busy) { this.restart(now, 800); this.goodWins = 0; return; }
       if (now < this.settleUntil) return;
@@ -16560,7 +16576,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第147弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第148弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -21279,7 +21295,7 @@
   var tourFx = {
     lat: 0.0, latN: 0, tier: 0, caps: null, lock: null,
     landed: function(ms) { if (this.k >= 0 && this.run) { this.lat += ms; this.latN++; } },
-    awake: function(on) { var self = this; try { if (!on) { if (this.lock) this.lock.release(); this.lock = null; } else if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l) { if (self.k >= 0) self.lock = l; else l.release(); }).catch(function() {}); } catch (e) {} },
+    awake: function(on) { var self = this; try { if (!on) { if (this.lock) this.lock.release(); this.lock = null; } else if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l) { if (self.k >= 0 || abl.phase) self.lock = l; else l.release(); }).catch(function() {}); } catch (e) {} },
     k: -1, list: new Array(), at: 0.0, p0: 0, run: false, sum: null, cnt: null, out: new Array(), text: '', keep: -1, gap: 0.0, last: 0.0, cpu: 0.0, calls: 0,
     start: function(only) { if (this.k >= 0) { this.stop('全マップ計測を中止しました'); return; } if (abl.phase || probe9.pipes || probe.k >= 0 || !gpu.ready) return; this.keep = pace.forced; this.tier = iosQ.tier; this.caps = Object.assign({}, iosQ.caps); if (gpu.isMobile) this.awake(true); this.list = Array.isArray(only) ? only.slice() : SPOT_LIST.slice(); this.out = new Array(); this.k = 0; this.wx = new Array(0.0, 0.0); this.next(); },
     stop: function(t) { if (this.k >= 0) { pace.forced = this.keep; iosQ.caps = this.caps || {}; iosQ.setTier(this.tier, performance.now()); this.awake(false); } this.k = -1; this.text = t; dbg.at = 0; },
@@ -21290,20 +21306,22 @@
       if (!this.run) { this.text = '全マップ計測 ' + (this.k + 1) + '/' + this.list.length + ' ' + getPreset(sp).name + ' を準備中 (触らずに待ってください。全部で' + (gpu.isMobile ? '5〜8' : '3〜5') + '分)'; if (n < 1 && wait < 90000) { this.last = now; return sp; } if (n >= 20 && now - this.last > 7000) { this.run = true; this.lat = 0.0; this.latN = 0; dbg.gen++; dbg.accSpot = -1; dbg.acc = new Map(); dbg.accN = 0; this.at = now; this.p0 = gpu.paintedFrames; this.last = now; } else if (wait >= 90000 && n < 20) { this.out.push({ sp: sp, fps: -1.0, t: '開けませんでした' }); this.go(); } return this.k < 0 ? now0 : this.list.at(this.k); }
       for (i = 0; i < 8; i++) { var v = parseFloat(dbg.gpuT.at(i)); if (v >= 0.0) { this.sum[i] += v; this.cnt[i] += 1.0; } } this.cpu += dbg.cpuT; this.calls++; this.gap = Math.max(this.gap, now - this.last); this.last = now; if (wait < 6000) return sp;
       var self = this; var g = function(j) { return self.cnt[j] > 0.0 ? self.sum[j] / self.cnt[j] : 0.0; }; var nm = new Array('保存画像', '背景', '仕上げ', '波と水面', '影', '立体物', '雨と釣り具'); var tt = new Array(1, 3, 5, 6, 2, 0, 4).filter(function(j) { return g(j) > 0.05; }).map(function(j) { return nm.at(j) + g(j).toFixed(1); });
-      this.wx = new Array(Math.max(this.wx.at(0), bakeMgr.uData[13]), Math.max(this.wx.at(1), Math.abs(bakeMgr.uData[17]))); if (gpu.isMobile) { var ms = this.lat / Math.max(1, this.latN); this.out.push({ sp: sp, fps: n * 1000.0 / wait, ms: ms, t: ms.toFixed(0) + 'ms  ' + gpu.bgW + 'x' + gpu.bgH + '  最長' + Math.round(this.gap) + 'ms' }); } else this.out.push({ sp: sp, fps: n * 1000.0 / wait, t: 'GPU全体' + g(7).toFixed(1) + ' CPU' + (this.cpu / Math.max(1, this.calls)).toFixed(1) + ' (' + tt.join(' ') + ') ほか ' + dbg.rest(5) + '  最長' + Math.round(this.gap) + 'ms' }); this.go(); return this.k < 0 ? now0 : this.list.at(this.k);
+      this.wx = new Array(Math.max(this.wx.at(0), bakeMgr.uData[13]), Math.max(this.wx.at(1), Math.abs(bakeMgr.uData[17]))); if (gpu.isMobile) { var ms = this.lat / Math.max(1, this.latN); this.out.push({ sp: sp, fps: n * 1000.0 / wait, ms: ms, t: ms.toFixed(0) + 'ms' }); } else this.out.push({ sp: sp, fps: n * 1000.0 / wait, t: 'GPU全体' + g(7).toFixed(1) + ' CPU' + (this.cpu / Math.max(1, this.calls)).toFixed(1) + ' (' + tt.join(' ') + ') ほか ' + dbg.rest(5) + '  最長' + Math.round(this.gap) + 'ms' }); this.go(); return this.k < 0 ? now0 : this.list.at(this.k);
     },
     go: function() {
-      this.k++; if (this.k < this.list.length) { this.next(); return; } this.k = this.list.length - 1; var o = this.out.slice().sort(function(a, b) { return gpu.isMobile && a.ms && b.ms ? b.ms - a.ms : a.fps - b.fps; }); var f = bakeMgr.uData; var tier9 = gpu.isMobile ? ' 画質 ' + iosQ.get().name : '';
+      this.k++; if (this.k < this.list.length) { this.next(); return; } this.k = this.list.length - 1; var o = this.out.slice().sort(function(a, b) { return gpu.isMobile && a.ms && b.ms ? b.ms - a.ms : a.fps - b.fps; }); var f = bakeMgr.uData; var tier9 = gpu.isMobile ? ' 画質 ' + iosQ.get().name + ' ' + gpu.bgW + 'x' + gpu.bgH : '';
       this.stop('全マップ計測 (軽さ0段' + tier9 + ' ' + (this.wx.at(0) > 0.5 ? '雨' : '雨なし') + ' 風' + this.wx.at(1).toFixed(0) + (gpu.isMobile ? ' 1コマの処理時間が長い順' : ' 遅い順') + '):\n' + o.map(function(q) { return ' SPOT' + q.sp + ' ' + getPreset(q.sp).name + ' ' + (q.fps < 0.0 ? '-' : q.fps.toFixed(0) + 'fps') + '  ' + q.t; }).join('\n'));
     }
   };
   window.startNogaminSeaProbe = function() { return probe9.start(); };
   window.startNogaminTour = function(only) { tourFx.start(only); return tourFx.text; };
+  window.startNogaminAblation = function(list) { abl.start(list); return abl.text; };
+  window.getNogaminAblation = function() { return { phase: abl.phase, n: abl.n, text: abl.text, out: abl.out }; };
   window.getNogaminTour = function() { return { k: tourFx.k, text: tourFx.text }; };
   var dbg = {
     qTag: -1, box: null, txt: null, bar: null, at: 0, gaps: new Array(), lastPaint: 0, errs: new Array(), errN: 0, per: new Map(), glName: '', lowName: '', gpuT: new Array('', '', '', '', '', '', '', ''), qs: null, qRes: null, qBuf: null, qDev: null, qBusy: false, qMask: 0, qNow: false, note: '',
     err: function(where, e) { var m = where + ': ' + String(e && e.message ? e.message : e).replace(/\s+/g, ' ').slice(0, 160); this.errN++; if (this.errs.indexOf(m) < 0) { this.errs.push(m); if (this.errs.length > 4) this.errs.shift(); } },
-    hitch: 0, hitchNote: '',
+    hitch: 0, hitchNote: '', shown: '',
     paint: function() { var n = performance.now(); var gapH = this.lastPaint > 0 ? n - this.lastPaint : 0; if (gapH > 150 && gapH < 5000 && gpu.firstFramePainted) { var gH = geoOf(Math.max(0, gpu.activeSpotKey)); this.hitch++; this.hitchNote = Math.round(gapH) + 'ms (' + (gpu.pendingSpots.size ? '裏で別のマップを準備中' : gH && (gH.hAt >= 0 || gH.Q && gH.Q.at >= 0) ? '景色の描き直し中' : 'その他') + ')'; }
       if (this.lastPaint > 0 && n - this.lastPaint < 1000) { this.gaps.push(n - this.lastPaint); if (this.gaps.length > 240) this.gaps.shift(); } this.lastPaint = n; },
     // 使用中のGPUの種類を名前から見分ける
@@ -21352,7 +21370,7 @@
       names.forEach(function(n, i) { var d = Number(t[17 + i * 2] - t[16 + i * 2]) / 1e6; if (n !== '' && d >= 0 && d < 1000) acc.set(n, (acc.get(n) || 0.0) + d); });
     },
     rest: function(n) { var N = Math.max(1, this.accN); return Array.from(this.acc).map(function(q) { return new Array(q.at(0).split('fs_').join(''), q.at(1) / N); }).filter(function(q) { return q.at(1) >= 0.15; }).sort(function(a, b) { return b.at(1) - a.at(1); }).slice(0, n).map(function(q) { return q.at(0) + ' ' + q.at(1).toFixed(1); }).join(' / '); },
-    edge: function(enc, end) { if (!this.qNow) return; if (!end) this.watch(enc); enc.beginComputePass({ timestampWrites: end ? { querySet: this.qs, endOfPassWriteIndex: 15 } : { querySet: this.qs, beginningOfPassWriteIndex: 14 } }).end(); if (end) this.qMask |= 1 << 7; }, // 1コマの最初と最後に時刻だけを書く
+    edge: function(enc, end) { if (!end && abl.phase && abl.lat) { abl.wrap(enc); return; } if (!this.qNow) return; if (!end) this.watch(enc); enc.beginComputePass({ timestampWrites: end ? { querySet: this.qs, endOfPassWriteIndex: 15 } : { querySet: this.qs, beginningOfPassWriteIndex: 14 } }).end(); if (end) this.qMask |= 1 << 7; }, // 1コマの最初と最後に時刻だけを書く
     cpuT: 0.0, gen: 0,
     resolve: function(enc) { if (this.qNow && this.qMask) { enc.resolveQuerySet(this.qs, 0, 112, this.qRes, 0); enc.copyBufferToBuffer(this.qRes, 0, this.qBuf, 0, 896); } },
     read: function() {
@@ -21361,7 +21379,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第147弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第148弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('引っかかり (0.15秒以上): ' + this.hitch + '回' + (this.hitchNote ? '  最後 ' + this.hitchNote : ''));
@@ -21374,7 +21392,7 @@
       if (spot === 11) L.push('田園のデータ: ' + (paddyGeo.from || '読み込み中'));
       if ((spot === 4 || spot === 5 || spot === 8 || spot === 10 || spot === 11) && panOn(spot)) { var gS = spot === 4 ? landGeo : spot === 5 ? brookGeo : spot === 8 ? abyssGeo : spot === 10 ? lakeGeo : paddyGeo; L.push('保存した景色: ' + (gS.Q && gS.Q.far ? '表示中' : '準備中') + '  描き直し ' + gS.made + '回  作り直し ' + gS.lost + '回'); }
       if (spot === 5) L.push('木のデータ: ' + (brookGeo.from || '読み込み中'));
-      loadLog.lines().forEach(function(t) { L.push(t); });
+      loadLog.lines().forEach(function(t) { if (full || !gpu.isMobile || t.indexOf('開く時間 SPOT ') !== 0 || t.indexOf('開く時間 SPOT ' + spot + ':') === 0) L.push(t); }); // スマホの画面では、いまのマップの分だけ (コピーには全部入る)
       if (this.gpuT.at(1)) L.push('1コマの時間: GPU全体 ' + (this.gpuT.at(7) || '-') + '  CPU ' + this.cpuT.toFixed(1) + 'ms'); if (this.accN > 0) L.push('そのほかの描画(ms): ' + this.rest(6)); if (this.gpuT.at(1)) L.push('GPU実時間: 背景 ' + this.gpuT.at(1) + '  仕上げ ' + this.gpuT.at(2) + '  雨と釣り具 ' + (this.gpuT.at(6) || '-') + (spot === 2 ? '  水面 ' + (this.gpuT.at(3) || '-') : '') + (spot === 0 || spot === 1 || spot === 2 || spot === 3 || spot === 4 || spot === 6 || spot === 7 || spot === 9 || spot === 10 || spot === 11 || spot > 11 ? '  保存画像 ' + (this.gpuT.at(0) || '-') : '') + (spot === 3 || spot === 9 ? '  波の絵 ' + (this.gpuT.at(3) || '-') + (spot === 3 ? '  船の影 ' + (this.gpuT.at(4) || '-') : '') + (spot === 3 ? '  船 ' : '  立体物 ') + (this.gpuT.at(5) || '-') : ''));
     if (spot === 2 && estGeo.flow) L.push('川: ' + (estGeo.flow.v < 0.0 ? '逆流 ' : '流れ ') + Math.abs(estGeo.flow.v).toFixed(2) + 'm/秒  水位 ' + (estGeo.flow.y * 100.0).toFixed(0) + 'cm  増水 ' + (estGeo.flow.fl * 100.0).toFixed(0) + '%');
       L.push('解像度: 背景 ' + gpu.bgW + 'x' + gpu.bgH + (spot === 2 && estGeo.wat ? '  水面 ' + estGeo.wat.w + 'x' + estGeo.wat.h : '') + (spot === 0 && pierGeo.wideSet && pierGeo.wideSet.wat ? '  水面 ' + pierGeo.wideSet.wat.w + 'x' + pierGeo.wideSet.wat.h : '') + '  植物 ' + gpu.thW + 'x' + gpu.thH + '  出力 ' + gpu.rtW + 'x' + gpu.rtH + (gpu.canvas && gpu.canvas.width !== gpu.rtW ? ' → ' + gpu.canvas.width + 'x' + gpu.canvas.height : ''));
@@ -21384,7 +21402,7 @@
         this.per.forEach(function(v, k) { L.push('  SPOT ' + k + ': ' + v); }); this.errs.forEach(function(e) { L.push('  ' + e); });
         L.push('画面 ' + window.innerWidth + 'x' + window.innerHeight + ' x' + (window.devicePixelRatio || 1) + '  CPU ' + (navigator.hardwareConcurrency || '-') + 'スレッド  メモリ ' + (navigator.deviceMemory || '-') + 'GB'); L.push(String(navigator.userAgent));
       }
-      if (probe9.text && (spot === 9 || spot === 2)) L.push(probe9.text); if (tourFx.text) L.push(tourFx.text); if (abl.text) L.push(abl.text); if (probe.text) L.push(probe.text); if (this.note) L.push(this.note); return L.join('\n');
+      var R = new Array(); if (probe9.text && (spot === 9 || spot === 2)) R.push(probe9.text); if (tourFx.text) R.push(tourFx.text); if (abl.text) R.push(abl.text); if (probe.text) R.push(probe.text); if (gpu.isMobile && !full) { if (this.note) R.unshift(this.note); if (R.length) R.push('----'); return new Array(L.at(0)).concat(R, L.slice(1)).join('\n'); } /* スマホの画面では、計測の結果を一番上に出す */ if (this.note) R.push(this.note); return L.concat(R).join('\n');
     },
     copy: function() {
       var self = this; var s = this.text(true); var done = function(ok) { self.note = ok ? '→ コピーしました。そのまま貼り付けてください' : '→ コピーできません。画面を撮影してください'; self.at = 0; setTimeout(function() { self.note = ''; }, 4000); };
@@ -21402,10 +21420,14 @@
       if (this.box) { this.box.remove(); this.box = null; return; } var self = this;
       this.box = document.createElement('div'); this.txt = document.createElement('div'); this.bar = document.createElement('div');
       this.box.style.cssText = 'position:fixed;left:6px;top:6px;max-width:96vw;z-index:99998;background:rgba(4,14,28,0.86);color:#a7f3d0;border-radius:6px;padding:6px 9px;font:12px/1.45 monospace;pointer-events:none;'; this.txt.style.cssText = 'white-space:pre-wrap;word-break:break-word;';
-      this.box.appendChild(this.txt); this.box.appendChild(this.bar); this.button('コピー', function() { self.copy(); }); if (gpu.isMobile) { this.button('計測', function() { if (tourFx.k < 0) probe.start(); }); this.button('全マップ計測', function() { tourFx.start(); self.at = 0; }); } else { this.button('海の計測', function() { probe9.start(); self.at = 0; }); this.button('全マップ計測', function() { tourFx.start(); self.at = 0; }); this.button('このマップを分解計測', function() { abl.start(false); self.at = 0; }); this.button('全マップを分解計測', function() { abl.start(true); self.at = 0; }); } if (!gpu.isMobile) this.button('描き方切替', function() { pcPan.set(!pcPan.isOld()); self.at = 0; }); this.button('軽さ切替', function() { self.cycle(); }); this.button('閉じる', function() { self.toggle(); });
+      if (gpu.isMobile) { // スマホとタブレット: ボタンを上に置き、文は指で上下に動かして読む (ゲーム側の左右の操作には伝えない)
+        this.box.style.cssText += 'width:calc(100vw - 12px);box-sizing:border-box;max-height:82vh;display:flex;flex-direction:column;pointer-events:auto;'; this.txt.style.cssText += 'overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;margin-top:6px;min-height:0;flex:1 1 auto;'; this.bar.style.cssText = 'flex:0 0 auto;';
+        new Array('touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'wheel').forEach(function(n) { self.box.addEventListener(n, function(e) { if (!e.touches || e.touches.length < 3) e.stopPropagation(); }, { passive: true }); });
+        this.box.appendChild(this.bar); this.box.appendChild(this.txt);
+      } else { this.box.appendChild(this.txt); this.box.appendChild(this.bar); } this.button('コピー', function() { self.copy(); }); if (gpu.isMobile) { this.button('計測', function() { if (tourFx.k < 0) probe.start(); }); this.button('全マップ計測', function() { tourFx.start(); self.at = 0; }); this.button('このマップを分解', function() { abl.start(false); self.at = 0; }); this.button('9と1を分解', function() { abl.start(new Array(9, 1)); self.at = 0; }); } else { this.button('海の計測', function() { probe9.start(); self.at = 0; }); this.button('全マップ計測', function() { tourFx.start(); self.at = 0; }); this.button('このマップを分解計測', function() { abl.start(false); self.at = 0; }); this.button('全マップを分解計測', function() { abl.start(true); self.at = 0; }); } if (!gpu.isMobile) this.button('描き方切替', function() { pcPan.set(!pcPan.isOld()); self.at = 0; }); this.button('軽さ切替', function() { self.cycle(); }); this.button('閉じる', function() { self.toggle(); });
       document.body.appendChild(this.box); this.probe(); this.at = 0;
     },
-    show: function(now) { if (!this.box || now - this.at < 500) return; this.at = now; this.txt.textContent = this.text(false); }
+    show: function(now) { if (!this.box || now - this.at < 500) return; this.at = now; var tx = this.text(false); if (this.shown !== tx || !this.txt.textContent) { this.shown = tx; this.txt.textContent = tx; } }
   };
   window.addEventListener('keydown', function(e) { if (e.key === 'F8') { if (e.shiftKey) dbg.copy(); else dbg.toggle(); } else if (e.key === 'F9') dbg.cycle(); });
   window.addEventListener('touchstart', function(e) { if (e.touches && e.touches.length === 3) dbg.toggle(); }, { passive: true });
@@ -21489,7 +21511,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v147',
+    KEY: 'nogaminFishingGpuBoot_v148',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -22144,7 +22166,7 @@
     if (gpu.ownVeg) iosQ.step(spotKey, gpu.paintedFrames < 12 || (getPreset(spotKey).useThreeLayer && !gpu.safeMode && !threeLayer.failed && !iosVeg.failed && !gpu.threeHasValidTex));
     if (tuned && !gpu.ownVeg) abyssQ.step(isMobileOrTabletGpu, gpu.paintedFrames < 60 || !gpu.firstFramePainted, spotKey);
     pace.step(spotKey, !gpu.firstFramePainted || (woods && iosReal.waiting(spotKey)));
-    if ((spotKey === 5 || tuned || gpu.ownVeg) && gpu.inFlight >= (probe.k >= 0 ? 1 : isMobileOrTabletGpu ? 2 : 3)) return;
+    if ((spotKey === 5 || tuned || gpu.ownVeg) && gpu.inFlight >= (probe.k >= 0 || abl.lat && abl.phase ? 1 : isMobileOrTabletGpu ? 2 : 3)) return;
 
     var swapView = null;
     try {
@@ -22353,10 +22375,11 @@
     dbg.read(); dbg.paint();
     pace.painted();
     { // 全マップで計測する (デバッグ表示用)
+      var ablK = abl.k; var ablH = abl.lat && abl.phase && abl.hitNow ? abl.hitNow.v : false; var ablG = abl.gen; var ablP = abl.phase;
       var flightAt = performance.now();
       iosQ.painted();
       var flightDev = gpu.device;
-      var landed = function() { probe.landed(performance.now() - flightAt); tourFx.landed(performance.now() - flightAt); iosQ.lat(performance.now() - flightAt); pace.landed(performance.now() - flightAt); if (tuned) abyssQ.lat(performance.now() - flightAt); if (gpu.device === flightDev) gpu.inFlight = Math.max(0, gpu.inFlight - 1); };
+      var landed = function() { probe.landed(performance.now() - flightAt); tourFx.landed(performance.now() - flightAt); if (abl.lat && ablP) abl.landLat(performance.now() - flightAt, ablK, ablH, ablG, ablP); iosQ.lat(performance.now() - flightAt); pace.landed(performance.now() - flightAt); if (tuned) abyssQ.lat(performance.now() - flightAt); if (gpu.device === flightDev) gpu.inFlight = Math.max(0, gpu.inFlight - 1); };
       gpu.inFlight = gpu.inFlight + 1;
       flightDev.queue.onSubmittedWorkDone().then(landed, landed);
     }
