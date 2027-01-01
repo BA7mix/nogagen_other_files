@@ -7619,8 +7619,20 @@
     'var px = pn.a.w / max(pn.b.y, 1.0) * inverseSqrt(1.0 + el * el);let dy = abs(dpdy(in.v_uv.y));if (pn.b.z < 0.5) {dir = viewDir(in.v_uv);px = pixW(in.v_uv, dy);}let ori = u.u_camPosFov.xyz;envSet(dir, 1.0);gHlPower = 0.0;' +
     'if (dir.y >= 0.24) {return o;}var tMax = 330.0;if (dir.y < -0.00004) {tMax = min(330.0, (-1.60 - ori.y) / dir.y + 0.3);}let t = marchGround(ori, dir, tMax);if (t <= 0.0) {return o;}return rockStill(ori + dir * t, t, px);}' +
     '@fragment fn fs_distP(in: VsOut) -> @location(0) vec4<f32> {return vec4<f32>(pT(in.v_uv), 0.0, 0.0, 1.0);}';
-  // 前の描き方のシェーダーを、横長の絵から岩と島を読む形にする
+  // 前の描き方のシェーダーを、横長の絵から岩と島を読む形にする。
+  // 第150弾: 1枚の大きな式 (約21万字) を画面いっぱいに走らせるとスマホのGPUが極端に遅くなるので、3つに分ける。
+  //   fs_mainW 海・岩・空 (別の絵へ) / fs_mainC しぶき・灯台の光・色の仕上げ / fs_mainB 仕上げ + 船と灯台 (映る四角の中だけ)
   function isoPanSrc() {
+    var t = isoPanBase(); var fn = function(name) { var a = t.indexOf('fn ' + name + '('); var j = t.indexOf('{', a); var d = 0; for (; j < t.length; j++) { var c = t.charCodeAt(j); if (c === 123) d++; else if (c === 125 && --d === 0) break; } return t.slice(a, j + 1); };
+    var one = function(x, a, b) { if (x.split(a).length !== 2) console.warn('SPOT 1: 差し替える式が見つかりません: ' + a.slice(0, 60)); return x.replace(a, b); };
+    // 水平線の空の色は、空の絵から読む (1点ごとに計算し直さない)
+    var env = one(one(fn('envSet'), 'fn envSet(', 'fn envFast('), 'gHor = getSkyLite(vec3<f32>(dir.x, 0.002, dir.z), sunDir, u.u_timeMode, badSky, u.u_time, u.u_weatherB.y);', 'gHor = textureSampleLevel(u_sref, u_linSamp, panoUv(vec3<f32>(dir.x, 0.002, dir.z)), 0.0).rgb;');
+    var m = one(fn('fs_main'), 'envSet(dir, 0.0);', 'envFast(dir, 0.0);'); var cut = 'let br = staticLighthouse(ori, dir, tBack, px);'; var at = m.indexOf(cut); var boat = m.indexOf('col = col + boatLights('); if (at < 0 || boat < 0) { console.warn('SPOT 1: 式を分けられません'); return t; }
+    var W = one(m.slice(0, at), 'fn fs_main(', 'fn fs_mainW(') + 'return vec4<f32>(clamp(col, vec3<f32>(0.0), vec3<f32>(200.0)), min(tBack, 6.0e4));}';
+    var head = '(in: VsOut) -> @location(0) vec4<f32> {let dir = viewDir(in.v_uv);let px = pixW(in.v_uv, abs(dpdy(in.v_uv.y)));let ori = u.u_camPosFov.xyz;envFast(dir, 0.0);boatPose(u.u_time);let w0 = textureLoad(u_wat, vec2<i32>(clamp(vec2<f32>(in.v_uv.x, 1.0 - in.v_uv.y), vec2<f32>(0.0), vec2<f32>(0.9999)) * vec2<f32>(textureDimensions(u_wat))), 0);var col = w0.rgb;var tBack = select(w0.w, 1e5, w0.w > 5.9e4);';
+    return t + env + '@group(3) @binding(1) var u_wat: texture_2d<f32>;@fragment ' + W + '@fragment fn fs_mainC' + head + 'let nearL = 1e5;let br = vec4<f32>(0.0, 0.0, 0.0, 1.0);' + m.slice(boat) + '@fragment fn fs_mainB' + head + m.slice(at);
+  }
+  function isoPanBase() {
     return SPOT1_OLD_WGSL_SRC
       .replace('let pi = vec2<i32>(in.pos.xy);', 'let gq = pUv(dir, in.v_uv);let pi = pAt(gq);')
       .replace('let g0 = textureLoad(u_g0, pi, 0);', 'var g0 = vec4<f32>(0.0);if (gq.y >= 0.0) {g0 = textureLoad(u_g0, pi, 0);}var g1 = textureLoad(u_g1, pi, 0);var g2 = textureLoad(u_g2, pi, 0);var g3 = textureLoad(u_g3, pi, 0);let sm = textureSampleLevel(u_g0, u_linSamp, gq, 0.0);if (g0.w > 0.0 && abs(sm.w - g0.w) <= g0.w * 0.03) {g0 = vec4<f32>(sm.rgb, g0.w);g1 = textureSampleLevel(u_g1, u_linSamp, gq, 0.0);g2 = textureSampleLevel(u_g2, u_linSamp, gq, 0.0);g3 = textureSampleLevel(u_g3, u_linSamp, gq, 0.0);}')
@@ -11832,6 +11844,19 @@
   function split9(code, j) {
     return code.replace('for (var j: i32 = 0;j < na;j = j + 1) {gSunCol = sun9;', '{let j = AA_J;gSunCol = sun9;').replace('select(1.0e5, 6.0e4, aa))) / f32(na);}', 'select(1.0e5, 6.0e4, aa)));}').replace('AA_J: i32 = 0', 'AA_J: i32 = ' + j);
   }
+  // SPOT 9 (Android): 1枚の大きな式を2つに分ける。fs_mainM1・fs_mainM2 が波の面までの距離を別の絵に出し (M2 は大波の日、巻き波の形も)、fs_mainP はそれを読んで色だけを付ける
+  function surfSplit(t) {
+    var fn = function(name) { var a = t.indexOf('fn ' + name + '('); var j = t.indexOf('{', a); var d = 0; for (; j < t.length; j++) { var c = t.charCodeAt(j); if (c === 123) d++; else if (c === 125 && --d === 0) break; } return t.slice(a, j + 1); };
+    var P = fn('fs_mainP'); var S = fn('seaPixP'); var E = fn('envSet'); var a0 = S.indexOf('{') + 1; var a1 = S.indexOf('var tBack = 1e5;'); var b1 = P.indexOf('var sp9 = vec4<f32>(0.0);'); var b0 = P.indexOf('{') + 1; var bs = E.indexOf('let badSky = '); var bad = E.slice(bs + 13, E.indexOf(';', bs)); var loop = 'let sun9 = gSunCol;gT9 = 0.0;';
+    if (a1 < 0 || b1 < 0 || bs < 0 || P.indexOf(loop) < 0 || P.indexOf('envSet(dir, 0.0);') < 0) { console.warn('SPOT 9: 式を分けられません'); return t; }
+    var pre = P.slice(b0, b1).replace('envSet(dir, 0.0);', 'gBad = ' + bad + ';').split('return vec4<f32>(0.0);').join('return o;');
+    var find = 'fn findP(ori: vec3<f32>, dir: vec3<f32>, ds: vec3<f32>, ux: f32, hMax: f32, sk9: f32, g0: vec4<f32>, g3: vec4<f32>) -> f32 {' + S.slice(a0, a1) + 'return tw;}';
+    var S2 = S.slice(0, a0) + 'let tg = g0.w;let amp = u.u_waveAmp;gCurl = gCT;let tw = gTW;' + S.slice(a1); var P2 = P.replace(loop, loop + 'let q9 = vec2<i32>(clamp(vec2<f32>(in.v_uv.x, 1.0 - in.v_uv.y), vec2<f32>(0.0), vec2<f32>(0.9999)) * vec2<f32>(textureDimensions(u_tw)));gTW = textureLoad(u_tw, q9, 0).x;gCT = vec4<f32>(0.0);if (STORM9) {gCT = textureLoad(u_gc, q9, 0);}');
+    var hor = 'gHor = skyHor(vec3<f32>(dir.x, 0.002, dir.z), gSunVis, u.u_timeMode, badSky, u.u_time, u.u_weatherB.y);'; if (E.indexOf(hor) < 0) { console.warn('SPOT 9: 式を分けられません'); return t; } // 水平線の色は、先に描いてある空の映り込みの絵から読む
+    var EF = E.replace('fn envSet(', 'fn envFast(').replace(hor, 'gHor = textureSampleLevel(u_sref, u_linSamp, panoUv(vec3<f32>(dir.x, 0.002, dir.z)), 0.0).rgb;'); var fast = function(x) { return x.replace('envSet(dir, 0.0);', 'envFast(dir, 0.0);'); }; var D = fn('fs_dryP'); var N = fn('fs_sandP'); P2 = fast(P2);
+    return t.replace(S, function() { return S2; }).replace(P, function() { return P2; }).replace(D, function() { return fast(D); }).replace(N, function() { return fast(N); }) + EF + 'var<private> gTW: f32;var<private> gCT: vec4<f32>;@group(3) @binding(3) var u_tw: texture_2d<f32>;@group(3) @binding(4) var u_gc: texture_2d<f32>;struct MA {@location(0) t: f32 };struct MB {@location(0) t: f32, @location(1) c: vec4<f32> };' + find +
+      '@fragment fn fs_mainM1(in: VsOut) -> MA {var o: MA;o.t = -1.0;' + pre + 'gT9 = 0.0;o.t = findP(ori, dir, normalize(ds), in.v_uv.x, hMax, sk9, g0, g3);return o;}@fragment fn fs_mainM2(in: VsOut) -> MB {var o: MB;o.t = -1.0;' + pre + 'gT9 = 0.0;o.t = findP(ori, dir, normalize(ds), in.v_uv.x, hMax, sk9, g0, g3);o.c = gCurl;return o;}';
+  }
   function halves9() { return gpu.profile === 'pc' && pcGpu.type === 'chip' && panOn(9); }
   function buildSpotWgsl(spotKey, loop) { var c = buildSpotCode(spotKey); return spotKey === 9 && !loop && halves9() ? split9(c, 0) : c; }
   // 風: 突風で風速が変わるたびに「風速×経過時間」の式が一気に飛ぶので、流れた距離を積み上げて渡す。風速そのものも約2秒かけて追いつかせる
@@ -11877,7 +11902,7 @@
       var p10 = panOn(sk) ? SPOT10_MAIN_WGSL_SRC.replace('PAN: bool = false', 'PAN: bool = true').replace('ml = mirrorLand(p, r);', 'ml = panMir(r);') : SPOT10_MAIN_WGSL_SRC;
       return gpu.isAndroid ? p10.replace('LT: bool = false', 'LT: bool = true').replace('MIR_N: i32 = 18', 'MIR_N: i32 = 10').replace('MIR_K: f32 = 1.26', 'MIR_K: f32 = 1.52').replace('RAY_N: i32 = 5', 'RAY_N: i32 = 0').replace('SHN: i32 = 5', 'SHN: i32 = 2') : (gpu.ownVeg ? p10.replace('RAY_N: i32 = 5', 'RAY_N: i32 = 3').replace('SHN: i32 = 5', 'SHN: i32 = 3') : p10);
     }
-    if (sk === 9) return gpu.isAndroid ? SPOT9_MAIN_WGSL_SRC.replace('LITE9: bool = false', 'LITE9: bool = true').replace('PAN: bool = false', 'PAN: bool = true').replace('STORM9: bool = true', 'STORM9: bool = false') : (panOn(9) ? SPOT9_MAIN_WGSL_SRC.replace('PAN: bool = false', 'PAN: bool = true') : SPOT9_MAIN_WGSL_SRC).replace('SEA_AA: i32 = 1', 'SEA_AA: i32 = ' + (gpu.isApple || panOn(9) && pcGpu.type === 'chip' ? 2 : 4)).replace('AA_LO: f32 = -0.17', panOn(9) && pcGpu.type === 'chip' ? 'AA_LO: f32 = -0.10' : 'AA_LO: f32 = -0.17').replace('STORM9: bool = true', panOn(9) ? 'STORM9: bool = false' : 'STORM9: bool = true'); // 沖の細かい波は、PCで縦4回・iOSと内蔵GPUのPCで2回計算して平均し、横すじのザラつきを消す
+    if (sk === 9) return gpu.isAndroid ? surfSplit(SPOT9_MAIN_WGSL_SRC.replace('LITE9: bool = false', 'LITE9: bool = true').replace('PAN: bool = false', 'PAN: bool = true').replace('STORM9: bool = true', 'STORM9: bool = false')) : (panOn(9) ? SPOT9_MAIN_WGSL_SRC.replace('PAN: bool = false', 'PAN: bool = true') : SPOT9_MAIN_WGSL_SRC).replace('SEA_AA: i32 = 1', 'SEA_AA: i32 = ' + (gpu.isApple || panOn(9) && pcGpu.type === 'chip' ? 2 : 4)).replace('AA_LO: f32 = -0.17', panOn(9) && pcGpu.type === 'chip' ? 'AA_LO: f32 = -0.10' : 'AA_LO: f32 = -0.17').replace('STORM9: bool = true', panOn(9) ? 'STORM9: bool = false' : 'STORM9: bool = true'); // 沖の細かい波は、PCで縦4回・iOSと内蔵GPUのPCで2回計算して平均し、横すじのザラつきを消す
     var out = MAIN_WGSL_SRC.replace(
       'override SPOT_IDX: f32 = 0.0;',
       'const SPOT_IDX: f32 = ' + sk.toFixed(1) + ';'
@@ -16583,7 +16608,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第149弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第150弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -18800,13 +18825,13 @@
    *      第49弾: 松と草は距離に合わせて細かさの違う形を使い、画面に入らない物は描かない。
    * ========================================================================== */
   var surfGeo = {
-    dev: null, mainBgl: null, pan: false, Q: null, bglE: null, bglPn: null, bglN: null, none: null, ubP: null, ubS: null, bindE: null, PN: 8, TOP: 0.36, made: 0, bglS: null, bglL: null, bglM: null, bglP: null, bglH: null, layout: null, pipes: null, still: new Array(), bind0: null, bindS: null, bindL: null, bind: null, V: null, tex: new Array(), views: null, size: '', key: '', envKey: '', skyKey: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
+    dev: null, mainBgl: null, pan: false, two9: false, roughM: null, Q: null, bglE: null, bglPn: null, bglN: null, none: null, ubP: null, ubS: null, bindE: null, PN: 8, TOP: 0.36, made: 0, bglS: null, bglL: null, bglM: null, bglP: null, bglH: null, layout: null, pipes: null, still: new Array(), bind0: null, bindS: null, bindL: null, bind: null, V: null, tex: new Array(), views: null, size: '', key: '', envKey: '', skyKey: '', drawAt: 0, refAt: 0, strip: 0, ready: false, busy: null,
     CW: 3072, CH: 900, N: 20, wood: null, parts: null, meshes: null, cullKey: '', U: new Float32Array(52 + 20 * 16), H: new Float32Array(4 + 32 + 60 + 108), ms: null, mz: null, msSize: '', at: 0, cam: '', view: null, padKey: '', from: '', seaT: -1.0, seaA: 0.0, driftX: 0.0, driftY: 0.0, seaW: 0.0, camM: 5.6, camA: 5.6, camG: 5.6, camK: 1.0, lowT: 0.0, easeT: 0.0, men: null, menKey: '', menNext: 0.0, menT: -1.0, crabT: -1.0, half: false, ampK: -1.0, full: null, rough: null, rough2: null, roughOn: false,
     setup: function(dev, mainBgl) {
       this.release(); this.dev = dev; this.mainBgl = mainBgl; this.pan = panOn(9); var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b) { return { binding: b, visibility: F, texture: { sampleType: 'float' } }; }; var L = function(l) { return dev.createBindGroupLayout({ entries: l }); };
       this.bglS = L(new Array(tx(0), tx(1), tx(2), tx(3), tx(4))); this.bglL = L(new Array(tx(0))); this.bglM = L(new Array(tx(0), tx(1), tx(2), tx(3)));
       this.bglP = L(new Array({ binding: 0, visibility: VF, buffer: { type: 'uniform' } }, { binding: 1, visibility: F, texture: { sampleType: 'float', viewDimension: '2d-array' } }, { binding: 2, visibility: F, sampler: { type: 'filtering' } })); this.bglH = L(new Array({ binding: 0, visibility: VF, buffer: { type: 'uniform' } }));
-      var un = { binding: 2, visibility: F, buffer: { type: 'uniform' } }; this.none = L(new Array()); this.bglPn = L(new Array(un)); this.bglE = L(new Array(tx(0), tx(1), un)); this.bglN = L(new Array(tx(5), tx(6)));
+      var un = { binding: 2, visibility: F, buffer: { type: 'uniform' } }; this.none = L(new Array()); this.bglPn = L(new Array(un)); this.two9 = this.pan && gpu.isAndroid; this.roughM = null; this.bglE = L(this.two9 ? new Array(tx(0), tx(1), un, { binding: 3, visibility: F, texture: { sampleType: 'unfilterable-float' } }, tx(4)) : new Array(tx(0), tx(1), un)); this.bglN = L(new Array(tx(5), tx(6)));
       this.layout = dev.createPipelineLayout({ bindGroupLayouts: this.pan ? new Array(mainBgl, this.bglS, this.bglM, this.bglE) : new Array(mainBgl, this.bglS, this.bglM) }); return this.layout;
     },
     dropPan: function() { if (this.Q) this.Q.tex.forEach(function(t) { try { t.destroy(); } catch (e) {} }); this.Q = null; },
@@ -18891,7 +18916,7 @@
       this.CW = lite ? 1536 : 3072; this.CH = lite ? 480 : 900; this.N = lite ? 12 : 20;
       var nm = dev.createShaderModule({ label: 'surfNoise', code: LAND_NOISE_WGSL_SRC }); var hm = dev.createShaderModule({ label: 'surfHalf', code: EST_HALF_WGSL_SRC }); var pm = dev.createShaderModule({ label: 'surfProp', code: EST_PLANT_WGSL_SRC + SURF_PROP_WGSL_SRC });
       var full = this.pan ? dev.createShaderModule({ label: 'surfFull', code: buildSpotWgsl(9, true).replace('STORM9: bool = false', 'STORM9: bool = true') }) : mod; this.full = full; // 波の形は大波も含めて作る。画面の式 (fs_mainP・fs_dryP・fs_sandP) だけ、ふだんは大波の分を抜いて軽くする
-      var mk = function(entry, groups, n, f) { var m = entry === 'fs_dryP' || entry === 'fs_sandP' ? mod : full; return dev.createRenderPipelineAsync({ layout: lay(groups), vertex: { module: m, entryPoint: 'vs_main' }, fragment: { module: m, entryPoint: entry, targets: new Array(n).fill({ format: f || hf }) }, primitive: tri }); };
+      var mk = function(entry, groups, n, f) { var m = entry === 'fs_dryP' || entry === 'fs_sandP' || entry === 'fs_mainM1' ? mod : full; return dev.createRenderPipelineAsync({ layout: lay(groups), vertex: { module: m, entryPoint: 'vs_main' }, fragment: { module: m, entryPoint: entry, targets: new Array(n).fill({ format: f || hf }) }, primitive: tri }); };
       var at = function(l, o, f) { return { shaderLocation: l, offset: o, format: f }; }; var f3 = 'float32x3'; var out = { format: 'rgba8unorm-srgb' }; var one = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }; var mix = { format: 'rgba8unorm-srgb', blend: { color: one, alpha: one } };
       var pl = function(vs, fs, bufs, target, depth, a2c, prop, strip) { return dev.createRenderPipelineAsync({ layout: lay(prop ? new Array(M, self.bglP, self.bglH) : new Array(M, self.bglP)), vertex: { module: pm, entryPoint: vs, buffers: bufs }, fragment: { module: pm, entryPoint: fs, targets: new Array(target) }, primitive: { topology: strip ? 'triangle-strip' : 'triangle-list', cullMode: 'none' }, multisample: { count: 4, alphaToCoverageEnabled: Boolean(a2c) }, depthStencil: { format: 'depth24plus', depthWriteEnabled: depth, depthCompare: 'less' } }); };
       var ver = { arrayStride: 40, attributes: new Array(at(0, 0, f3), at(1, 12, 'float32x2'), at(2, 20, 'snorm8x4'), at(3, 24, 'snorm8x4'), at(4, 28, 'unorm8x4'), at(5, 32, 'float16x4')) }; var ins = { arrayStride: 32, stepMode: 'instance', attributes: new Array(at(6, 0, 'float32x4'), at(7, 16, 'float32x4')) }; var prop = { arrayStride: 24, attributes: new Array(at(0, 0, f3), at(1, 12, 'snorm8x4'), at(2, 16, 'unorm8x4'), at(3, 20, 'uint8x4')) };
@@ -18905,7 +18930,7 @@
         dev.createRenderPipelineAsync({ layout: lay(new Array()), vertex: { module: nm, entryPoint: 'vs_n' }, fragment: { module: nm, entryPoint: 'fs_n', targets: new Array({ format: 'rgba8unorm' }) }, primitive: tri }),
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglL)), vertex: { module: hm, entryPoint: 'vs_h' }, fragment: { module: hm, entryPoint: 'fs_h', targets: new Array({ format: 'rgba8unorm' }) }, primitive: tri }), veg, this.pan ? mk('fs_seaP', new Array(M), 2) : mk('fs_seaM', new Array(M), 1), mk('fs_spray', new Array(M), 1),
         // 9 = 横長の絵の砂と岩 / 10 = 波の傾き / 11 = 魚が岩に隠れる判定に使う距離
-        !this.pan ? null : mk('fs_groundP', new Array(M, this.bglL, this.none, this.bglPn), 4), !this.pan ? null : mk('fs_seaN', new Array(M, this.bglN), 1), !this.pan ? null : mk('fs_pdist', new Array(M, this.none, this.bglM, this.bglPn), 1), !this.pan ? null : mk('fs_foam', new Array(M), 1, 'rgba8unorm'), !this.pan ? null : mk('fs_dryP', new Array(M, this.bglS, this.bglM, this.bglE), 1), !this.pan ? null : mk('fs_sandP', new Array(M, this.bglS, this.bglM, this.bglE), 1), halves9() ? this.half2(buildSpotWgsl(9, true)) : null // 15 = 沖の2回目 / 12 = 泡の模様 / 13 = 水に触れない空・岩だけの軽い式 / 14 = いま水が来ていない砂だけの式
+        !this.pan ? null : mk('fs_groundP', new Array(M, this.bglL, this.none, this.bglPn), 4), !this.pan ? null : mk('fs_seaN', new Array(M, this.bglN), 1), !this.pan ? null : mk('fs_pdist', new Array(M, this.none, this.bglM, this.bglPn), 1), !this.pan ? null : mk('fs_foam', new Array(M), 1, 'rgba8unorm'), !this.pan ? null : mk('fs_dryP', new Array(M, this.bglS, this.bglM, this.bglE), 1), !this.pan ? null : mk('fs_sandP', new Array(M, this.bglS, this.bglM, this.bglE), 1), halves9() ? this.half2(buildSpotWgsl(9, true)) : null, this.two9 ? mk('fs_mainM1', new Array(M, this.bglS, this.bglM, this.bglPn), 1, 'r32float') : null /* 16 = 波の面までの距離 (Android) */ // 15 = 沖の2回目 / 12 = 泡の模様 / 13 = 水に触れない空・岩だけの軽い式 / 14 = いま水が来ていない砂だけの式
       )).then(function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed');
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder(); var i = 0;
@@ -18921,7 +18946,7 @@
           var sw9 = lite ? 512 : small9 ? 768 : 1024; var sh9 = lite ? 448 : small9 ? 544 : 640; self.V.seaB = T('surfSeaB', sw9, sh9, hf).createView(); self.V.seaN = T('surfSeaN', sw9, sh9, hf).createView(); self.bindN = dev.createBindGroup({ layout: self.bglN, entries: new Array({ binding: 5, resource: self.V.sea }, { binding: 6, resource: self.V.seaB }) }); self.bindO = dev.createBindGroup({ layout: self.none, entries: new Array() });
           var fT = T('surfFoam', 2048, 2048, 'rgba8unorm', 12); var fv = function(m) { return fT.createView({ baseMipLevel: m, mipLevelCount: 1 }); }; for (i = 0; i < 8; i++) { var fp = enc.beginRenderPass({ colorAttachments: new Array({ view: fv(0), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: i ? 'load' : 'clear', storeOp: 'store' }) }); fp.setPipeline(P.at(12)); fp.setBindGroup(0, self.bind0); fp.setScissorRect(0, i * 256, 2048, 256); fp.draw(6); fp.end(); dev.queue.submit(new Array(enc.finish())); enc = dev.createCommandEncoder(); } for (i = 1; i < 12; i++) draw(fv(i), P.at(5), 3, dev.createBindGroup({ layout: self.bglL, entries: new Array({ binding: 0, resource: fv(i - 1) }) })); self.V.foam = fT.createView();
           var ub9 = function() { var u = dev.createBuffer({ label: 'surfPn', size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); self.still.push(u); return u; }; self.ubP = ub9(); self.ubS = ub9(); dev.queue.writeBuffer(self.ubS, 0, new Float32Array(8));
-          var pair = function(u) { return { main: dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: self.V.seaN }, { binding: 1, resource: self.V.foam }, { binding: 2, resource: { buffer: u } }) }), own: dev.createBindGroup({ layout: self.bglPn, entries: new Array({ binding: 2, resource: { buffer: u } }) }) }; }; self.V.onP = pair(self.ubP); self.V.onS = pair(self.ubS);
+          var pair = function(u) { return { u: u, main: self.two9 ? null : dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: self.V.seaN }, { binding: 1, resource: self.V.foam }, { binding: 2, resource: { buffer: u } }) }), own: dev.createBindGroup({ layout: self.bglPn, entries: new Array({ binding: 2, resource: { buffer: u } }) }) }; }; self.V.onP = pair(self.ubP); self.V.onS = pair(self.ubS);
         }
         dev.queue.submit(new Array(enc.finish())); self.pipes = P; self.refAt = 0; self.strip = 0; self.skyKey = ''; self.envKey = '';
         var veg2 = (P.at(6) ? self.build() : Promise.resolve()).catch(function(err) { self.wood = null; iosDiag('SPOT 9 立体物の準備失敗 (背景だけで続行)', err); });
@@ -18983,7 +19008,7 @@
     half2: function(code) { var m = this.dev.createShaderModule({ label: 'surfHalf', code: split9(code, 1) }); var half = { srcFactor: 'constant', dstFactor: 'one-minus-constant', operation: 'add' }; return this.dev.createRenderPipelineAsync({ label: 'surfHalf', layout: this.layout, vertex: { module: m, entryPoint: 'vs_main' }, fragment: { module: m, entryPoint: 'fs_mainP', targets: new Array({ format: 'rgba16float', blend: { color: half, alpha: half } }) }, primitive: { topology: 'triangle-list' } }); },
     storm: function(env) {
       if (!this.pan || !this.full || !this.ready) return null; var self = this; var dev = this.dev;
-      if (!this.roughOn && Math.max(Number(env.waveAmp) || 0.0, this.seaA) > 0.66) { this.roughOn = true; var two = halves9(); var big = two ? buildSpotWgsl(9, true).replace('STORM9: bool = false', 'STORM9: bool = true') : ''; var bm = two ? dev.createShaderModule({ label: 'surfStorm', code: split9(big, 0) }) : this.full; Promise.all(new Array(dev.createRenderPipelineAsync({ label: 'surfStorm', layout: this.layout, vertex: { module: bm, entryPoint: 'vs_main' }, fragment: { module: bm, entryPoint: 'fs_mainP', targets: new Array({ format: 'rgba16float' }) }, primitive: { topology: 'triangle-list' } }), two ? this.half2(big) : null)).then(function(p) { if (self.dev === dev) { self.rough2 = p.at(1); self.rough = p.at(0); } }).catch(function(e) { console.warn('SPOT 9 大波の式:', e); }); }
+      if (!this.roughOn && Math.max(Number(env.waveAmp) || 0.0, this.seaA) > 0.66) { this.roughOn = true; var two = halves9(); var big = two ? buildSpotWgsl(9, true).replace('STORM9: bool = false', 'STORM9: bool = true') : ''; var bm = two ? dev.createShaderModule({ label: 'surfStorm', code: split9(big, 0) }) : this.full; Promise.all(new Array(dev.createRenderPipelineAsync({ label: 'surfStorm', layout: this.layout, vertex: { module: bm, entryPoint: 'vs_main' }, fragment: { module: bm, entryPoint: 'fs_mainP', targets: new Array({ format: 'rgba16float' }) }, primitive: { topology: 'triangle-list' } }), two ? this.half2(big) : null, !this.two9 ? null : dev.createRenderPipelineAsync({ label: 'surfStormM', layout: dev.createPipelineLayout({ bindGroupLayouts: new Array(this.mainBgl, this.bglS, this.bglM, this.bglPn) }), vertex: { module: this.full, entryPoint: 'vs_main' }, fragment: { module: this.full, entryPoint: 'fs_mainM2', targets: new Array({ format: 'r32float' }, { format: 'rgba16float' }) }, primitive: { topology: 'triangle-list' } }))).then(function(p) { if (self.dev === dev) { self.roughM = p.at(2) || null; self.rough2 = p.at(1); self.rough = p.at(0); } }).catch(function(e) { console.warn('SPOT 9 大波の式:', e); }); }
       return this.rough && this.stormK(bakeMgr.uData[3]) > 0.02 ? this.rough : null;
     },
     // 濡れる砂の範囲を決める波の高さ。0.1きざみの境目で行き来して作り直さないよう、はっきり変わった時だけ動かす
@@ -19006,6 +19031,10 @@
       var set = function(list, tw, th) { var g = new Array(); for (i = 0; i < 4; i++) { var t = dev.createTexture({ label: 'surfG' + i, size: { width: Math.max(1, Math.round(tw)), height: Math.max(1, Math.round(th)) }, format: hf, usage: use }); list.push(t); g.push(t.createView()); } return { g: g, bind: dev.createBindGroup({ layout: self.bglM, entries: g.map(function(v, k) { return { binding: k, resource: v }; }) }), key: '', pos: '', ok: false }; };
       if (this.size !== w + 'x' + h) {
         this.drop(); this.size = w + 'x' + h; this.V.fast = set(this.tex, w * 0.7, h * 0.7); var td = dev.createTexture({ label: 'surfDist', size: { width: w, height: h }, format: hf, usage: use }); this.tex.push(td); this.V.dist = td.createView(); this.views = new Array(this.V.dist);
+        if (this.two9) { // 波の面までの距離の絵と、巻き波の形の絵
+          this.V.m9 = new Array('r32float', hf).map(function(f9) { var t9 = dev.createTexture({ label: 'surfFind', size: { width: w, height: h }, format: f9, usage: use }); self.tex.push(t9); return t9.createView(); });
+          new Array(this.V.onP, this.V.onS).forEach(function(o) { o.main = dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: self.V.seaN }, { binding: 1, resource: self.V.foam }, { binding: 2, resource: { buffer: o.u } }, { binding: 3, resource: self.V.m9.at(0) }, { binding: 4, resource: self.V.m9.at(1) }) }); });
+        }
         var half = Math.atan(fov * w / h); if (this.Q && 0.80 + half > this.Q.R + 0.004) this.dropPan();
         if (!this.Q) {
           var asp = w / h; var hh = Math.sqrt(pcPan.px() / asp); var R = Math.min(1.95, 0.83 + Math.atan(fov * asp * 1.18)); var N = this.PN; var TN = Math.tan(R / N); var px = 2.0 * fov / hh; var k = gpu.isAndroid ? 1.05 : 1.15; var v0 = -0.65 - fov - 0.01; var vH = this.TOP - v0; var tw = N * Math.min(gpu.isAndroid ? 280 : gpu.isMobile ? 330 : 420, Math.round(2.0 * TN / px * k * (gpu.isAndroid ? 1.0 : 1.18))); var th = Math.min(gpu.isMobile ? 1280 : 1600, Math.round(vH / px * k));
@@ -19022,6 +19051,7 @@
       var cam = new Array(env.camX, env.camY, env.camZ, env.camPanYaw, env.basePitch).join('_'); if (!ok && this.key !== cam + sk.ek) { this.key = cam + sk.ek; ground(this.V.fast.g, this.V.onS, 0, Math.max(1, Math.round(h * 0.7)), Math.max(1, Math.round(w * 0.7)), true); }
       this.bind = ok ? on.bind : this.V.fast.bind; this.bindE = (ok ? this.V.onP : this.V.onS).main;
       var dk = cam + '|' + ok + Q.on + Q.done + (ok ? '' : sk.ek); if (this.distKey !== dk || this.distView !== this.V.dist) { this.distKey = dk; this.distView = this.V.dist; var pd = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.dist, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }) }); pd.setPipeline(this.pipes.at(11)); pd.setBindGroup(0, this.bind0); pd.setBindGroup(1, this.bindO); pd.setBindGroup(2, this.bind); pd.setBindGroup(3, (ok ? this.V.onP : this.V.onS).own); pd.draw(6); pd.end(); }
+      if (this.two9) { var big9 = Boolean(this.storm(env)); var m9 = enc.beginRenderPass({ colorAttachments: (big9 ? this.V.m9 : this.V.m9.slice(0, 1)).map(function(v) { return { view: v, clearValue: { r: -1, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }; }) }); m9.setPipeline(big9 ? this.roughM : this.pipes.at(16)); m9.setBindGroup(0, this.bind0); m9.setBindGroup(1, this.bindS); m9.setBindGroup(2, this.bind); m9.setBindGroup(3, (ok ? this.V.onP : this.V.onS).own); m9.draw(6); m9.end(); }
       return this.bind;
     },
     // ほかの釣り人: 0人から3人。どこに、どんな服の人が来ているかは毎回くじで決め、数分ごとに入れ替わる
@@ -19784,12 +19814,13 @@
    * ========================================================================== */
   var isoGeo = {
     dev: null, mainBgl: null, bglS: null, bglL: null, bglM: null, bglB: null, layout: null, pipes: null, still: new Array(), bind0: null, bindS: null, bindL: null, bind: null, V: null, tex: new Array(), views: null, size: '', key: '', envKey: '', skyKey: '', drawAt: 0, refAt: 0, strip: 0, tick: 0, ready: false, busy: null,
-    CW: 2048, CH: 640, N: 12, ub: null, vb: null, bindB: null, bindFor: null, U: new Float32Array(16), mesh: null, funa: null, funaMesh: null, buf: null, ms: null, msSize: '', view: null, cam: '', at: 0, pan: false, split: false, bglE: null, bglP: null, ubP: null, ubF: null, Q: null, bindE: null, distKey: '', refH: 0, watW: 0, watH: 0, shown: false, waitN: 0,
+    CW: 2048, CH: 640, N: 12, ub: null, vb: null, bindB: null, bindFor: null, U: new Float32Array(16), mesh: null, funa: null, funaMesh: null, buf: null, ms: null, msSize: '', view: null, cam: '', at: 0, pan: false, split: false, three: false, bglC: null, bglE: null, bglP: null, ubP: null, ubF: null, Q: null, bindE: null, distKey: '', refH: 0, watW: 0, watH: 0, shown: false, waitN: 0,
     setup: function(dev, mainBgl) {
       this.release(); this.dev = dev; this.mainBgl = mainBgl; this.pan = isoPan(); this.split = isoMode() === 2; this.rip = this.split || !gpu.isMobile; var F = GPUShaderStage.FRAGMENT; var VF = GPUShaderStage.VERTEX | F; var tx = function(b) { return { binding: b, visibility: F, texture: { sampleType: 'float' } }; }; var L = function(l) { return dev.createBindGroupLayout({ entries: l }); };
       this.bglS = L(new Array(tx(0), tx(1), tx(2), tx(3), tx(4), { binding: 5, visibility: F, sampler: { type: 'filtering' } })); this.bglL = L(new Array(tx(0))); this.bglM = L(new Array(tx(0), tx(1), tx(2), tx(3))); this.bglB = L(new Array({ binding: 0, visibility: VF, buffer: { type: 'uniform' } }, { binding: 1, visibility: F, buffer: { type: 'uniform' } }, tx(2)));
       this.bglP = L(new Array({ binding: 0, visibility: F, buffer: { type: 'uniform' } })); this.bglE = L(new Array({ binding: 0, visibility: F, buffer: { type: 'uniform' } }, tx(1), tx(2), tx(3)));
-      this.layout = dev.createPipelineLayout({ bindGroupLayouts: this.pan ? new Array(mainBgl, this.bglS, this.bglM, this.split ? this.bglE : this.bglP) : new Array(mainBgl, this.bglS, this.bglM) }); return this.layout;
+      this.bglC = L(new Array({ binding: 0, visibility: F, buffer: { type: 'uniform' } }, tx(1))); this.three = this.pan && !this.split;
+      this.layout = dev.createPipelineLayout({ bindGroupLayouts: this.pan ? new Array(mainBgl, this.bglS, this.bglM, this.split ? this.bglE : this.bglC) : new Array(mainBgl, this.bglS, this.bglM) }); return this.layout;
     },
     drop: function() { this.tex.forEach(function(t) { try { t.destroy(); } catch (e) {} }); this.tex = new Array(); this.views = null; this.bind = null; this.bindB = null; this.bindE = null; this.size = ''; this.key = ''; this.distKey = ''; },
     // 別のマップへ移った時や画面が広がった時に、横長の絵を手放す
@@ -19859,7 +19890,9 @@
         // ここからスマホとタブレットだけ: 7 岩と島 (横長の絵と、動いている間の画面の分) / 8 海 / 9 光の筋としぶき / 10 距離
         !this.pan ? null : mk('fs_groundP', new Array(M, this.bglL, this.bglL, this.bglP), 4), !this.split ? null : mk('fs_seaP', new Array(M, this.bglS, this.bglM, this.bglP), 1), !this.split ? null : mk('fs_glowP', new Array(M, this.bglS, this.bglM, this.bglP), 2), !this.pan ? null : mk('fs_distP', new Array(M, this.bglL, this.bglM, this.bglP), 1),
         // 11・12 さざ波の絵 (旧版の式を使うスマホには無い) / 13 その縮小
-        this.rip ? mk('fs_r1', new Array(M), 1) : null, this.rip ? mk('fs_r2', new Array(M), 1) : null, dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglL)), vertex: { module: hm, entryPoint: 'vs_h' }, fragment: { module: hm, entryPoint: 'fs_h', targets: new Array({ format: hf }) }, primitive: tri })
+        this.rip ? mk('fs_r1', new Array(M), 1) : null, this.rip ? mk('fs_r2', new Array(M), 1) : null, dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglL)), vertex: { module: hm, entryPoint: 'vs_h' }, fragment: { module: hm, entryPoint: 'fs_h', targets: new Array({ format: hf }) }, primitive: tri }),
+        // 14 海・岩・空 / 15 船と灯台 (Androidだけ)
+        this.three ? mk('fs_mainW', new Array(M, this.bglS, this.bglM, this.bglP), 1) : null, this.three ? mk('fs_mainB', new Array(M, this.bglS, this.bglM, this.bglC), 1) : null
       )).then(function(P) {
         if (self.dev !== dev || !gpu.device) throw new Error('GPU changed');
         var T = function(label, w, h, f, mips) { var t = dev.createTexture({ label: label, size: { width: w, height: h }, mipLevelCount: mips || 1, format: f, usage: U }); self.still.push(t); return t; }; var enc = dev.createCommandEncoder(); var i = 0;
@@ -19882,6 +19915,15 @@
       return this.busy;
     },
 
+    // 船 (半径9m) と灯台が画面に映る四角を求め、その中だけを描き直す。波での上下と計算の誤差の分、少し広めにとる
+    objects: function(p, w, h, env) {
+      if (!this.three || !this.ready) return; var self = this; var t = env.timeSec; var a = t * 0.0571 + 2.1; var bx = 95.0 + 0.5 * Math.cos(a) * 92.0 + 0.866 * Math.sin(a) * 16.0; var bz = 160.2 + 0.866 * Math.cos(a) * 92.0 - 0.5 * Math.sin(a) * 16.0; var c = Math.cos(env.camPanYaw); var s = Math.sin(env.camPanYaw); var asp = w / h; var set = false;
+      new Array(new Array(-60.0, 31.3, 209.2, 33.0, -15.0, 26.0), new Array(bx, 2.4, bz, 10.0, -11.0, 11.0)).forEach(function(o) {
+        var x = o.at(0) - env.camX; var z = o.at(2) - env.camZ; var rx = x * c - z * s; var rz = x * s + z * c; if (rz < 20.0) return; var k = 1.0 / rz / env.fovScale; var m = 1.0 + Math.abs(rx / rz); var x0 = (rx - o.at(3) * m) * k / asp; var x1 = (rx + o.at(3) * m) * k / asp; var q = env.basePitch / env.fovScale; var y0 = (o.at(1) + o.at(4) * 1.1 - env.camY) * k - q; var y1 = (o.at(1) + o.at(5) * 1.1 - env.camY) * k - q;
+        var X0 = Math.max(0, Math.floor((x0 * 0.5 + 0.5) * w) - 2); var X1 = Math.min(w, Math.ceil((x1 * 0.5 + 0.5) * w) + 2); var Y0 = Math.max(0, Math.floor((0.5 - y1 * 0.5) * h) - 2); var Y1 = Math.min(h, Math.ceil((0.5 - y0 * 0.5) * h) + 2); if (X1 - X0 < 1 || Y1 - Y0 < 1) return; if (!set) { p.setPipeline(self.pipes.at(15)); set = true; } p.setScissorRect(X0, Y0, X1 - X0, Y1 - Y0); p.draw(6);
+      });
+      if (set) p.setScissorRect(0, 0, w, h);
+    },
     shrink: function(enc, m) { var i = 0; for (i = 1; i < m.v.length; i++) { var p = enc.beginRenderPass({ colorAttachments: new Array({ view: m.v.at(i), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }) }); p.setPipeline(this.pipes.at(13)); p.setBindGroup(0, m.b.at(i)); p.draw(3); p.end(); } },
 
     // 背景の前に呼ぶ。雲 → 映り込みの空 → 動かない岩 の順に、必要な分だけ描き直す
@@ -19914,7 +19956,8 @@
       var half = Math.atan(fov * asp); var ww = Math.max(16, this.watW || w); var wh = Math.max(16, this.watH || h); var V = this.V; var size = w + 'x' + h + '_' + ww + 'x' + wh;
       if (this.size !== size) {
         this.drop(); this.size = size; V.fw = Math.max(1, Math.round(w * 0.6)); V.fh = Math.max(1, Math.round(h * 0.6)); V.fast = set(this.tex, V.fw, V.fh, 2); dev.queue.writeBuffer(this.ubP.at(2), 0, new Float32Array(8)); if (this.split) { V.sea = tex(this.tex, 1, ww, wh); V.gl = tex(this.tex, 2, ww * 0.5, wh * 0.5); } V.dist = tex(this.tex, 1, w, h); this.views = V.dist;
-        V.bindE = !this.split ? this.ubF : this.ubP.map(function(b) { return dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: { buffer: b } }, { binding: 1, resource: V.sea.at(0) }, { binding: 2, resource: V.gl.at(0) }, { binding: 3, resource: V.gl.at(1) }) }); });
+        if (this.three) { V.wat = tex(this.tex, 1, w, h); V.bindC = this.ubP.map(function(b) { return dev.createBindGroup({ layout: self.bglC, entries: new Array({ binding: 0, resource: { buffer: b } }, { binding: 1, resource: V.wat.at(0) }) }); }); }
+        V.bindE = !this.split ? V.bindC : this.ubP.map(function(b) { return dev.createBindGroup({ layout: self.bglE, entries: new Array({ binding: 0, resource: { buffer: b } }, { binding: 1, resource: V.sea.at(0) }, { binding: 2, resource: V.gl.at(0) }, { binding: 3, resource: V.gl.at(1) }) }); });
       }
       if (this.Q && 0.80 + half > this.Q.R + 0.002) this.dropPan();
       if (!this.Q) { var hh = this.refH || h; var px = 2.0 * fov / hh; var R = Math.min(1.80, 0.81 + half); var v0 = -1.08; var vH = 0.26 - v0; this.Q = { tex: new Array(), R: R, v0: v0, vH: vH, tw: Math.min(gpu.isMobile ? 2048 : 4096, Math.round(2.0 * R / px * 1.12)), th: Math.min(gpu.isMobile ? 1280 : 2048, Math.round(vH / px * 1.12)), a: null, b: null, on: 0, at: -1, pos: '', posAt: 0, done: 0 }; }
@@ -19932,6 +19975,7 @@
       if (!this.shown) { this.waitN++; this.shown = ok || this.waitN > 90; if (!this.shown) return 'wait'; } // 最初は、岩と島がそろうまで読み込み画面のまま待つ
       var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_'); if (!ok && this.key !== cam + sky) { this.key = cam + sky; run(V.fast.g, 7, new Array(this.bind0, this.bindL, this.bindL, this.ubF.at(2)), false, null); }
       var G = ok ? on : V.fast; this.bind = G.bind; this.bindE = V.bindE.at(G.n); var dk = cam + '|' + G.n + '|' + Q.done + '|' + (ok ? '' : sky); if (this.distKey !== dk) { this.distKey = dk; run(V.dist, 10, new Array(this.bind0, this.bindL, G.bind, this.ubF.at(G.n)), false, null); }
+      if (this.three) run(V.wat, 14, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null);
       if (this.split) run(V.sea, 8, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null); if (this.split) run(V.gl, 9, new Array(this.bind0, this.bindS, G.bind, this.ubF.at(G.n)), false, null);
       return this.bind;
     },
@@ -21387,7 +21431,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第149弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第150弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('引っかかり (0.15秒以上): ' + this.hitch + '回' + (this.hitchNote ? '  最後 ' + this.hitchNote : ''));
@@ -21519,7 +21563,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v149',
+    KEY: 'nogaminFishingGpuBoot_v150',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -21680,7 +21724,7 @@
     return gpu.isoOld ? 0 : gpu.isAndroid ? 1 : 2;
   }
   function isoPan() { return isoMode() > 0; }
-  function mainEntry(sk) { return sk === 2 && panOn(2) ? 'fs_lite' : (sk === 0 && panOn(0) ? 'fs_lite0' : (panOn(sk) && (sk === 9 || sk === 1 && isoMode() === 2) ? 'fs_mainP' : sk === 11 && panOn(11) ? 'fs_mainC' : 'fs_main')); }
+  function mainEntry(sk) { return sk === 2 && panOn(2) ? 'fs_lite' : (sk === 0 && panOn(0) ? 'fs_lite0' : (panOn(sk) && (sk === 9 || sk === 1 && isoMode() === 2) ? 'fs_mainP' : sk === 1 && isoMode() === 1 ? 'fs_mainC' : sk === 11 && panOn(11) ? 'fs_mainC' : 'fs_main')); }
   function mainVert(sk) { return sk === 11 && panOn(11) ? 'vs_mainC' : 'vs_main'; }
 
   function ensureRenderTargets(outW, outH, bgW, bgH, thW, thH) {
@@ -22310,7 +22354,7 @@
       if (pierBind) { p1.setBindGroup(1, pierBind); p1.setBindGroup(2, (pierGeo.V.setC || pierGeo.V.set).at(pierGeo.cityOn)); if (pierGeo.bindW) p1.setBindGroup(3, pierGeo.bindW); }
       var rough9 = surfBind ? surfGeo.storm(env) : null; if (rough9) p1.setPipeline(rough9); // サーフの大波の日
       var test9 = surfBind ? probe9.pipe() : null; if (test9) p1.setPipeline(test9);
-      if (ecoG) ecoG.rock(p1); else if (!probe.no('水面') && !probe9.is('海を描かない')) p1.draw(6); if (sceneBind && sceneG.pan && !sceneG.eco && !probe.no('岩と空')) { p1.setPipeline(sceneG.pipes.at(22)); p1.draw(6); } var far9 = surfBind && !test9 && !probe9.is('海を描かない') && !probe9.is('沖の2回目なし') ? (rough9 ? (bakeMgr.uData[22] > 0.5 && probe9.k < 0 ? null : surfGeo.rough2) : surfGeo.pipes.at(15)) : null; if (far9 && !probe.no('水面')) { p1.setPipeline(far9); p1.setBlendConstant({ r: 0.5, g: 0.5, b: 0.5, a: 0.5 }); p1.draw(6); } if (surfBind && !rough9 && !probe9.is('空と砂を描かない') && surfGeo.pan && surfGeo.pipes.at(13) && !probe.no('岩と空')) { p1.setPipeline(surfGeo.pipes.at(13)); p1.draw(6); p1.setPipeline(surfGeo.pipes.at(14)); p1.draw(6); } if (estBind && panOn(2)) estGeo.over(p1, env, bgW, bgH); if (pierBind && panOn(0)) pierGeo.over(p1, bgW, bgH);
+      if (ecoG) ecoG.rock(p1); else if (!probe.no('水面') && !probe9.is('海を描かない')) p1.draw(6); if (sceneBind && sceneG.pan && !sceneG.eco && !probe.no('岩と空')) { p1.setPipeline(sceneG.pipes.at(22)); p1.draw(6); } var far9 = surfBind && !test9 && !probe9.is('海を描かない') && !probe9.is('沖の2回目なし') ? (rough9 ? (bakeMgr.uData[22] > 0.5 && probe9.k < 0 ? null : surfGeo.rough2) : surfGeo.pipes.at(15)) : null; if (far9 && !probe.no('水面')) { p1.setPipeline(far9); p1.setBlendConstant({ r: 0.5, g: 0.5, b: 0.5, a: 0.5 }); p1.draw(6); } if (surfBind && !rough9 && !probe9.is('空と砂を描かない') && surfGeo.pan && surfGeo.pipes.at(13) && !probe.no('岩と空')) { p1.setPipeline(surfGeo.pipes.at(13)); p1.draw(6); p1.setPipeline(surfGeo.pipes.at(14)); p1.draw(6); } if (isoBind) isoGeo.objects(p1, bgW, bgH, env); if (estBind && panOn(2)) estGeo.over(p1, env, bgW, bgH); if (pierBind && panOn(0)) pierGeo.over(p1, bgW, bgH);
       if (sceneBind || brookBind || paddyBind || geoBind || pierBind || landBind || trollBind || surfBind || lakeBind || magmaBind || estBind || isoBind) pierFish.draw(p1, env, sceneBind ? sceneG : brookBind ? brookGeo : paddyBind ? paddyGeo : geoBind ? abyssGeo : isoBind ? isoGeo : estBind ? estGeo : pierBind ? pierGeo : (landBind ? landGeo : (trollBind ? trollGeo : (surfBind ? surfGeo : (lakeBind ? lakeGeo : magmaGeo))))); if (pierBind) slaterFx.draw(p1, env, pierGeo, 0, bgW, bgH); if (landBind) slaterFx.draw(p1, env, landGeo, 4, bgW, bgH);
       p1.end();
       if (landBind) landGeo.plants(enc, env);
