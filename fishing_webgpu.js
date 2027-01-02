@@ -11875,7 +11875,17 @@
     var b0 = S.indexOf('{') + 1; var args = '(ro: vec3<f32>, rd: vec3<f32>, p: vec3<f32>, t: f32, px: f32'; var N1 = 'struct W2N {@location(0) t: f32, @location(1) a: vec4<f32>, @location(2) b: vec4<f32> };fn estN' + args + ') -> W2N {' + S.slice(b0, at(S, 'let sg = sqrt(s2);')) + pc(S, 'let along = ', 'let foamCol = ') + 'var o: W2N;o.t = t;o.a = vec4<f32>(sl, s2, W.x);o.b = vec4<f32>(salt, S, foam, 1.0);return o;}';
     var W1 = 'fn estW' + args + ', n0: vec4<f32>, n1: vec4<f32>) -> vec3<f32> {' + S.slice(b0, at(S, 'let nA = fbL(')) + 'let sl = n0.xy;let s2 = n0.z;let W = vec3<f32>(n0.w, 0.0, 0.0);let salt = n1.x;let S = n1.y;let foam = n1.z;' + pc(S, 'let sg = sqrt(s2);', 'let along = ') + pc(S, 'let along = ', 'let lace = ') + S.slice(at(S, 'let foamCol = '));
     var pre = P.slice(P.indexOf('{') + 1, at(P, 'var c = vec3<f32>(0.0);')).replace('var o: WOut;', ''); var A = swap(pre, env, fast); var q = function(n) { return 'textureLoad(' + n + ', vec2<i32>(in.pos.xy), 0)'; }; if (!ok) return t;
-    return t.replace(C, function() { return car; }).replace(L, function() { return swap(L, env, fast); }).replace(G, function() { return swap(G, env, fast); }) + EF + '@fragment ' + reed + '@group(3) @binding(3) var u_t2: texture_2d<f32>;@group(3) @binding(4) var u_a2: texture_2d<f32>;@group(3) @binding(5) var u_b2: texture_2d<f32>;' + N1 + W1 +
+    // 岸・橋・水に映る橋の絵を作る式は、ほかのマップの2倍以上も大きく、3つ同時の変換でGPUが止まることがあった。同じ絵のまま小さく分ける
+    //   岸 (fs_ground): 2回並べていた同じ計算を、くり返しにして1つにする / 橋 (fs_layers) と映り込み (fs_mirror): 鉄橋の奥・手前、道路橋の奥・手前を別の式にして、描く時に順に重ねる
+    var GA = fn('groundAt'); var GF = fn('fs_ground'); var LY = fn('fs_layers'); var MI = fn('fs_mirror');
+    var GA2 = swap(swap(swap(GA, 'var reed = 0.0;', 'var reed = 0.0;var ts9 = tSolid;var go9 = false;'), 'col = shadeGround(ori + dir * t2, px * t2);', 'ts9 = t2;go9 = true;'), 'else {col = shadeGround(p, px * tSolid);}}else {col = shadeObject(', 'else {go9 = true;}if (go9) {col = shadeGround(ori + dir * ts9, px * ts9);}}else {col = shadeObject(');
+    var GF2 = swap(swap(GF, 'var o = groundAt(dir, px);', 'var o: GOut;let two9 = select(1, 2, cars.p.x > 0.5 && u.u_timeMode > 0.5);for (var i9: i32 = 0;i9 < two9;i9 = i9 + 1) {if (i9 > 0) {if (!(o.a.w > 0.0 && o.a.w < 60.0)) {break;}gHlMode = 2.0;}let l = groundAt(dir, px);if (i9 < 1) {o = l;}else {o.b.w = max(dot(l.a.rgb - o.a.rgb, vec3<f32>(0.33333)), 0.0);}}'), pc(GF, 'if (cars.p.x > 0.5 && u.u_timeMode > 0.5 && o.a.w', 'if (AND2 &&'), '');
+    var lh = LY.slice(LY.indexOf('{') + 1, at(LY, 'var near = 1e5;')).replace('var o: LOut;', ''); var far0 = pc(LY, 'var L = over(vec4<f32>(0.0, 0.0, 0.0, 1.0), staticTrees(', 'o.a = L;'); var lay9 = function(n, out, body) { return '@fragment fn ' + n + '(in: VsOut) -> ' + out + ' {var o: ' + out + ';' + lh + body + 'return o;}'; }; var one9 = function(call) { return 'let r = ' + call + '(ori, dir, tBack, px);'; };
+    var LY2 = 'struct LoA {@location(0) a: vec4<f32> };struct LoB {@location(1) b: vec4<f32>, @location(3) d: vec4<f32> };struct LoC {@location(2) c: vec4<f32>, @location(3) d: vec4<f32> };' + lay9('fs_layA', 'LoA', far0 + 'o.a = L;') + lay9('fs_layB', 'LoB', one9('railNear') + 'o.b = hazed(r, 330.0);o.d = vec4<f32>(select(1e5, bNear, r.w < 0.5), 0.0, 0.0, 0.0);') +
+      lay9('fs_layC', 'LoB', one9('bridgeFar') + 'o.b = over(staticTrees(ori, dir, tBack, px, false), hazed(r, 320.0));o.d = vec4<f32>(select(1e5, bNear, r.w < 0.5), 0.0, 0.0, 0.0);') + lay9('fs_layD', 'LoC', one9('bridgeNear') + 'let L = hazed(r, 320.0);o.d = vec4<f32>(select(1e5, bNear, r.w < 0.5), 0.0, 0.0, 0.0);o.c = vec4<f32>(min(L.rgb + lampGlow(ori, dir, tBack, px), vec3<f32>(60.0)), L.w);');
+    var mh = MI.slice(MI.indexOf('{') + 1, at(MI, 'if (b < 1.5) {')); var mir9 = function(n, off, call) { return '@fragment fn ' + n + '(in: VsOut) -> @location(0) vec4<f32> {' + swap(mh, 'let az = ', 'if (' + off + ') {return vec4<f32>(0.0, 0.0, 0.0, 1.0);}let az = ') + 'return ' + call + '(wo, dir, 1e4, px);}'; };
+    var MI2 = mir9('fs_mirA', 'b > 1.5', 'bridgeFar') + mir9('fs_mirB', 'b > 1.5', 'bridgeNear') + mir9('fs_mirC', 'b < 1.5', 'railFar') + mir9('fs_mirD', 'b < 1.5', 'railNear'); if (!ok) return t;
+    return t.replace(GA, function() { return GA2; }).replace(GF, function() { return GF2; }).replace('@fragment ' + LY, function() { return LY2; }).replace('@fragment ' + MI, function() { return MI2; }).replace(C, function() { return car; }).replace(L, function() { return swap(L, env, fast); }).replace(G, function() { return swap(G, env, fast); }) + EF + '@fragment ' + reed + '@group(3) @binding(3) var u_t2: texture_2d<f32>;@group(3) @binding(4) var u_a2: texture_2d<f32>;@group(3) @binding(5) var u_b2: texture_2d<f32>;' + N1 + W1 +
       '@fragment fn fs_wat1(in: VsOut) -> W2N {var o: W2N;' + A + 'if (!see) {o.t = -t;return o;}return estN(ori, d, ori + d * t, t, px);}return o;}' +
       '@fragment fn fs_wat2(in: VsOut) -> @location(0) vec4<f32> {let dy9 = abs(dpdy(in.v_uv.y));let t2 = ' + q('u_t2') + '.x;if (t2 == 0.0) {return vec4<f32>(0.0);}let t = abs(t2);if (t2 < 0.0) {return vec4<f32>(0.0, 0.0, 0.0, 1.0 / t);}let dir = viewDir(in.v_uv);let px = pixW(in.v_uv, dy9);let ori = u.u_camPosFov.xyz;envFast(dir, 0.0);let d = normalize(vec3<f32>(dir.x, min(dir.y, -0.0006), dir.z));gRd = d;return vec4<f32>(clamp(air(estW(ori, d, ori + d * t, t, px, ' + q('u_a2') + ', ' + q('u_b2') + '), t), vec3<f32>(0.0), vec3<f32>(60.0)), 1.0 / t);}';
   }
@@ -14411,13 +14421,15 @@
     }
   };
   var loadLog = {
-    cur: null, list: new Array(),
+    cur: null, list: new Array(), doing: new Array(),
     begin: function(spot) { this.cur = { spot: spot, t0: performance.now(), live: 0, at: 0, pipe: 0, pipeN: 0, slow: new Array(), bake: 0, bakeN: 0, get: 0, from: '', all: 0 }; this.list.push(this.cur); if (this.list.length > 4) this.list.shift(); },
     end: function(spot) { if (!this.cur || this.cur.spot !== spot) return; this.cur.all = performance.now() - this.cur.t0; this.cur = null; },
     watch: function(dev) {
       try {
-        slim.watch(dev); var raw = dev.createRenderPipelineAsync.bind(dev);
-        dev.createRenderPipelineAsync = function(d) { var c = loadLog.cur; if (!d.label && d.fragment) d.label = d.fragment.entryPoint; /* 計測の時に、どの描画か分かるように名前を付ける */ var p = raw(d); if (!c) return p; if (c.live++ === 0) c.at = performance.now(); c.pipeN++; var pt = performance.now(); var fin = function() { c.slow.push({ n: d.fragment ? d.fragment.entryPoint : '-', t: performance.now() - pt }); if (--c.live === 0) c.pipe += performance.now() - c.at; }; p.then(fin, fin); return p; };
+        slim.watch(dev); var raw = dev.createRenderPipelineAsync.bind(dev); this.doing = new Array();
+        // Android: 大きな式を何十個も同時に変換すると、メモリが足りなくなってGPUが止まることがあるので、一度に4つまでにする
+        var doing = this.doing; var line = new Array(); var busy = 0; var go = function(d, began) { return new Promise(function(ok, ng) { var start = function() { busy++; began(); var nm = d.label || '-'; doing.push(nm); var end = function() { busy--; var w = doing.indexOf(nm); if (w >= 0) doing.splice(w, 1); if (line.length) line.shift()(); }; raw(d).then(function(v) { end(); ok(v); }, function(e) { end(); ng(e); }); }; if (busy < 4) start(); else line.push(start); }); };
+        dev.createRenderPipelineAsync = function(d) { var c = loadLog.cur; if (!d.label && d.fragment) d.label = d.fragment.entryPoint; /* 計測の時に、どの描画か分かるように名前を付ける */ var pt = performance.now(); var p = gpu.isAndroid ? go(d, function() { pt = performance.now(); }) : raw(d); if (!c) return p; if (c.live++ === 0) c.at = performance.now(); c.pipeN++; var fin = function() { c.slow.push({ n: d.fragment ? d.fragment.entryPoint : '-', t: performance.now() - pt }); if (--c.live === 0) c.pipe += performance.now() - c.at; }; p.then(fin, fin); return p; };
       } catch (e) {}
     },
     lines: function() {
@@ -16664,7 +16676,7 @@
         box.id = 'nogaminGpuDiag';
         box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;max-height:34vh;overflow:auto;z-index:99999;background:rgba(20,8,8,0.92);color:#ffd9d0;border:1px solid #f87171;border-radius:8px;padding:8px;font:11px/1.45 monospace;white-space:pre-wrap;word-break:break-all;';
         box.addEventListener('dblclick', function() { box.remove(); });
-        box.textContent = '【描画診断 第157弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
+        box.textContent = '【描画診断 第158弾 ' + PROFILES[gpu.profile].name + '】この画面を撮影して送ってください (ダブルタップで閉じる)\n' + String(navigator.userAgent).slice(-90) + '\n';
         document.body.appendChild(box);
       }
       box.textContent += '\n■ ' + stage + '\n' + txt.slice(0, 700) + '\n';
@@ -19668,7 +19680,12 @@
       var veg = Promise.all(new Array(pl('vs_flora', 'fs_flora', new Array(ver, ins), { format: out }, true, true), pl('vs_hide', 'fs_hide', new Array({ arrayStride: 12, attributes: new Array(at(0, 0, f3)) }), { format: out, writeMask: 0 }, true, false),
         pl('vs_pad', 'fs_pad', new Array({ arrayStride: 20, attributes: new Array(at(0, 0, f3), at(1, 12, 'float32x2')) }), { format: out, blend: { color: one, alpha: one } }, false, false), pl('vs_bird', 'fs_bird', new Array({ arrayStride: 28, attributes: new Array(at(0, 0, f3), at(1, 12, f3), at(2, 24, 'float32')) }), { format: out, blend: { color: one, alpha: one } }, true, false)
       )).catch(function(err) { iosDiag('SPOT 2 立体物の準備失敗 (背景だけで続行)', err); return null; });
-      this.busy = Promise.all(new Array(mk('fs_land', new Array(), 1), mk('fs_skyp', new Array(M), 1), mk('fs_mirror', new Array(M), 1), mk('fs_ground', new Array(M, this.bglS), 2), mk('fs_layers', new Array(M, this.bglS, this.bglG), 4),
+      // 奥から順に重ねる式の組 (Androidだけ)。w = 書く絵の番号、f = 最初の1枚 (重ねずに置く)。3番の絵は橋までの近さで、近い方を残す
+      var mono = { srcFactor: 'one', dstFactor: 'one', operation: 'min' }; var pile = { color: { srcFactor: 'one', dstFactor: 'src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'src-alpha', operation: 'add' } };
+      var mp = function(entry, groups, n, w, f) { var g = new Array(n).fill(0).map(function(z, k) { var o = { format: hf }; if (w.indexOf(k) < 0) o.writeMask = 0; else if (!f) { if (k === 3) o.blend = { color: mono, alpha: mono }; else if (k < 2) o.blend = pile; } return o; }); return dev.createRenderPipelineAsync({ layout: lay(groups), vertex: { module: mod, entryPoint: 'vs_main' }, fragment: { module: mod, entryPoint: entry, targets: g }, primitive: tri }); };
+      var g1 = new Array(M); var g3 = new Array(M, this.bglS, this.bglG); var mirP = !this.two2 ? mk('fs_mirror', g1, 1) : Promise.all(new Array(mp('fs_mirA', g1, 1, new Array(1).fill(0), true), mp('fs_mirB', g1, 1, new Array(1).fill(0), false), mp('fs_mirC', g1, 1, new Array(1).fill(0), false), mp('fs_mirD', g1, 1, new Array(1).fill(0), false)));
+      var layP = !this.two2 ? mk('fs_layers', g3, 4) : Promise.all(new Array(mp('fs_layA', g3, 4, new Array(1).fill(0), true), mp('fs_layB', g3, 4, new Array(1, 3), true), mp('fs_layC', g3, 4, new Array(1, 3), false), mp('fs_layD', g3, 4, new Array(2, 3), false)));
+      this.busy = Promise.all(new Array(mk('fs_land', new Array(), 1), mk('fs_skyp', new Array(M), 1), mirP, mk('fs_ground', new Array(M, this.bglS), 2), layP,
         dev.createRenderPipelineAsync({ layout: lay(new Array()), vertex: { module: nm, entryPoint: 'vs_n' }, fragment: { module: nm, entryPoint: 'fs_n', targets: new Array({ format: 'rgba8unorm' }) }, primitive: tri }),
         dev.createRenderPipelineAsync({ layout: lay(new Array(this.bglG)), vertex: { module: hm, entryPoint: 'vs_h' }, fragment: { module: hm, entryPoint: 'fs_h', targets: new Array({ format: 'rgba8unorm' }) }, primitive: tri }), veg, mk('fs_dist', new Array(M, this.bglS, this.bglM), 1),
         !warp ? null : dev.createRenderPipelineAsync({ layout: 'auto', vertex: { module: wm, entryPoint: 'vs_w' }, fragment: { module: wm, entryPoint: 'fs_w', targets: new Array({ format: 'rgba8unorm-srgb' }) }, primitive: tri }), !panOn(2) || this.two2 ? null : mk('fs_water', new Array(M, this.bglS, this.bglM), 1),
@@ -19757,7 +19774,7 @@
       // cut = 描く帯の左端と右端。無ければ全体
       var run = function(list, k, bs, bg, cut, b3) {
         var d = { colorAttachments: list.map(function(v) { return { view: v, clearValue: zero, loadOp: cut && cut.at(0) > 0 ? 'load' : 'clear', storeOp: 'store' }; }) }; var p = enc.beginRenderPass(k === 4 && !self.timed ? dbg.timed(d, 0) : k === 10 ? dbg.timed(d, 3) : d); if (k === 4) self.timed = true;
-        p.setPipeline((k === 10 && probe9.sp === 2 ? probe9.pipe() : null) || self.pipes.at(k)); p.setBindGroup(0, self.bind0); if (bs) p.setBindGroup(1, bs); if (bg) p.setBindGroup(2, bg); if (b3) p.setBindGroup(3, b3); if (cut) p.setScissorRect(cut.at(0), 0, cut.at(1) - cut.at(0), cut.at(2)); p.draw(6); p.end();
+        var pk = (k === 10 && probe9.sp === 2 ? probe9.pipe() : null) || self.pipes.at(k); p.setBindGroup(0, self.bind0); if (bs) p.setBindGroup(1, bs); if (bg) p.setBindGroup(2, bg); if (b3) p.setBindGroup(3, b3); if (cut) p.setScissorRect(cut.at(0), 0, cut.at(1) - cut.at(0), cut.at(2)); new Array(pk).flat().forEach(function(q) { p.setPipeline(q); p.draw(6); }); p.end();
       }; this.timed = false;
       var f = bakeMgr.uData; var v = new Array(f[8].toFixed(2)); for (i = 12; i < 18; i++) v.push(f[i < 17 ? i : 18].toFixed(1)); var tk = f[4].toFixed(1) + '_' + f[9].toFixed(1); var sk = tk + '_' + v.join('_'); var ek = sk + '_' + f[63].toFixed(1) + (pan ? '' : '_' + lq.toFixed(1)); var pos = env.camX.toFixed(3) + '_' + env.camY.toFixed(3); var cam = new Array(env.camX, env.camY, env.camPanYaw, env.basePitch).join('_');
       if (this.pos !== pos) { this.posAt = this.pos === '' ? 0 : now; this.pos = pos; } var calm = now - this.posAt > 90;
@@ -19783,7 +19800,7 @@
           if (n1 >= this.STEP) { B.ok = true; this.on = 1 - this.on; this.bakeAt = -1; this.bakedAt = now; on = B; ok = fits(on); }
         } else { // 水面に映る橋も、帯に分けて描き直す
           if (this.mirAt < 0 && calm && this.mirKey !== pos + '|' + ek && (this.mirKey === '' || now - this.mirT >= 200)) { this.mirAt = 0; this.mirNew = pos + '|' + ek; }
-          if (this.mirAt >= 0) { var mp = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.mir, clearValue: zero, loadOp: 'load', storeOp: 'store' }) }); mp.setPipeline(this.pipes.at(2)); mp.setBindGroup(0, this.bind0); mp.setScissorRect(this.mirAt * this.V.sz.at(2), 0, this.V.sz.at(2), this.V.sz.at(3)); mp.draw(6); mp.end(); this.mirAt++; if (this.mirAt >= 16) { this.mirAt = -1; this.mirKey = this.mirNew; this.mirT = now; } }
+          if (this.mirAt >= 0) { var mp = enc.beginRenderPass({ colorAttachments: new Array({ view: this.V.mir, clearValue: zero, loadOp: 'load', storeOp: 'store' }) }); mp.setBindGroup(0, this.bind0); mp.setScissorRect(this.mirAt * this.V.sz.at(2), 0, this.V.sz.at(2), this.V.sz.at(3)); new Array(this.pipes.at(2)).flat().forEach(function(q) { mp.setPipeline(q); mp.draw(6); }); mp.end(); this.mirAt++; if (this.mirAt >= 16) { this.mirAt = -1; this.mirKey = this.mirNew; this.mirT = now; } }
         }
         if (!this.shown) { this.waitN++; this.shown = (ok && this.mirKey !== '') || this.waitN > 90; if (!this.shown) return 'wait'; } // 最初は、景色と映り込みがそろうまで読み込み画面のまま待つ
         if (ok) { S = on; mode = 1; this.key = cam; }
@@ -21433,11 +21450,14 @@
     // 毎コマの最初に呼ぶ。計測中は、開いているマップの代わりに測る番のマップを返す
     spot: function(now0) {
       if (this.k < 0) return now0; var now = performance.now(); var sp = this.list.at(this.k); var n = gpu.paintedFrames - this.p0; var i = 0; var wait = now - this.at; if (document.hidden) { this.next(); return sp; }
-      if (!this.run) { this.text = '全マップ計測 ' + (this.k + 1) + '/' + this.list.length + ' ' + getPreset(sp).name + ' を準備中 (触らずに待ってください。全部で' + (gpu.isMobile ? '5〜8' : '3〜5') + '分)'; if (n < 1 && wait < 90000) { this.last = now; return sp; } if (n >= 20 && now - this.last > 7000) { this.run = true; this.lat = 0.0; this.latN = 0; dbg.gen++; dbg.accSpot = -1; dbg.acc = new Map(); dbg.accN = 0; this.at = now; this.p0 = gpu.paintedFrames; this.last = now; } else if (wait >= 90000 && n < 20) { this.out.push({ sp: sp, fps: -1.0, t: '開けませんでした' }); this.go(); } return this.k < 0 ? now0 : this.list.at(this.k); }
+      if (!this.run) { this.text = '全マップ計測 ' + (this.k + 1) + '/' + this.list.length + ' ' + getPreset(sp).name + ' を準備中 (触らずに待ってください。全部で' + (gpu.isMobile ? '5〜8' : '3〜5') + '分)' + this.sofar(); if (n < 1 && wait < 90000) { this.last = now; return sp; } if (n >= 20 && now - this.last > 7000) { this.run = true; this.lat = 0.0; this.latN = 0; dbg.gen++; dbg.accSpot = -1; dbg.acc = new Map(); dbg.accN = 0; this.at = now; this.p0 = gpu.paintedFrames; this.last = now; } else if (wait >= 90000 && n < 20) { this.out.push({ sp: sp, fps: -1.0, t: '開けませんでした' }); this.go(); } return this.k < 0 ? now0 : this.list.at(this.k); }
       for (i = 0; i < 8; i++) { var v = parseFloat(dbg.gpuT.at(i)); if (v >= 0.0) { this.sum[i] += v; this.cnt[i] += 1.0; } } this.cpu += dbg.cpuT; this.calls++; this.gap = Math.max(this.gap, now - this.last); this.last = now; if (wait < 6000) return sp;
       var self = this; var g = function(j) { return self.cnt[j] > 0.0 ? self.sum[j] / self.cnt[j] : 0.0; }; var nm = new Array('保存画像', '背景', '仕上げ', '波と水面', '影', '立体物', '雨と釣り具'); var tt = new Array(1, 3, 5, 6, 2, 0, 4).filter(function(j) { return g(j) > 0.05; }).map(function(j) { return nm.at(j) + g(j).toFixed(1); });
       this.wx = new Array(Math.max(this.wx.at(0), bakeMgr.uData[13]), Math.max(this.wx.at(1), Math.abs(bakeMgr.uData[17]))); if (gpu.isMobile) { var ms = this.lat / Math.max(1, this.latN); this.out.push({ sp: sp, fps: n * 1000.0 / wait, ms: ms, t: ms.toFixed(0) + 'ms' }); } else this.out.push({ sp: sp, fps: n * 1000.0 / wait, t: 'GPU全体' + g(7).toFixed(1) + ' CPU' + (this.cpu / Math.max(1, this.calls)).toFixed(1) + ' (' + tt.join(' ') + ') ほか ' + dbg.rest(5) + '  最長' + Math.round(this.gap) + 'ms' }); this.go(); return this.k < 0 ? now0 : this.list.at(this.k);
     },
+    // 計測中にGPUが止まったら、そのマップは飛ばして続ける
+    broke: function() { this.out.push({ sp: this.list.at(this.k), fps: -1.0, t: 'GPUが止まりました' }); this.go(); },
+    sofar: function() { return this.out.length ? '\nここまで: ' + this.out.map(function(q) { return 'SPOT' + q.sp + ' ' + (q.fps < 0.0 ? q.t : q.fps.toFixed(0) + 'fps ' + (gpu.isMobile ? q.t : '')); }).join(' / ') : ''; },
     go: function() {
       this.k++; if (this.k < this.list.length) { this.next(); return; } this.k = this.list.length - 1; var o = this.out.slice().sort(function(a, b) { return gpu.isMobile && a.ms && b.ms ? b.ms - a.ms : a.fps - b.fps; }); var f = bakeMgr.uData; var tier9 = gpu.isMobile ? ' 画質 ' + iosQ.get().name + ' ' + gpu.bgW + 'x' + gpu.bgH : '';
       this.stop('全マップ計測 (軽さ0段' + tier9 + ' ' + (this.wx.at(0) > 0.5 ? '雨' : '雨なし') + ' 風' + this.wx.at(1).toFixed(0) + (gpu.isMobile ? ' 上限60fps 1コマの処理時間が長い順' : ' 遅い順') + '):\n' + o.map(function(q) { return ' SPOT' + q.sp + ' ' + getPreset(q.sp).name + ' ' + (q.fps < 0.0 ? '-' : q.fps.toFixed(0) + 'fps') + '  ' + q.t; }).join('\n'));
@@ -21510,7 +21530,7 @@
     },
     text: function(full) {
       var spot = gpu.activeSpotKey; var g = this.gaps.slice().sort(function(a, b) { return a - b; }); var worst = g.length > 20 ? g.at(Math.floor(g.length * 0.99)) : 0; var p = pace; var kind = this.kind(); var L = new Array();
-      L.push('【デバッグ 第157弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
+      L.push('【デバッグ 第158弾】' + p.P().name + '版  SPOT ' + spot + ' ' + getPreset(Math.max(0, spot)).name);
       L.push('GPU: ' + kind); L.push('  WebGPU: ' + (gpu.adapterName.replace('GPU: ', '') || '名前なし')); L.push('  WebGL : ' + this.glName); if (full || (this.lowName && gpu.adapterName.indexOf(this.lowName) < 0)) L.push('  省電力指定: ' + (this.lowName || '-'));
       if (gpu.profile === 'pc' && /内蔵|ソフト/.test(kind)) L.push('  ※外付けGPUがあるPCなら切り替えで速くなります:', '   Windows設定→システム→ディスプレイ→グラフィック', '   →Chromeを追加→「高パフォーマンス」→Chromeを再起動');
       L.push('引っかかり (0.15秒以上): ' + this.hitch + '回' + (this.hitchNote ? '  最後 ' + this.hitchNote : ''));
@@ -21642,7 +21662,7 @@
 
   /* 起動監視: 描画開始直後にページごと落ちた場合だけ、次回を木なしの軽量表示で始める (モバイル専用) */
   var bootGuard = {
-    KEY: 'nogaminFishingGpuBoot_v157',
+    KEY: 'nogaminFishingGpuBoot_v158',
     SAFE_MS: 24 * 60 * 60 * 1000,
     STABLE_MS: 30000,
     read: function() {
@@ -21704,14 +21724,14 @@
   // GPU停止時: 1回目は木なしで復帰、60秒以内に2回目が起きたら再初期化を止めて繰り返しクラッシュを防ぐ
   function handleDeviceLost(device, info) {
     if (gpu.device && gpu.device !== device) return;
-    var planned = Boolean(info && info.reason === 'destroyed'); var at1 = (gpu.stage || '-') + ' / 今の釣り場 ' + gpu.activeSpotKey + ' / 描いた枚数 ' + (gpu.paintedFrames || 0) + ' / 開始から ' + Math.round((performance.now() - (gpu.initAt || 0)) / 1000) + '秒 / 画面 ' + gpu.bgW + 'x' + gpu.bgH + ' / 待ち ' + gpu.inFlight + (document.hidden ? ' / 裏に回っていた' : '') + ' / 描き方' + isoMode() + ' / ' + (gpu.adapterName || ''); var inAbl = abl.phase !== ''; if (!planned && inAbl) { abl.broke(); at1 += ' → 分解計測を中断しました。ページを読み込み直すと続きから測れます'; } if (!planned && !inAbl && tourFx.k < 0 && isoPan() && !document.hidden && (isoGeo.busy || gpu.activeSpotKey === 1)) { gpu.isoOld = true; try { localStorage.setItem('nogaminIsoOld', gpu.isAndroid ? '149' : '70'); } catch (e) {} at1 += ' → 前の描き方に戻します'; }
+    var planned = Boolean(info && info.reason === 'destroyed'); var at1 = (gpu.stage || '-') + ' / 今の釣り場 ' + gpu.activeSpotKey + ' / 描いた枚数 ' + (gpu.paintedFrames || 0) + ' / 開始から ' + Math.round((performance.now() - (gpu.initAt || 0)) / 1000) + '秒 / 画面 ' + gpu.bgW + 'x' + gpu.bgH + ' / 待ち ' + gpu.inFlight + (loadLog.doing.length ? ' / 変換中 ' + loadLog.doing.join('・') : '') + (document.hidden ? ' / 裏に回っていた' : '') + ' / 描き方' + isoMode() + ' / ' + (gpu.adapterName || ''); var inAbl = abl.phase !== ''; if (!planned && inAbl) { abl.broke(); at1 += ' → 分解計測を中断しました。ページを読み込み直すと続きから測れます'; } if (!planned && !inAbl && tourFx.k < 0 && isoPan() && !document.hidden && (isoGeo.busy || gpu.activeSpotKey === 1)) { gpu.isoOld = true; try { localStorage.setItem('nogaminIsoOld', gpu.isAndroid ? '149' : '70'); } catch (e) {} at1 += ' → 前の描き方に戻します'; }
     resetGpuState();
-    if (planned) return;
+    if (planned) return; var inTour = tourFx.k >= 0; if (inTour) tourFx.broke();
     console.warn('WebGPU device lost:', info && info.message);
     if (gpu.ownVeg) iosDiag('GPU停止 (device lost)', ((info && (info.reason + ' ' + info.message)) || 'unknown') + ' / 場所: ' + at1);
     var firstLoss = gpu.ownVeg && !gpu.lostTimes.some(function(t) { return performance.now() - t < 60000; });
     if (gpu.isApple && iosQ.tier > 0 || firstLoss) {
-      gpu.lostTimes.push(performance.now());
+      gpu.lostTimes.push(performance.now()); if (inTour && gpu.isAndroid) return; // 全マップ計測中は、残りも同じ画質で測る
       // 高画質が原因とみなし、木を残したまま標準画質で復帰する
       bootGuard.lowQualityFor24h();
       return;
